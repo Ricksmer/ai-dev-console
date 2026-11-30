@@ -41,15 +41,28 @@ const DEFAULT_PREVIEW_URLS = {
 const DEFAULT_SYNC_REPO = 'Ricksmer/gitutor-agent';
 
 const MODEL_LABELS = {
-  'opencode/deepseek-v4.1-flash-free': 'DeepSeek V4.1 Flash',
-  'opencode/nemotron-3.5-lightning-free': 'Nemotron 3.5 Lightning',
-  'opencode/nemotron-3.5-super-vl-free': 'Nemotron 3.5 Super',
-  'opencode/mimo-v2.6-flash-free': 'MiMo V2.6 Flash',
+  'opencode/deepseek-v4.1-flash-free': 'DeepSeek V4.1',
+  'opencode/nemotron-3.5-lightning-free': 'Nemotron Lightning',
+  'opencode/nemotron-3.5-super-vl-free': 'Nemotron Super',
+  'opencode/mimo-v2.6-flash-free': 'MiMo V2.6',
   'opencode/flint-40b-free': 'Flint 40B',
   'groq/llama-3.3-70b-versatile': 'Llama 3.3 70B',
   'groq/meta-llama/llama-4-scout-17b-16e-instruct': 'Llama 4 Scout Vision',
-  'gemini/gemini-2.5-flash': 'Gemini 2.5 Flash'
+  'gemini/gemini-2.5-flash': 'Gemini 2.5 Flash',
+  'ollama/gemma4:12b': 'Gemma 4 12B (Local)',
+  'ollama/qwen2.5-coder:7b': 'Qwen 2.5 Coder 7B (Local)',
+  'ollama/gemma4:26b': 'Gemma 4 26B (Local)'
 };
+
+const OLLAMA_PROVIDER_MODELS = {
+  'ollama-gemma12': 'gemma4:12b',
+  'ollama-qwen7': 'qwen2.5-coder:7b',
+  'ollama-gemma26': 'gemma4:26b'
+};
+
+function isLocalOllamaProvider(provider = state.fastProvider) {
+  return Boolean(OLLAMA_PROVIDER_MODELS[provider]);
+}
 
 const GAEO_PERSONA = 'You are GAEO, Ricksmer\'s personal AI assistant and chief of staff with full visibility across every project and floor. You coordinate his project managers, summarize cross-project status, plan work, and speak concisely in plain English. If Ricksmer asks to create a brand-new project or GitHub repository, include a single action tag on its own line in this exact format: [create_repo name="short-repo-slug" private="true" description="Short description" task="Initial build prompt"] so he can confirm and create it in one tap.';
 
@@ -722,7 +735,9 @@ function updateModeUi() {
   els.modeAskBtn.classList.toggle('active', isAsk);
   els.modePlanBtn.classList.toggle('active', isPlan);
   els.modeAgentBtn.classList.toggle('active', isAgent);
-  els.cloudModelPill.classList.toggle('hidden', isAsk || (isPlan && !!state.fastKey));
+  const isLocal = isLocalOllamaProvider();
+  const hasDirectEngine = isLocal || !!state.fastKey;
+  els.cloudModelPill.classList.toggle('hidden', isAsk || (isPlan && hasDirectEngine));
 
   els.emptyHeading.textContent = contact.name;
   els.emptySubtext.innerHTML = contact.allProjects
@@ -733,9 +748,11 @@ function updateModeUi() {
   state.fastMessages = loadJson(fastChatStorageKey(), []);
   const modeLabel = isPlan ? 'Plan' : (isAsk ? 'Ask' : 'Agent');
   const engineLabel = (isAsk || isPlan)
-    ? (state.fastKey
-      ? (state.fastProvider === 'gemini' ? 'Gemini 2.5 Flash' : 'Llama 3.3 70B')
-      : (isPlan ? 'Cloud Planner' : 'Add Ask key in Settings'))
+    ? (isLocal
+      ? (MODEL_LABELS[`ollama/${OLLAMA_PROVIDER_MODELS[state.fastProvider]}`] || 'Local Ollama')
+      : (state.fastKey
+        ? (state.fastProvider === 'gemini' ? 'Gemini 2.5 Flash' : 'Llama 3.3 70B')
+        : (isPlan ? 'Cloud Planner' : 'Add Ask key in Settings')))
     : (MODEL_LABELS[state.model] || state.model);
 
   if (state.activeThread) {
@@ -1341,7 +1358,8 @@ function saveAttachmentsToArtifacts(attachments) {
 
 async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
   const contact = activeContactInfo();
-  if (!state.fastKey) {
+  const useLocalOllama = isLocalOllamaProvider();
+  if (!useLocalOllama && !state.fastKey) {
     if (modeKind === 'plan' && state.token) {
       state.mode = 'agent';
       localStorage.setItem(STORAGE_KEYS.mode, 'agent');
@@ -1350,11 +1368,11 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
       await sendPrompt(`PLAN ONLY — do NOT edit any files. Inspect the repo and return a clear step-by-step implementation plan for:\n\n${trimmed}`, { forceAgent: true, attachments });
       return;
     }
-    openSettings('Add a Groq or Gemini API key in Settings to use instant Ask / Plan replies.');
+    openSettings('Add a Groq / Gemini key or pick Local Ollama in Settings → AI.');
     return;
   }
-  if (!navigator.onLine) {
-    alert('Ask and Plan modes require internet. Switch to Agent mode to queue offline tasks.');
+  if (!useLocalOllama && !navigator.onLine) {
+    alert('Online Ask/Plan requires internet. Switch to Local Ollama (on PC) or Agent mode to queue offline tasks.');
     return;
   }
 
@@ -1407,14 +1425,37 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
     let replyText = '';
     let modelTag = '';
     const cleanFastKey = String(state.fastKey || '').trim().replace(/^["']|["']$/g, '');
-    if (/^(ghp_|github_pat_|gho_|ghu_)/i.test(cleanFastKey)) {
-      throw new Error('Your Fast Chat key looks like a GitHub token. Add a Groq (gsk_...) or Gemini (AIza...) key in Settings.');
+    if (!useLocalOllama && /^(ghp_|github_pat_|gho_|ghu_)/i.test(cleanFastKey)) {
+      throw new Error('Your Ask/Plan key looks like a GitHub token. Add a Groq (gsk_...) or Gemini (AIza...) key in Settings → AI.');
     }
-    const resolvedProvider = cleanFastKey.startsWith('AIza')
-      ? 'gemini'
-      : (cleanFastKey.startsWith('gsk_') ? 'groq' : state.fastProvider);
+    const resolvedProvider = useLocalOllama
+      ? 'ollama'
+      : (cleanFastKey.startsWith('AIza')
+        ? 'gemini'
+        : (cleanFastKey.startsWith('gsk_') ? 'groq' : state.fastProvider));
 
-    if (resolvedProvider === 'gemini') {
+    if (resolvedProvider === 'ollama') {
+      const localModel = OLLAMA_PROVIDER_MODELS[state.fastProvider] || 'gemma4:12b';
+      modelTag = `ollama/${localModel}`;
+      const messagesPayload = [{ role: 'system', content: systemPrompt }];
+      recent.forEach((m, idx) => {
+        const isLatestUser = idx === recent.length - 1 && m.role === 'user';
+        messagesPayload.push({ role: m.role, content: m.content + (isLatestUser ? attachmentTextBlock : '') });
+      });
+      let res;
+      try {
+        res = await fetch('http://localhost:11434/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: localModel, messages: messagesPayload, temperature: isPlan ? 0.3 : 0.4 })
+        });
+      } catch {
+        throw new Error('Could not reach Local Ollama at http://localhost:11434. Start Ollama on your PC (with OLLAMA_ORIGINS=* for web) or switch to Groq/Gemini for phone.');
+      }
+      if (!res.ok) throw new Error(`Local Ollama error (${res.status}) — make sure ${localModel} is pulled.`);
+      const data = await res.json();
+      replyText = data.choices?.[0]?.message?.content || 'No response.';
+    } else if (resolvedProvider === 'gemini') {
       modelTag = 'gemini/gemini-2.5-flash';
       const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cleanFastKey)}`;
       const contents = recent.map((m, idx) => {

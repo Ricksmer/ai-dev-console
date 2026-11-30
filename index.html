@@ -105,6 +105,14 @@
           </div>
         </div>
         <div class="topbar-actions">
+          <button id="openArtifactsBtn" class="pill-btn" title="Manage workspace context artifacts">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+              <polyline points="2 17 12 22 22 17"></polyline>
+              <polyline points="2 12 12 17 22 12"></polyline>
+            </svg>
+            <span id="artifactsBadgeText">Artifacts</span>
+          </button>
           <button id="scheduleToggleBtn" class="pill-btn hidden" title="Queue thread for daily 8 AM run">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="10"></circle>
@@ -148,7 +156,7 @@
             </svg>
           </div>
           <h2>Talk to Gaeo</h2>
-          <p>Give instructions in plain English. Gaeo reads your codebase, makes edits on a new branch, and opens a Pull Request for your review.</p>
+          <p>Use <strong>Fast</strong> mode for instant answers with your Artifacts, or <strong>Cloud PR</strong> mode to edit code directly and open Pull Requests.</p>
           <div class="quick-grid">
             <button class="quick-card" data-prompt="Summarize the current features, folder structure, and tech stack of this repository in plain English.">
               <div class="quick-icon">
@@ -218,34 +226,45 @@
       <!-- Composer -->
       <footer class="composer-wrap">
         <div class="composer-toolbar">
+          <div class="mode-switch" role="group" aria-label="Execution mode">
+            <button id="modeFastBtn" type="button" class="mode-btn" title="Direct reply in 1-4 seconds">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+              </svg>
+              <span>Fast</span>
+            </button>
+            <button id="modeCloudBtn" type="button" class="mode-btn active" title="Full repo edit + Pull Request via GitHub Actions">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="18" cy="18" r="3"></circle>
+                <circle cx="6" cy="6" r="3"></circle>
+                <path d="M13 6h3a2 2 0 0 1 2 2v7"></path>
+                <line x1="6" y1="9" x2="6" y2="21"></line>
+              </svg>
+              <span>Cloud PR</span>
+            </button>
+          </div>
+
           <div class="control-pill">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
               <circle cx="12" cy="7" r="4"></circle>
             </svg>
             <select id="roleSelect" class="pill-select" aria-label="Select team member">
-              <option value="gaeo">Gaeo · Lead</option>
-              <option value="backend">Backend Dev</option>
-              <option value="frontend">Frontend Dev</option>
+              <option value="gaeo">Gaeo</option>
+              <option value="backend">Backend</option>
+              <option value="frontend">Frontend</option>
               <option value="qa">QA &amp; Docs</option>
             </select>
           </div>
 
-          <div class="control-pill flex-pill">
+          <div id="cloudModelPill" class="control-pill flex-pill">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect>
               <rect x="9" y="9" width="6" height="6"></rect>
-              <line x1="9" y1="1" x2="9" y2="4"></line>
-              <line x1="15" y1="1" x2="15" y2="4"></line>
-              <line x1="9" y1="20" x2="9" y2="23"></line>
-              <line x1="15" y1="20" x2="15" y2="23"></line>
-              <line x1="20" y1="9" x2="23" y2="9"></line>
-              <line x1="20" y1="14" x2="23" y2="14"></line>
-              <line x1="1" y1="9" x2="4" y2="9"></line>
-              <line x1="1" y1="14" x2="4" y2="14"></line>
             </svg>
             <select id="modelSelect" class="pill-select" aria-label="Select model">
               <option value="opencode/deepseek-v4.1-flash-free">DeepSeek V4.1 Flash</option>
+              <option value="opencode/nemotron-3.5-lightning-free">Nemotron 3.5 Lightning</option>
               <option value="opencode/nemotron-3.5-super-vl-free">Nemotron 3.5 Super</option>
               <option value="opencode/mimo-v2.6-flash-free">MiMo V2.6 Flash</option>
               <option value="opencode/flint-40b-free">Flint 40B</option>
@@ -272,11 +291,64 @@
     </main>
   </div>
 
+  <!-- Artifacts / Context Vault Modal -->
+  <div id="artifactsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="artifactsHeading">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <div>
+          <h2 id="artifactsHeading">Context Artifacts</h2>
+          <div id="artifactsWorkspaceLabel" class="modal-sub">Active workspace</div>
+        </div>
+        <button id="closeArtifactsBtn" class="icon-btn" aria-label="Close artifacts">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="help-text">
+          Upload specs, rubrics, notes, or code files here. Enabled artifacts are automatically compiled into your prompts for this workspace and stored locally for offline access.
+        </p>
+
+        <div class="artifact-toolbar">
+          <label class="secondary-btn compact file-upload-label">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            <span>Upload file</span>
+            <input id="artifactFileInput" type="file" multiple accept=".md,.txt,.json,.py,.js,.ts,.tsx,.jsx,.html,.css,.sql,.csv,.yml,.yaml,.xml,.env.example" class="hidden" />
+          </label>
+          <button id="newArtifactBtn" type="button" class="secondary-btn compact">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>New note</span>
+          </button>
+        </div>
+
+        <div id="artifactEditor" class="artifact-editor hidden">
+          <input id="artifactNameInput" type="text" class="text-input" placeholder="Filename (e.g. PROJECT-CONTEXT.md)" />
+          <textarea id="artifactContentInput" class="text-input mono" rows="6" placeholder="Paste project specs, rules, database schema, or instructions..."></textarea>
+          <div class="artifact-editor-actions">
+            <button id="cancelArtifactBtn" type="button" class="secondary-btn compact">Cancel</button>
+            <button id="saveArtifactBtn" type="button" class="primary-btn compact">Save artifact</button>
+          </div>
+        </div>
+
+        <div id="artifactList" class="artifact-list"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- Settings Modal -->
   <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsHeading">
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="settingsHeading">Connect GitHub</h2>
+        <h2 id="settingsHeading">Workspace Settings</h2>
         <button id="closeSettingsBtn" class="icon-btn" aria-label="Close settings">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -286,7 +358,7 @@
       </div>
       <div class="modal-body">
         <p class="help-text">
-          Your token stays stored only in this browser and connects directly to <code>api.github.com</code>.
+          Tokens stay stored only in this browser and talk directly to their official APIs.
         </p>
 
         <label class="field-label" for="tokenInput">GitHub Personal Access Token</label>
@@ -299,6 +371,22 @@
 
         <label class="field-label" for="reposInput">Repositories (one <code>owner/repo</code> per line)</label>
         <textarea id="reposInput" class="text-input mono" rows="3" placeholder="Ricksmer/Klaro-Cabatingan-Ricksmer-G1"></textarea>
+
+        <div class="settings-divider"></div>
+
+        <label class="field-label" for="fastProviderSelect">Fast Chat Engine (1-4s replies)</label>
+        <select id="fastProviderSelect" class="select-input">
+          <option value="groq">Groq · Llama 3.3 70B (1-2s)</option>
+          <option value="gemini">Google AI Studio · Gemini 2.5 Flash (2-4s)</option>
+        </select>
+
+        <label class="field-label" for="fastKeyInput">Fast Chat API Key (optional)</label>
+        <input id="fastKeyInput" type="password" class="text-input mono" placeholder="gsk_... (Groq) or AIza... (Gemini)" autocomplete="off" />
+        <p class="field-hint">
+          Get a key from
+          <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a> or
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>.
+        </p>
 
         <div id="settingsStatus" class="settings-status"></div>
       </div>

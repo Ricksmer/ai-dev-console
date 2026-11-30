@@ -4,6 +4,11 @@ const STORAGE_KEYS = {
   activeRepo: 'devconsole_active_repo',
   model: 'devconsole_model',
   role: 'devconsole_role',
+  mode: 'devconsole_mode',
+  fastProvider: 'devconsole_fast_provider',
+  fastKey: 'devconsole_fast_key',
+  artifactsPrefix: 'devconsole_artifacts_',
+  fastChatPrefix: 'devconsole_fastchat_',
   cachePrefix: 'devconsole_cache_',
   outbox: 'devconsole_outbox'
 };
@@ -12,23 +17,44 @@ const DEFAULT_REPOS = ['Ricksmer/Klaro-Cabatingan-Ricksmer-G1'];
 
 const MODEL_LABELS = {
   'opencode/deepseek-v4.1-flash-free': 'DeepSeek V4.1 Flash',
+  'opencode/nemotron-3.5-lightning-free': 'Nemotron 3.5 Lightning',
   'opencode/nemotron-3.5-super-vl-free': 'Nemotron 3.5 Super',
   'opencode/mimo-v2.6-flash-free': 'MiMo V2.6 Flash',
-  'opencode/flint-40b-free': 'Flint 40B'
+  'opencode/flint-40b-free': 'Flint 40B',
+  'groq/llama-3.3-70b-versatile': 'Llama 3.3 70B',
+  'gemini/gemini-2.5-flash': 'Gemini 2.5 Flash'
 };
 
 const ROLES = {
-  gaeo: { name: 'Gaeo', defaultModel: 'opencode/deepseek-v4.1-flash-free' },
-  backend: { name: 'Backend Dev', defaultModel: 'opencode/deepseek-v4.1-flash-free' },
-  frontend: { name: 'Frontend Dev', defaultModel: 'opencode/nemotron-3.5-super-vl-free' },
-  qa: { name: 'QA & Docs', defaultModel: 'opencode/mimo-v2.6-flash-free' }
+  gaeo: {
+    name: 'Gaeo',
+    defaultModel: 'opencode/deepseek-v4.1-flash-free',
+    persona: 'You are Gaeo, Ricksmer\'s sharp AI dev team lead. Reply concisely in plain English like a helpful teammate.'
+  },
+  backend: {
+    name: 'Backend Dev',
+    defaultModel: 'opencode/deepseek-v4.1-flash-free',
+    persona: 'You are the Backend Dev on Ricksmer\'s team, specializing in Django, Spring Boot, APIs, auth, and databases.'
+  },
+  frontend: {
+    name: 'Frontend Dev',
+    defaultModel: 'opencode/nemotron-3.5-super-vl-free',
+    persona: 'You are the Frontend Dev on Ricksmer\'s team, specializing in React, Django templates, CSS, and mobile UX.'
+  },
+  qa: {
+    name: 'QA & Docs',
+    defaultModel: 'opencode/mimo-v2.6-flash-free',
+    persona: 'You are the QA & Docs specialist on Ricksmer\'s team, focused on finding bugs, edge cases, tests, and crisp docs.'
+  }
 };
 
 const ICONS = {
   copy: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>',
   check: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>',
   pr: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="3"></circle><circle cx="6" cy="6" r="3"></circle><path d="M13 6h3a2 2 0 0 1 2 2v7"></path><line x1="6" y1="9" x2="6" y2="21"></line></svg>',
-  external: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>'
+  external: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>',
+  edit: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>',
+  trash: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>'
 };
 
 const state = {
@@ -37,9 +63,15 @@ const state = {
   activeRepo: localStorage.getItem(STORAGE_KEYS.activeRepo) || DEFAULT_REPOS[0],
   role: localStorage.getItem(STORAGE_KEYS.role) || 'gaeo',
   model: localStorage.getItem(STORAGE_KEYS.model) || 'opencode/deepseek-v4.1-flash-free',
+  mode: localStorage.getItem(STORAGE_KEYS.mode) || 'cloud',
+  fastProvider: localStorage.getItem(STORAGE_KEYS.fastProvider) || 'groq',
+  fastKey: localStorage.getItem(STORAGE_KEYS.fastKey) || '',
   threads: [],
   activeThread: null,
   messages: [],
+  fastMessages: [],
+  artifacts: [],
+  editingArtifactId: null,
   outbox: loadJson(STORAGE_KEYS.outbox, []),
   pollTimer: null
 };
@@ -58,6 +90,8 @@ const els = {
   openSettingsBtn: document.getElementById('openSettingsBtn'),
   chatTitle: document.getElementById('chatTitle'),
   chatSubtitle: document.getElementById('chatSubtitle'),
+  openArtifactsBtn: document.getElementById('openArtifactsBtn'),
+  artifactsBadgeText: document.getElementById('artifactsBadgeText'),
   scheduleToggleBtn: document.getElementById('scheduleToggleBtn'),
   scheduleToggleText: document.getElementById('scheduleToggleText'),
   refreshChatBtn: document.getElementById('refreshChatBtn'),
@@ -70,15 +104,31 @@ const els = {
   cloudStatusBar: document.getElementById('cloudStatusBar'),
   cloudStatusText: document.getElementById('cloudStatusText'),
   cloudRunLink: document.getElementById('cloudRunLink'),
+  modeFastBtn: document.getElementById('modeFastBtn'),
+  modeCloudBtn: document.getElementById('modeCloudBtn'),
+  cloudModelPill: document.getElementById('cloudModelPill'),
   roleSelect: document.getElementById('roleSelect'),
   modelSelect: document.getElementById('modelSelect'),
   composerForm: document.getElementById('composerForm'),
   promptInput: document.getElementById('promptInput'),
   sendBtn: document.getElementById('sendBtn'),
+  artifactsModal: document.getElementById('artifactsModal'),
+  artifactsWorkspaceLabel: document.getElementById('artifactsWorkspaceLabel'),
+  closeArtifactsBtn: document.getElementById('closeArtifactsBtn'),
+  artifactFileInput: document.getElementById('artifactFileInput'),
+  newArtifactBtn: document.getElementById('newArtifactBtn'),
+  artifactEditor: document.getElementById('artifactEditor'),
+  artifactNameInput: document.getElementById('artifactNameInput'),
+  artifactContentInput: document.getElementById('artifactContentInput'),
+  cancelArtifactBtn: document.getElementById('cancelArtifactBtn'),
+  saveArtifactBtn: document.getElementById('saveArtifactBtn'),
+  artifactList: document.getElementById('artifactList'),
   settingsModal: document.getElementById('settingsModal'),
   closeSettingsBtn: document.getElementById('closeSettingsBtn'),
   tokenInput: document.getElementById('tokenInput'),
   reposInput: document.getElementById('reposInput'),
+  fastProviderSelect: document.getElementById('fastProviderSelect'),
+  fastKeyInput: document.getElementById('fastKeyInput'),
   settingsStatus: document.getElementById('settingsStatus'),
   clearCacheBtn: document.getElementById('clearCacheBtn'),
   saveSettingsBtn: document.getElementById('saveSettingsBtn')
@@ -107,6 +157,7 @@ function escapeHtml(str) {
 
 function stripInternalTags(text) {
   return String(text ?? '')
+    .replace(/<context_artifacts>[\s\S]*?<\/context_artifacts>\s*/gi, '')
     .replace(/\[model:[^\]]+\]/g, '')
     .replace(/\[role:[^\]]+\]/g, '')
     .replace(/^\/(oc|opencode)\s+/i, '')
@@ -116,7 +167,7 @@ function stripInternalTags(text) {
 }
 
 function extractModelFromText(text) {
-  const m1 = String(text ?? '').match(/\[model:(opencode\/[^\]]+)\]/i);
+  const m1 = String(text ?? '').match(/\[model:([^\]]+)\]/i);
   if (m1) return m1[1];
   const m2 = String(text ?? '').match(/\(`(opencode\/[^`]+)`\)/i);
   if (m2) return m2[1];
@@ -141,7 +192,6 @@ function extractPrRefs(text, fallbackRepo) {
   return [...seen.values()];
 }
 
-// XSS-safe offline Markdown renderer
 function renderMarkdown(raw) {
   const codeBlocks = [];
   let text = String(raw ?? '').replace(/\r\n/g, '\n');
@@ -210,12 +260,8 @@ async function ghFetch(path, options = {}) {
     'X-GitHub-Api-Version': '2022-11-28',
     ...(options.headers || {})
   };
-  if (state.token) {
-    headers.Authorization = `Bearer ${state.token}`;
-  }
-  if (options.body && !headers['Content-Type']) {
-    headers['Content-Type'] = 'application/json';
-  }
+  if (state.token) headers.Authorization = `Bearer ${state.token}`;
+  if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
   const res = await fetch(`https://api.github.com${path}`, { ...options, headers });
   if (!res.ok) {
     let msg = `GitHub API ${res.status}`;
@@ -227,6 +273,135 @@ async function ghFetch(path, options = {}) {
   }
   if (res.status === 204) return null;
   return res.json();
+}
+
+// ---------- Artifacts Vault ----------
+
+function loadArtifacts() {
+  state.artifacts = loadJson(STORAGE_KEYS.artifactsPrefix + state.activeRepo, []);
+  updateArtifactsBadge();
+  renderArtifacts();
+}
+
+function saveArtifacts() {
+  saveJson(STORAGE_KEYS.artifactsPrefix + state.activeRepo, state.artifacts);
+  updateArtifactsBadge();
+  renderArtifacts();
+}
+
+function updateArtifactsBadge() {
+  const activeCount = state.artifacts.filter((a) => a.enabled).length;
+  els.artifactsBadgeText.textContent = activeCount > 0 ? `Artifacts (${activeCount})` : 'Artifacts';
+  els.openArtifactsBtn.classList.toggle('active', activeCount > 0);
+}
+
+function compileActiveArtifacts(maxChars = 12000) {
+  const active = state.artifacts.filter((a) => a.enabled && a.content?.trim());
+  if (!active.length) return '';
+  let out = '';
+  for (const a of active) {
+    const chunk = `--- ${a.name} ---\n${a.content.trim()}\n\n`;
+    if (out.length + chunk.length > maxChars) {
+      out += chunk.slice(0, Math.max(0, maxChars - out.length));
+      break;
+    }
+    out += chunk;
+  }
+  return out.trim();
+}
+
+function renderArtifacts() {
+  els.artifactsWorkspaceLabel.textContent = state.activeRepo;
+  if (!state.artifacts.length) {
+    els.artifactList.innerHTML = `<div style="padding:12px 4px;font-size:13px;color:var(--muted);">No context artifacts yet for this workspace. Upload a file or create a note above.</div>`;
+    return;
+  }
+
+  els.artifactList.innerHTML = state.artifacts.map((a) => {
+    const kb = (new Blob([a.content || '']).size / 1024).toFixed(1);
+    return `
+      <div class="artifact-item">
+        <div class="artifact-item-left">
+          <input type="checkbox" class="artifact-toggle" data-aid="${escapeHtml(a.id)}" ${a.enabled ? 'checked' : ''} aria-label="Toggle ${escapeHtml(a.name)}" />
+          <div class="artifact-info">
+            <div class="artifact-name">${escapeHtml(a.name)}</div>
+            <div class="artifact-meta">${kb} KB · ${a.enabled ? 'Included in prompts' : 'Paused'}</div>
+          </div>
+        </div>
+        <div class="artifact-item-actions">
+          <button type="button" class="icon-btn small edit-artifact-btn" data-aid="${escapeHtml(a.id)}" title="Edit">${ICONS.edit}</button>
+          <button type="button" class="icon-btn small del-artifact-btn" data-aid="${escapeHtml(a.id)}" title="Delete">${ICONS.trash}</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  els.artifactList.querySelectorAll('.artifact-toggle').forEach((cb) => {
+    cb.addEventListener('change', () => {
+      const item = state.artifacts.find((x) => x.id === cb.dataset.aid);
+      if (item) {
+        item.enabled = cb.checked;
+        saveArtifacts();
+      }
+    });
+  });
+
+  els.artifactList.querySelectorAll('.edit-artifact-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const item = state.artifacts.find((x) => x.id === btn.dataset.aid);
+      if (!item) return;
+      state.editingArtifactId = item.id;
+      els.artifactNameInput.value = item.name;
+      els.artifactContentInput.value = item.content;
+      els.artifactEditor.classList.remove('hidden');
+      els.artifactContentInput.focus();
+    });
+  });
+
+  els.artifactList.querySelectorAll('.del-artifact-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.artifacts = state.artifacts.filter((x) => x.id !== btn.dataset.aid);
+      saveArtifacts();
+    });
+  });
+}
+
+function openArtifactsModal() {
+  els.artifactEditor.classList.add('hidden');
+  state.editingArtifactId = null;
+  renderArtifacts();
+  els.artifactsModal.classList.remove('hidden');
+}
+
+function closeArtifactsModal() {
+  els.artifactsModal.classList.add('hidden');
+}
+
+// ---------- Mode & UI Helpers ----------
+
+function updateModeUi() {
+  const isFast = state.mode === 'fast';
+  els.modeFastBtn.classList.toggle('active', isFast);
+  els.modeCloudBtn.classList.toggle('active', !isFast);
+  els.cloudModelPill.classList.toggle('hidden', isFast);
+  if (isFast) {
+    state.activeThread = null;
+    stopPolling();
+    state.fastMessages = loadJson(STORAGE_KEYS.fastChatPrefix + state.activeRepo, []);
+    els.chatTitle.textContent = 'Fast Chat';
+    const engineLabel = state.fastProvider === 'gemini' ? 'Gemini 2.5 Flash' : 'Llama 3.3 70B';
+    els.chatSubtitle.textContent = `${state.activeRepo.split('/')[1] || state.activeRepo} · ${engineLabel}`;
+    els.scheduleToggleBtn.classList.add('hidden');
+    renderThreads();
+    renderMessages();
+  } else {
+    if (!state.activeThread) {
+      els.chatTitle.textContent = 'New Thread';
+      els.chatSubtitle.textContent = `${state.activeRepo.split('/')[1] || state.activeRepo} · ${ROLES[state.role]?.name || 'Gaeo'}`;
+    }
+    updateScheduleButton();
+    renderMessages();
+  }
 }
 
 function updateNetworkUi() {
@@ -241,7 +416,7 @@ function updateNetworkUi() {
     if (!online) {
       els.outboxText.textContent = count > 0
         ? `Offline — ${count} queued message(s) waiting to send.`
-        : 'Offline — reading cached threads. New messages will queue.';
+        : 'Offline — reading cached threads and artifacts. New messages will queue.';
       els.flushOutboxBtn.classList.add('hidden');
     } else {
       els.outboxText.textContent = `Back online — ${count} queued message(s) ready.`;
@@ -254,7 +429,9 @@ function updateNetworkUi() {
 
 function updatePlaceholder() {
   const roleName = ROLES[state.role]?.name || 'Gaeo';
-  els.promptInput.placeholder = `Message ${roleName}...`;
+  els.promptInput.placeholder = state.mode === 'fast'
+    ? `Ask ${roleName} (instant reply)...`
+    : `Message ${roleName} (edits repo + PR)...`;
 }
 
 function renderRepoSelect() {
@@ -268,13 +445,13 @@ function renderRepoSelect() {
 
 function renderThreads() {
   if (!state.threads.length) {
-    els.threadList.innerHTML = `<div style="padding:12px 6px;font-size:12.5px;color:var(--muted);">No threads yet. Start a new thread above.</div>`;
+    els.threadList.innerHTML = `<div style="padding:12px 6px;font-size:12.5px;color:var(--muted);">No cloud threads yet. Start a new thread above.</div>`;
     return;
   }
 
   els.threadList.innerHTML = state.threads
     .map((issue) => {
-      const active = state.activeThread?.number === issue.number ? 'active' : '';
+      const active = state.mode === 'cloud' && state.activeThread?.number === issue.number ? 'active' : '';
       const hasAuto = (issue.labels || []).some((l) => (l.name || l) === 'ai-todo');
       const time = formatShortTime(issue.updated_at);
       return `
@@ -296,6 +473,12 @@ function renderThreads() {
       const num = Number(btn.dataset.issue);
       const found = state.threads.find((t) => t.number === num);
       if (found) {
+        state.mode = 'cloud';
+        localStorage.setItem(STORAGE_KEYS.mode, 'cloud');
+        els.modeFastBtn.classList.remove('active');
+        els.modeCloudBtn.classList.add('active');
+        els.cloudModelPill.classList.remove('hidden');
+        updatePlaceholder();
         selectThread(found);
         closeDrawer();
       }
@@ -343,7 +526,7 @@ async function selectThread(issue) {
 }
 
 function updateScheduleButton() {
-  if (!state.activeThread) {
+  if (state.mode === 'fast' || !state.activeThread) {
     els.scheduleToggleBtn.classList.add('hidden');
     return;
   }
@@ -355,14 +538,14 @@ function updateScheduleButton() {
 
 function startNewChat() {
   stopPolling();
-  state.activeThread = null;
-  state.messages = [];
-  els.chatTitle.textContent = 'New Thread';
-  els.chatSubtitle.textContent = `${state.activeRepo.split('/')[1] || state.activeRepo} · ${ROLES[state.role]?.name || 'Gaeo'}`;
-  els.scheduleToggleBtn.classList.add('hidden');
-  els.messagesList.innerHTML = '';
-  els.emptyState.classList.remove('hidden');
-  renderThreads();
+  if (state.mode === 'fast') {
+    state.fastMessages = [];
+    saveJson(STORAGE_KEYS.fastChatPrefix + state.activeRepo, []);
+  } else {
+    state.activeThread = null;
+    state.messages = [];
+  }
+  updateModeUi();
   closeDrawer();
   els.promptInput.focus();
 }
@@ -405,17 +588,21 @@ async function loadMessages(issue) {
 }
 
 function renderMessages() {
-  const pendingForThread = state.outbox.filter(
-    (q) => q.repo === state.activeRepo && q.issueNumber === (state.activeThread?.number ?? null)
-  );
-
-  const all = [...state.messages, ...pendingForThread.map((q) => ({
-    id: q.id,
-    role: 'user',
-    body: `[role:${q.role || 'gaeo'}] [model:${q.model}] ${q.text}`,
-    created_at: q.created_at,
-    queued: true
-  }))];
+  let all = [];
+  if (state.mode === 'fast') {
+    all = [...state.fastMessages];
+  } else {
+    const pendingForThread = state.outbox.filter(
+      (q) => q.repo === state.activeRepo && q.issueNumber === (state.activeThread?.number ?? null)
+    );
+    all = [...state.messages, ...pendingForThread.map((q) => ({
+      id: q.id,
+      role: 'user',
+      body: `[role:${q.role || 'gaeo'}] [model:${q.model}] ${q.text}`,
+      created_at: q.created_at,
+      queued: true
+    }))];
+  }
 
   if (!all.length) {
     els.emptyState.classList.remove('hidden');
@@ -425,9 +612,9 @@ function renderMessages() {
 
   els.emptyState.classList.add('hidden');
   els.messagesList.innerHTML = all.map((m) => {
-    const modelId = extractModelFromText(m.body);
+    const modelId = m.model || extractModelFromText(m.body);
     const modelLabel = modelId ? (MODEL_LABELS[modelId] || modelId.replace('opencode/', '')) : '';
-    const roleLabel = extractRoleFromText(m.body);
+    const roleLabel = m.senderRole || extractRoleFromText(m.body);
     const clean = stripInternalTags(m.body);
     const timeStr = m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
     const prRefs = m.role === 'assistant' ? extractPrRefs(m.body, state.activeRepo) : [];
@@ -496,7 +683,7 @@ async function hydratePrCard(card, repo, prNumber) {
       <div style="font-size:12px;color:var(--muted);">${escapeHtml(stats)}</div>
       <div class="pr-actions">
         <a class="secondary-btn compact" href="${pr.html_url}" target="_blank" rel="noopener"><span>View PR</span>${ICONS.external}</a>
-        ${status === 'open' && state.token ? `<button type="button" class="primary-btn merge-pr-btn">Merge PR</button>` : ''}
+        ${status === 'open' && state.token ? `<button type="button" class="primary-btn compact merge-pr-btn">Merge PR</button>` : ''}
       </div>
     `;
     const mergeBtn = card.querySelector('.merge-pr-btn');
@@ -523,9 +710,127 @@ async function hydratePrCard(card, repo, prNumber) {
   }
 }
 
+// ---------- Fast Direct Chat (1-4s) ----------
+
+async function fetchRepoBrief(repo) {
+  if (!navigator.onLine) return '';
+  try {
+    const [readmeRes, treeRes] = await Promise.all([
+      ghFetch(`/repos/${repo}/readme`).catch(() => null),
+      ghFetch(`/repos/${repo}/contents`).catch(() => null)
+    ]);
+    const files = Array.isArray(treeRes) ? treeRes.map((f) => `${f.name}${f.type === 'dir' ? '/' : ''}`).join(', ') : '';
+    let readme = '';
+    if (readmeRes?.content) {
+      readme = atob(readmeRes.content.replace(/\n/g, '')).slice(0, 4000);
+    }
+    return `Repository: ${repo}\nTop-level files: ${files}\n\nREADME:\n${readme}`;
+  } catch {
+    return `Repository: ${repo}`;
+  }
+}
+
+async function sendFastPrompt(trimmed) {
+  if (!state.fastKey) {
+    openSettings('Add a Groq or Gemini API key in Settings to use Fast mode.');
+    return;
+  }
+  if (!navigator.onLine) {
+    alert('Fast mode requires an internet connection. Switch to Cloud PR mode to queue offline tasks.');
+    return;
+  }
+
+  const roleObj = ROLES[state.role] || ROLES.gaeo;
+  const userMsg = { id: 'f-' + Date.now(), role: 'user', body: trimmed, created_at: new Date().toISOString() };
+  state.fastMessages.push(userMsg);
+  saveJson(STORAGE_KEYS.fastChatPrefix + state.activeRepo, state.fastMessages);
+  renderMessages();
+
+  els.sendBtn.disabled = true;
+  setCloudStatus(`${roleObj.name} is thinking...`);
+
+  try {
+    const repoBrief = await fetchRepoBrief(state.activeRepo);
+    const artifactsBlock = compileActiveArtifacts(14000);
+    const systemPrompt = [
+      roleObj.persona,
+      'You are answering in Fast Chat mode (read-only). If the user asks to actually edit files or open a PR, remind them they can switch to Cloud PR mode.',
+      repoBrief,
+      artifactsBlock ? `Uploaded Context Artifacts:\n${artifactsBlock}` : ''
+    ].filter(Boolean).join('\n\n');
+
+    const recent = state.fastMessages.slice(-10).map((m) => ({
+      role: m.role === 'assistant' ? 'assistant' : 'user',
+      content: m.body
+    }));
+
+    let replyText = '';
+    let modelTag = '';
+
+    if (state.fastProvider === 'gemini') {
+      modelTag = 'gemini/gemini-2.5-flash';
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.fastKey)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: recent.map((m) => ({
+            role: m.role === 'assistant' ? 'model' : 'user',
+            parts: [{ text: m.content }]
+          }))
+        })
+      });
+      if (!res.ok) throw new Error(`Gemini API ${res.status}`);
+      const data = await res.json();
+      replyText = data.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || 'No response.';
+    } else {
+      modelTag = 'groq/llama-3.3-70b-versatile';
+      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${state.fastKey}`
+        },
+        body: JSON.stringify({
+          model: 'llama-3.3-70b-versatile',
+          messages: [{ role: 'system', content: systemPrompt }, ...recent],
+          temperature: 0.4
+        })
+      });
+      if (!res.ok) throw new Error(`Groq API ${res.status}`);
+      const data = await res.json();
+      replyText = data.choices?.[0]?.message?.content || 'No response.';
+    }
+
+    state.fastMessages.push({
+      id: 'fa-' + Date.now(),
+      role: 'assistant',
+      senderRole: roleObj.name,
+      model: modelTag,
+      body: replyText,
+      created_at: new Date().toISOString()
+    });
+    saveJson(STORAGE_KEYS.fastChatPrefix + state.activeRepo, state.fastMessages);
+    renderMessages();
+  } catch (err) {
+    alert(`Fast chat error: ${err.message}`);
+  } finally {
+    hideCloudStatus();
+    els.sendBtn.disabled = false;
+  }
+}
+
+// ---------- Cloud PR Chat (GitHub Actions) ----------
+
 async function sendPrompt(text, opts = {}) {
   const trimmed = text.trim();
   if (!trimmed) return;
+
+  if (state.mode === 'fast' && !opts.forceCloud) {
+    await sendFastPrompt(trimmed);
+    return;
+  }
 
   if (!state.token) {
     openSettings('Enter your GitHub token to connect.');
@@ -553,7 +858,12 @@ async function sendPrompt(text, opts = {}) {
     return;
   }
 
-  const payloadBody = `/oc [role:${role}] [model:${model}]\n${trimmed}`;
+  const artifactsText = compileActiveArtifacts(6000);
+  const artifactSection = artifactsText
+    ? `\n\n<context_artifacts>\n${artifactsText}\n</context_artifacts>`
+    : '';
+  const payloadBody = `/oc [role:${role}] [model:${model}]\n${trimmed}${artifactSection}`;
+
   setCloudStatus(`Sending to ${ROLES[role]?.name || 'Gaeo'} (${MODEL_LABELS[model] || model})...`);
   els.sendBtn.disabled = true;
 
@@ -684,7 +994,8 @@ async function flushOutbox() {
       repo: item.repo,
       role: item.role,
       model: item.model,
-      issueNumber: item.issueNumber
+      issueNumber: item.issueNumber,
+      forceCloud: true
     });
   }
 }
@@ -731,6 +1042,8 @@ function closeDrawer() {
 function openSettings(message = '') {
   els.tokenInput.value = state.token;
   els.reposInput.value = state.repos.join('\n');
+  els.fastProviderSelect.value = state.fastProvider;
+  els.fastKeyInput.value = state.fastKey;
   els.settingsStatus.textContent = message;
   els.settingsStatus.className = 'settings-status';
   els.settingsModal.classList.remove('hidden');
@@ -754,12 +1067,18 @@ async function saveSettings() {
 
   state.token = token;
   state.repos = repos;
+  state.fastProvider = els.fastProviderSelect.value;
+  state.fastKey = els.fastKeyInput.value.trim();
   if (!repos.includes(state.activeRepo)) state.activeRepo = repos[0];
 
   localStorage.setItem(STORAGE_KEYS.token, token);
   saveJson(STORAGE_KEYS.repos, repos);
   localStorage.setItem(STORAGE_KEYS.activeRepo, state.activeRepo);
+  localStorage.setItem(STORAGE_KEYS.fastProvider, state.fastProvider);
+  localStorage.setItem(STORAGE_KEYS.fastKey, state.fastKey);
   renderRepoSelect();
+  loadArtifacts();
+  updateModeUi();
 
   if (token && navigator.onLine) {
     els.settingsStatus.textContent = 'Connecting...';
@@ -787,7 +1106,7 @@ els.drawerBackdrop.addEventListener('click', closeDrawer);
 els.newChatBtn.addEventListener('click', startNewChat);
 els.refreshThreadsBtn.addEventListener('click', loadThreads);
 els.refreshChatBtn.addEventListener('click', () => {
-  if (state.activeThread) loadMessages(state.activeThread);
+  if (state.mode === 'cloud' && state.activeThread) loadMessages(state.activeThread);
   else loadThreads();
 });
 els.scheduleToggleBtn.addEventListener('click', toggleScheduleLabel);
@@ -803,10 +1122,82 @@ els.clearCacheBtn.addEventListener('click', () => {
   els.settingsStatus.className = 'settings-status ok';
 });
 
+// Mode switchers
+els.modeFastBtn.addEventListener('click', () => {
+  state.mode = 'fast';
+  localStorage.setItem(STORAGE_KEYS.mode, 'fast');
+  updateModeUi();
+  updatePlaceholder();
+  if (!state.fastKey) {
+    openSettings('Paste a Groq or Gemini API key to enable 1-4s Fast Chat.');
+  }
+});
+els.modeCloudBtn.addEventListener('click', () => {
+  state.mode = 'cloud';
+  localStorage.setItem(STORAGE_KEYS.mode, 'cloud');
+  updateModeUi();
+  updatePlaceholder();
+});
+
+// Artifacts modal bindings
+els.openArtifactsBtn.addEventListener('click', openArtifactsModal);
+els.closeArtifactsBtn.addEventListener('click', closeArtifactsModal);
+els.newArtifactBtn.addEventListener('click', () => {
+  state.editingArtifactId = null;
+  els.artifactNameInput.value = '';
+  els.artifactContentInput.value = '';
+  els.artifactEditor.classList.remove('hidden');
+  els.artifactNameInput.focus();
+});
+els.cancelArtifactBtn.addEventListener('click', () => {
+  els.artifactEditor.classList.add('hidden');
+  state.editingArtifactId = null;
+});
+els.saveArtifactBtn.addEventListener('click', () => {
+  const name = els.artifactNameInput.value.trim();
+  const content = els.artifactContentInput.value;
+  if (!name || !content.trim()) return;
+  if (state.editingArtifactId) {
+    const existing = state.artifacts.find((x) => x.id === state.editingArtifactId);
+    if (existing) {
+      existing.name = name;
+      existing.content = content;
+    }
+  } else {
+    state.artifacts.unshift({
+      id: 'art-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+      name,
+      content,
+      enabled: true
+    });
+  }
+  els.artifactEditor.classList.add('hidden');
+  state.editingArtifactId = null;
+  saveArtifacts();
+});
+
+els.artifactFileInput.addEventListener('change', async () => {
+  const files = [...(els.artifactFileInput.files || [])];
+  for (const file of files) {
+    try {
+      const content = await file.text();
+      state.artifacts.unshift({
+        id: 'art-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        name: file.name,
+        content: content.slice(0, 80000),
+        enabled: true
+      });
+    } catch { /* skip unreadable binary */ }
+  }
+  els.artifactFileInput.value = '';
+  saveArtifacts();
+});
+
 els.repoSelect.addEventListener('change', () => {
   state.activeRepo = els.repoSelect.value;
   localStorage.setItem(STORAGE_KEYS.activeRepo, state.activeRepo);
   state.threads = [];
+  loadArtifacts();
   startNewChat();
   loadThreads();
 });
@@ -822,7 +1213,7 @@ els.roleSelect.addEventListener('change', () => {
     localStorage.setItem(STORAGE_KEYS.model, state.model);
   }
   updatePlaceholder();
-  if (!state.activeThread) {
+  if (state.mode === 'cloud' && !state.activeThread) {
     els.chatSubtitle.textContent = `${state.activeRepo.split('/')[1] || state.activeRepo} · ${ROLES[state.role]?.name || 'Gaeo'}`;
   }
 });
@@ -869,6 +1260,8 @@ if ('serviceWorker' in navigator) {
 }
 
 renderRepoSelect();
+loadArtifacts();
+updateModeUi();
 updatePlaceholder();
 updateNetworkUi();
 loadThreads();

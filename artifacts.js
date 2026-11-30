@@ -5,16 +5,16 @@ import {
   decryptBinaryBytes,
   bytesToBase64,
   base64ToBytes
-} from './vaultCrypto.js';
+} from './vaultCrypto.js?v=37';
 import {
   ALLOWED_ARTIFACT_EXTS,
   fileExt,
   isAllowedArtifactFile,
   buildArtifactFromFile
-} from './mediaHelper.js';
-import { saveFileBlob, getFileBlob, deleteFileBlob, clearFileBlobs } from './fileStore.js';
-import { renderActualFile } from './fileViewer.js';
-import { enforceOwnerGate } from './authGate.js';
+} from './mediaHelper.js?v=37';
+import { saveFileBlob, getFileBlob, deleteFileBlob, clearFileBlobs } from './fileStore.js?v=37';
+import { renderActualFile } from './fileViewer.js?v=37';
+import { enforceOwnerGate } from './authGate.js?v=37';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',

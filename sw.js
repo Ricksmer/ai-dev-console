@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gaeo-v36';
+const CACHE_NAME = 'gaeo-v37';
 const APP_ASSETS = [
   './',
   './index.html',
@@ -33,14 +33,14 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Network-first when online (so iOS PWA updates show up immediately),
-// falling back to cached assets when offline.
+// Always revalidate with network when online (prevents mixed stale JS modules from HTTP cache),
+// falling back to cached assets only when offline.
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: 'no-cache' })
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();
@@ -48,6 +48,6 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(event.request))
+      .catch(() => caches.match(event.request, { ignoreSearch: true }))
   );
 });

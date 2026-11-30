@@ -1,14 +1,14 @@
-import { decryptVaultPayload } from './vaultCrypto.js';
-import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js';
-import { saveFileBlob } from './fileStore.js';
-import { initGaeoBuddy } from './gaeoBuddy.js';
+import { decryptVaultPayload } from './vaultCrypto.js?v=37';
+import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=37';
+import { saveFileBlob } from './fileStore.js?v=37';
+import { initGaeoBuddy } from './gaeoBuddy.js?v=37';
 import {
   enforceOwnerGate,
   verifyOwnerGitHubToken,
   hasAppPasscode,
   setAppPasscode,
   lockSessionNow
-} from './authGate.js';
+} from './authGate.js?v=37';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',

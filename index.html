@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d1117" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="DevConsole" />
+  <title>AI Dev Console</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Mobile backdrop -->
+    <div id="drawerBackdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
+
+    <!-- Sidebar (threads & repos) -->
+    <aside id="sidebar" class="sidebar" aria-label="Chats and repositories">
+      <div class="sidebar-header">
+        <div class="brand">
+          <span class="brand-dot"></span>
+          <div>
+            <div class="brand-title">AI Dev Console</div>
+            <div class="brand-sub">Free Cloud · 0 Copilot</div>
+          </div>
+        </div>
+        <button id="closeSidebarBtn" class="icon-btn mobile-only" title="Close menu" aria-label="Close menu">✕</button>
+      </div>
+
+      <div class="sidebar-repo">
+        <label for="repoSelect" class="micro-label">Repository</label>
+        <select id="repoSelect" class="select-input"></select>
+      </div>
+
+      <button id="newChatBtn" class="primary-btn full-width">+ New Chat</button>
+
+      <div class="sidebar-section-head">
+        <span class="micro-label">Conversations</span>
+        <button id="refreshThreadsBtn" class="ghost-btn" title="Refresh chats">↻</button>
+      </div>
+
+      <div id="threadList" class="thread-list"></div>
+
+      <div class="sidebar-footer">
+        <div id="networkBadge" class="network-badge online">
+          <span class="status-dot"></span>
+          <span id="networkBadgeText">Online</span>
+        </div>
+        <button id="openSettingsBtn" class="secondary-btn">⚙ Settings</button>
+      </div>
+    </aside>
+
+    <!-- Main chat column -->
+    <main class="main-col">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="menuBtn" class="icon-btn mobile-only" title="Menu" aria-label="Open menu">☰</button>
+          <div class="topbar-title-wrap">
+            <h1 id="chatTitle" class="topbar-title">New Chat</h1>
+            <div id="chatSubtitle" class="topbar-sub">Ready · Free OpenCode Cloud</div>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button id="scheduleToggleBtn" class="pill-btn hidden" title="Toggle 8 AM daily auto-run label">⏰ 8 AM Auto</button>
+          <button id="refreshChatBtn" class="icon-btn" title="Refresh messages" aria-label="Refresh">↻</button>
+        </div>
+      </header>
+
+      <!-- Offline / Outbox Banner -->
+      <div id="outboxBanner" class="outbox-banner hidden">
+        <span id="outboxText">Offline — messages saved to queue.</span>
+        <button id="flushOutboxBtn" class="pill-btn small">Send now</button>
+      </div>
+
+      <!-- Messages area -->
+      <section id="messagesPane" class="messages-pane" aria-live="polite">
+        <div id="emptyState" class="empty-state">
+          <div class="empty-icon">✦</div>
+          <h2>Talk to your cloud dev team</h2>
+          <p>Ask questions, fix bugs, or request features in plain English. Runs on GitHub's free cloud with OpenCode's free models—even when your PC is off.</p>
+          <div class="quick-grid">
+            <button class="quick-card" data-prompt="Summarize the current features, folder structure, and tech stack of this repository in plain English.">
+              <strong>📋 Summarize repo</strong>
+              <span>Overview of features &amp; structure</span>
+            </button>
+            <button class="quick-card" data-prompt="Review the codebase for any bugs, security issues, or missing edge cases and list the top 5 improvements.">
+              <strong>🔍 Find bugs &amp; issues</strong>
+              <span>Code health &amp; security check</span>
+            </button>
+            <button class="quick-card" data-prompt="Check the recent commits and open pull requests, and explain what was finished recently and what makes sense to build next.">
+              <strong>🧭 What should I build next?</strong>
+              <span>Review progress &amp; plan next step</span>
+            </button>
+            <button class="quick-card" data-prompt="Improve the UI responsiveness and visual polish for mobile screens, and open a Pull Request with your changes.">
+              <strong>🎨 Polish mobile UI</strong>
+              <span>Edit templates &amp; open a PR</span>
+            </button>
+          </div>
+        </div>
+        <div id="messagesList" class="messages-list"></div>
+      </section>
+
+      <!-- Live cloud status bar -->
+      <div id="cloudStatusBar" class="cloud-status hidden">
+        <span class="spinner"></span>
+        <span id="cloudStatusText">Sending to GitHub Cloud…</span>
+        <a id="cloudRunLink" class="cloud-link hidden" target="_blank" rel="noopener">View log ↗</a>
+      </div>
+
+      <!-- Composer -->
+      <footer class="composer-wrap">
+        <div class="composer-toolbar">
+          <label class="model-picker-wrap" for="modelSelect">
+            <span class="model-icon">⚡</span>
+            <select id="modelSelect" class="model-select" aria-label="Select free AI model">
+              <option value="opencode/deepseek-v4.1-flash-free">DeepSeek V4.1 Flash · Coding (Free)</option>
+              <option value="opencode/nemotron-3.5-super-vl-free">Nemotron 3.5 Super · UI &amp; Reasoning (Free)</option>
+              <option value="opencode/mimo-v2.6-flash-free">MiMo V2.6 Flash · Fast &amp; Docs (Free)</option>
+              <option value="opencode/flint-40b-free">Flint 40B · Alt Coder (Free)</option>
+            </select>
+          </label>
+          <span class="cost-badge">$0 Free</span>
+        </div>
+        <form id="composerForm" class="composer-form">
+          <textarea
+            id="promptInput"
+            class="prompt-input"
+            rows="1"
+            placeholder="Message your AI dev in plain English…"
+            autocomplete="off"
+          ></textarea>
+          <button id="sendBtn" type="submit" class="send-btn" aria-label="Send message">↑</button>
+        </form>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Settings / Setup Modal -->
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsHeading">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="settingsHeading">Connect GitHub (100% Free)</h2>
+        <button id="closeSettingsBtn" class="icon-btn" aria-label="Close settings">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="help-text">
+          Your token is stored <strong>only on this device</strong> (never sent to any server except <code>api.github.com</code>).
+        </p>
+
+        <label class="field-label" for="tokenInput">GitHub Personal Access Token</label>
+        <input id="tokenInput" type="password" class="text-input" placeholder="github_pat_..." autocomplete="off" />
+        <p class="field-hint">
+          Create a <strong>Fine-grained token</strong> at
+          <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a>
+          with <strong>Issues</strong>, <strong>Pull requests</strong>, <strong>Contents</strong>, and <strong>Actions</strong> (Read &amp; Write).
+        </p>
+
+        <label class="field-label" for="reposInput">Repositories (one <code>owner/repo</code> per line)</label>
+        <textarea id="reposInput" class="text-input mono" rows="3" placeholder="Ricksmer/Klaro-Cabatingan-Ricksmer-G1"></textarea>
+
+        <div id="settingsStatus" class="settings-status"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="clearCacheBtn" type="button" class="secondary-btn">Clear local cache</button>
+        <button id="saveSettingsBtn" type="button" class="primary-btn">Save &amp; Connect</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

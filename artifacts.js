@@ -1,0 +1,947 @@
+const STORAGE_KEYS = {
+  repos: 'devconsole_repos',
+  activeRepo: 'devconsole_active_repo',
+  fastProvider: 'devconsole_fast_provider',
+  fastKey: 'devconsole_fast_key',
+  artifactsPrefix: 'devconsole_artifacts_',
+  foldersPrefix: 'devconsole_folders_',
+  edgesPrefix: 'devconsole_edges_'
+};
+
+const DEFAULT_REPOS = ['Ricksmer/Klaro-Cabatingan-Ricksmer-G1'];
+const DEFAULT_FOLDERS = ['General', 'Specs', 'Architecture', 'Code'];
+const NODE_W = 210;
+const NODE_H = 112;
+
+const ICONS = {
+  folder: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>',
+  file: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>',
+  trash: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg>',
+  link: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>'
+};
+
+const state = {
+  repos: loadJson(STORAGE_KEYS.repos, DEFAULT_REPOS),
+  activeRepo: localStorage.getItem(STORAGE_KEYS.activeRepo) || DEFAULT_REPOS[0],
+  fastProvider: localStorage.getItem(STORAGE_KEYS.fastProvider) || 'groq',
+  fastKey: localStorage.getItem(STORAGE_KEYS.fastKey) || '',
+  folders: [],
+  artifacts: [],
+  edges: [],
+  selectedId: null,
+  connectMode: false,
+  connectSourceId: null,
+  editingId: null,
+  panX: 40,
+  panY: 64,
+  zoom: 1,
+  collapsedFolders: new Set()
+};
+
+const els = {
+  artWorkspaceName: document.getElementById('artWorkspaceName'),
+  tabFilesBtn: document.getElementById('tabFilesBtn'),
+  tabGraphBtn: document.getElementById('tabGraphBtn'),
+  aiConnectBtn: document.getElementById('aiConnectBtn'),
+  aiConnectLabel: document.getElementById('aiConnectLabel'),
+  artStatusBar: document.getElementById('artStatusBar'),
+  artStatusText: document.getElementById('artStatusText'),
+  filesPane: document.getElementById('filesPane'),
+  graphPane: document.getElementById('graphPane'),
+  artRepoSelect: document.getElementById('artRepoSelect'),
+  addFolderBtn: document.getElementById('addFolderBtn'),
+  addNodeBtn: document.getElementById('addNodeBtn'),
+  uploadFileInput: document.getElementById('uploadFileInput'),
+  folderTree: document.getElementById('folderTree'),
+  connectModeBtn: document.getElementById('connectModeBtn'),
+  connectModeLabel: document.getElementById('connectModeLabel'),
+  autoLayoutBtn: document.getElementById('autoLayoutBtn'),
+  zoomOutBtn: document.getElementById('zoomOutBtn'),
+  zoomInBtn: document.getElementById('zoomInBtn'),
+  zoomReadout: document.getElementById('zoomReadout'),
+  resetViewBtn: document.getElementById('resetViewBtn'),
+  canvasHint: document.getElementById('canvasHint'),
+  graphViewport: document.getElementById('graphViewport'),
+  graphStage: document.getElementById('graphStage'),
+  edgesGroup: document.getElementById('edgesGroup'),
+  nodesLayer: document.getElementById('nodesLayer'),
+  graphEmpty: document.getElementById('graphEmpty'),
+  inspectorModal: document.getElementById('inspectorModal'),
+  inspectorTitle: document.getElementById('inspectorTitle'),
+  inspectorMeta: document.getElementById('inspectorMeta'),
+  closeInspectorBtn: document.getElementById('closeInspectorBtn'),
+  nodeNameInput: document.getElementById('nodeNameInput'),
+  nodeFolderSelect: document.getElementById('nodeFolderSelect'),
+  nodeEnabledCheck: document.getElementById('nodeEnabledCheck'),
+  nodeContentInput: document.getElementById('nodeContentInput'),
+  nodeConnectionsBox: document.getElementById('nodeConnectionsBox'),
+  nodeConnectionsList: document.getElementById('nodeConnectionsList'),
+  deleteNodeBtn: document.getElementById('deleteNodeBtn'),
+  cancelInspectorBtn: document.getElementById('cancelInspectorBtn'),
+  saveInspectorBtn: document.getElementById('saveInspectorBtn')
+};
+
+function loadJson(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function saveJson(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* ignore quota */ }
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function showStatus(text, durationMs = 3500) {
+  els.artStatusText.textContent = text;
+  els.artStatusBar.classList.remove('hidden');
+  if (durationMs > 0) {
+    clearTimeout(showStatus._t);
+    showStatus._t = setTimeout(() => els.artStatusBar.classList.add('hidden'), durationMs);
+  }
+}
+
+function loadWorkspaceData() {
+  const repo = state.activeRepo;
+  state.folders = loadJson(STORAGE_KEYS.foldersPrefix + repo, [...DEFAULT_FOLDERS]);
+  if (!state.folders.includes('General')) state.folders.unshift('General');
+
+  state.artifacts = loadJson(STORAGE_KEYS.artifactsPrefix + repo, []);
+  state.edges = loadJson(STORAGE_KEYS.edgesPrefix + repo, []);
+
+  // Ensure every artifact has folder + coordinates
+  let mutated = false;
+  state.artifacts.forEach((a, idx) => {
+    if (!a.folder) { a.folder = 'General'; mutated = true; }
+    if (!state.folders.includes(a.folder)) { state.folders.push(a.folder); mutated = true; }
+    if (typeof a.x !== 'number' || typeof a.y !== 'number') {
+      a.x = 60 + (idx % 3) * 260;
+      a.y = 80 + Math.floor(idx / 3) * 165;
+      mutated = true;
+    }
+  });
+
+  // Drop edges referencing deleted nodes
+  const validIds = new Set(state.artifacts.map((a) => a.id));
+  const cleanEdges = state.edges.filter((e) => validIds.has(e.from) && validIds.has(e.to) && e.from !== e.to);
+  if (cleanEdges.length !== state.edges.length) {
+    state.edges = cleanEdges;
+    mutated = true;
+  }
+
+  if (mutated) saveAll();
+  els.artWorkspaceName.textContent = repo;
+  renderAll();
+}
+
+function saveAll() {
+  const repo = state.activeRepo;
+  saveJson(STORAGE_KEYS.foldersPrefix + repo, state.folders);
+  saveJson(STORAGE_KEYS.artifactsPrefix + repo, state.artifacts);
+  saveJson(STORAGE_KEYS.edgesPrefix + repo, state.edges);
+}
+
+function renderRepoSelect() {
+  if (!state.repos.length) state.repos = [...DEFAULT_REPOS];
+  if (!state.repos.includes(state.activeRepo)) state.activeRepo = state.repos[0];
+  els.artRepoSelect.innerHTML = state.repos
+    .map((r) => `<option value="${escapeHtml(r)}">${escapeHtml(r.split('/')[1] || r)}</option>`)
+    .join('');
+  els.artRepoSelect.value = state.activeRepo;
+}
+
+function renderAll() {
+  renderFolderTree();
+  renderGraph();
+  applyTransform();
+}
+
+// ---------- Left Panel: Folders & Files ----------
+
+function renderFolderTree() {
+  const grouped = new Map();
+  for (const f of state.folders) grouped.set(f, []);
+  for (const a of state.artifacts) {
+    const f = a.folder || 'General';
+    if (!grouped.has(f)) grouped.set(f, []);
+    grouped.get(f).push(a);
+  }
+
+  els.folderTree.innerHTML = [...grouped.entries()].map(([folder, items]) => {
+    const collapsed = state.collapsedFolders.has(folder);
+    const canDelete = folder !== 'General';
+    return `
+      <div class="folder-group" data-folder="${escapeHtml(folder)}">
+        <div class="folder-header" data-toggle-folder="${escapeHtml(folder)}">
+          <div class="folder-header-left">
+            ${ICONS.folder}
+            <span class="folder-name">${escapeHtml(folder)}</span>
+            <span class="folder-count">${items.length}</span>
+          </div>
+          ${canDelete ? `<button type="button" class="icon-btn small del-folder-btn" data-del-folder="${escapeHtml(folder)}" title="Delete folder">${ICONS.trash}</button>` : ''}
+        </div>
+        ${collapsed ? '' : `
+          <div class="folder-files">
+            ${items.length ? items.map((a) => {
+              const kb = (new Blob([a.content || '']).size / 1024).toFixed(1);
+              const sel = state.selectedId === a.id ? 'selected' : '';
+              return `
+                <div class="tree-file ${sel}" draggable="true" data-file-id="${escapeHtml(a.id)}">
+                  <div class="tree-file-left">
+                    <input type="checkbox" class="artifact-toggle tree-check" data-check-id="${escapeHtml(a.id)}" ${a.enabled ? 'checked' : ''} />
+                    ${ICONS.file}
+                    <span class="tree-file-name">${escapeHtml(a.name)}</span>
+                  </div>
+                  <span class="tree-file-kb">${kb} KB</span>
+                </div>
+              `;
+            }).join('') : `<div style="padding:6px 8px;font-size:11.5px;color:var(--muted);">Empty folder — drop files here</div>`}
+          </div>
+        `}
+      </div>
+    `;
+  }).join('');
+
+  // Toggle collapse
+  els.folderTree.querySelectorAll('[data-toggle-folder]').forEach((el) => {
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('.del-folder-btn')) return;
+      const f = el.dataset.toggleFolder;
+      if (state.collapsedFolders.has(f)) state.collapsedFolders.delete(f);
+      else state.collapsedFolders.add(f);
+      renderFolderTree();
+    });
+  });
+
+  // Delete folder (moves files to General)
+  els.folderTree.querySelectorAll('.del-folder-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const f = btn.dataset.delFolder;
+      if (!confirm(`Delete folder "${f}"? Files inside will move to General.`)) return;
+      state.artifacts.forEach((a) => { if (a.folder === f) a.folder = 'General'; });
+      state.folders = state.folders.filter((x) => x !== f);
+      saveAll();
+      renderAll();
+    });
+  });
+
+  // File checkboxes
+  els.folderTree.querySelectorAll('.tree-check').forEach((cb) => {
+    cb.addEventListener('click', (e) => e.stopPropagation());
+    cb.addEventListener('change', () => {
+      const a = state.artifacts.find((x) => x.id === cb.dataset.checkId);
+      if (a) {
+        a.enabled = cb.checked;
+        saveAll();
+        renderGraph();
+      }
+    });
+  });
+
+  // Click file -> select & open inspector
+  els.folderTree.querySelectorAll('.tree-file').forEach((row) => {
+    row.addEventListener('click', () => {
+      const id = row.dataset.fileId;
+      state.selectedId = id;
+      renderAll();
+      openInspector(id);
+    });
+    row.addEventListener('dragstart', (e) => {
+      e.dataTransfer.setData('text/plain', row.dataset.fileId);
+    });
+  });
+
+  // Drag & drop files onto folders
+  els.folderTree.querySelectorAll('.folder-group').forEach((grp) => {
+    grp.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      grp.classList.add('drag-over');
+    });
+    grp.addEventListener('dragleave', () => grp.classList.remove('drag-over'));
+    grp.addEventListener('drop', (e) => {
+      e.preventDefault();
+      grp.classList.remove('drag-over');
+      const fileId = e.dataTransfer.getData('text/plain');
+      const targetFolder = grp.dataset.folder;
+      const item = state.artifacts.find((a) => a.id === fileId);
+      if (item && targetFolder && item.folder !== targetFolder) {
+        item.folder = targetFolder;
+        saveAll();
+        renderAll();
+        showStatus(`Moved "${item.name}" to ${targetFolder}`);
+      }
+    });
+  });
+}
+
+// ---------- Center: Interactive Node Graph ----------
+
+function applyTransform() {
+  els.graphStage.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+  els.zoomReadout.textContent = `${Math.round(state.zoom * 100)}%`;
+}
+
+function renderGraph() {
+  els.graphEmpty.classList.toggle('hidden', state.artifacts.length > 0);
+  renderEdges();
+
+  els.nodesLayer.innerHTML = state.artifacts.map((a) => {
+    const sel = state.selectedId === a.id ? 'selected' : '';
+    const src = state.connectSourceId === a.id ? 'connect-source' : '';
+    const dis = !a.enabled ? 'disabled-node' : '';
+    const connCount = state.edges.filter((e) => e.from === a.id || e.to === a.id).length;
+    const snippet = (a.content || '').replace(/\s+/g, ' ').trim().slice(0, 90) || 'Empty note';
+
+    return `
+      <div class="graph-node ${sel} ${src} ${dis}" data-node-id="${escapeHtml(a.id)}" style="left:${a.x}px;top:${a.y}px;">
+        <div class="node-top">
+          <span class="node-folder-pill">${escapeHtml(a.folder || 'General')}</span>
+          <span class="node-active-dot" title="${a.enabled ? 'Active in prompts' : 'Paused'}"></span>
+        </div>
+        <div class="node-title">${escapeHtml(a.name)}</div>
+        <div class="node-snippet">${escapeHtml(snippet)}</div>
+        <div class="node-foot">
+          <span>${connCount} link${connCount === 1 ? '' : 's'}</span>
+          <button type="button" class="node-edit-btn" data-edit-node="${escapeHtml(a.id)}">Edit</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  els.nodesLayer.querySelectorAll('.graph-node').forEach((nodeEl) => {
+    bindNodeInteraction(nodeEl);
+  });
+
+  els.nodesLayer.querySelectorAll('.node-edit-btn').forEach((btn) => {
+    btn.addEventListener('pointerdown', (e) => e.stopPropagation());
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openInspector(btn.dataset.editNode);
+    });
+  });
+}
+
+function renderEdges() {
+  const byId = new Map(state.artifacts.map((a) => [a.id, a]));
+  const parts = [];
+
+  for (const edge of state.edges) {
+    const a = byId.get(edge.from);
+    const b = byId.get(edge.to);
+    if (!a || !b) continue;
+
+    const x1 = a.x + NODE_W / 2;
+    const y1 = a.y + NODE_H / 2;
+    const x2 = b.x + NODE_W / 2;
+    const y2 = b.y + NODE_H / 2;
+
+    // Trim end point to stop cleanly near node border
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const dist = Math.hypot(dx, dy) || 1;
+    const padStart = Math.min(60, dist / 3);
+    const padEnd = Math.min(72, dist / 2.6);
+    const sx = x1 + (dx / dist) * padStart;
+    const sy = y1 + (dy / dist) * padStart;
+    const ex = x2 - (dx / dist) * padEnd;
+    const ey = y2 - (dy / dist) * padEnd;
+
+    const mx = (sx + ex) / 2;
+    const my = (sy + ey) / 2 - Math.min(36, dist * 0.12);
+    const d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+    const label = (edge.label || 'relates to').slice(0, 24);
+    const labelW = Math.max(54, label.length * 6.5 + 16);
+
+    parts.push(`
+      <g data-edge-id="${escapeHtml(edge.id)}">
+        <path class="edge-path" d="${d}" marker-end="url(#arrowHead)" data-edge-hit="${escapeHtml(edge.id)}" />
+        <rect class="edge-label-bg" x="${(mx - labelW / 2).toFixed(1)}" y="${(my - 11).toFixed(1)}" width="${labelW}" height="22" data-edge-hit="${escapeHtml(edge.id)}" />
+        <text class="edge-label-text" x="${mx.toFixed(1)}" y="${my.toFixed(1)}">${escapeHtml(label)}</text>
+      </g>
+    `);
+  }
+
+  els.edgesGroup.innerHTML = parts.join('');
+  els.edgesGroup.querySelectorAll('[data-edge-hit]').forEach((el) => {
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const edgeId = el.dataset.edgeHit;
+      const edge = state.edges.find((x) => x.id === edgeId);
+      if (!edge) return;
+      const next = prompt('Edit connection label (leave blank to delete connection):', edge.label || 'relates to');
+      if (next === null) return;
+      if (!next.trim()) {
+        state.edges = state.edges.filter((x) => x.id !== edgeId);
+        showStatus('Connection removed');
+      } else {
+        edge.label = next.trim();
+        showStatus('Connection updated');
+      }
+      saveAll();
+      renderGraph();
+    });
+  });
+}
+
+function bindNodeInteraction(nodeEl) {
+  const id = nodeEl.dataset.nodeId;
+  let dragging = false;
+  let moved = false;
+  let startX = 0;
+  let startY = 0;
+  let origX = 0;
+  let origY = 0;
+
+  nodeEl.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button')) return;
+    e.stopPropagation();
+    const item = state.artifacts.find((a) => a.id === id);
+    if (!item) return;
+
+    if (state.connectMode) {
+      handleConnectTap(id);
+      return;
+    }
+
+    dragging = true;
+    moved = false;
+    startX = e.clientX;
+    startY = e.clientY;
+    origX = item.x;
+    origY = item.y;
+    nodeEl.setPointerCapture(e.pointerId);
+  });
+
+  nodeEl.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const dx = (e.clientX - startX) / state.zoom;
+    const dy = (e.clientY - startY) / state.zoom;
+    if (Math.hypot(dx, dy) > 4) moved = true;
+    const item = state.artifacts.find((a) => a.id === id);
+    if (!item) return;
+    item.x = Math.max(16, Math.round(origX + dx));
+    item.y = Math.max(48, Math.round(origY + dy));
+    nodeEl.style.left = `${item.x}px`;
+    nodeEl.style.top = `${item.y}px`;
+    renderEdges();
+  });
+
+  nodeEl.addEventListener('pointerup', (e) => {
+    if (!dragging) return;
+    dragging = false;
+    try { nodeEl.releasePointerCapture(e.pointerId); } catch { /* noop */ }
+    if (moved) {
+      saveAll();
+    } else {
+      state.selectedId = id;
+      renderAll();
+    }
+  });
+}
+
+function handleConnectTap(nodeId) {
+  if (!state.connectSourceId) {
+    state.connectSourceId = nodeId;
+    const src = state.artifacts.find((a) => a.id === nodeId);
+    updateCanvasHint(`Linking from "${src?.name || 'node'}" — now tap a target node`);
+    renderGraph();
+    return;
+  }
+
+  if (state.connectSourceId === nodeId) {
+    state.connectSourceId = null;
+    updateCanvasHint('Connect mode active — tap the first node');
+    renderGraph();
+    return;
+  }
+
+  const fromId = state.connectSourceId;
+  const exists = state.edges.some((e) => e.from === fromId && e.to === nodeId);
+  if (!exists) {
+    const label = prompt('Connection label (e.g. depends on, uses schema, references):', 'relates to');
+    if (label !== null) {
+      state.edges.push({
+        id: 'e-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+        from: fromId,
+        to: nodeId,
+        label: label.trim() || 'relates to'
+      });
+      saveAll();
+      showStatus('Connection added');
+    }
+  } else {
+    showStatus('Those two nodes are already connected');
+  }
+
+  state.connectSourceId = null;
+  updateCanvasHint('Connect mode active — tap two nodes to link them');
+  renderGraph();
+}
+
+function updateCanvasHint(text) {
+  if (text) {
+    els.canvasHint.textContent = text;
+    els.canvasHint.classList.remove('hidden');
+  } else {
+    els.canvasHint.classList.add('hidden');
+  }
+}
+
+// Viewport pan (drag empty canvas)
+let panning = false;
+let panStartX = 0;
+let panStartY = 0;
+let panOrigX = 0;
+let panOrigY = 0;
+
+els.graphViewport.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('.graph-node') || e.target.closest('.canvas-toolbar')) return;
+  panning = true;
+  panStartX = e.clientX;
+  panStartY = e.clientY;
+  panOrigX = state.panX;
+  panOrigY = state.panY;
+  els.graphViewport.setPointerCapture(e.pointerId);
+});
+
+els.graphViewport.addEventListener('pointermove', (e) => {
+  if (!panning) return;
+  state.panX = panOrigX + (e.clientX - panStartX);
+  state.panY = panOrigY + (e.clientY - panStartY);
+  applyTransform();
+});
+
+els.graphViewport.addEventListener('pointerup', (e) => {
+  if (!panning) return;
+  panning = false;
+  try { els.graphViewport.releasePointerCapture(e.pointerId); } catch { /* noop */ }
+});
+
+els.graphViewport.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const delta = e.deltaY < 0 ? 0.08 : -0.08;
+  state.zoom = Math.min(1.6, Math.max(0.45, Number((state.zoom + delta).toFixed(2))));
+  applyTransform();
+}, { passive: false });
+
+// Arrange nodes cleanly by folder columns
+function autoArrangeLayout() {
+  const byFolder = new Map();
+  for (const f of state.folders) byFolder.set(f, []);
+  for (const a of state.artifacts) {
+    const f = a.folder || 'General';
+    if (!byFolder.has(f)) byFolder.set(f, []);
+    byFolder.get(f).push(a);
+  }
+
+  let col = 0;
+  for (const [, list] of byFolder.entries()) {
+    if (!list.length) continue;
+    list.forEach((a, row) => {
+      a.x = 48 + col * 270;
+      a.y = 76 + row * 155;
+    });
+    col++;
+  }
+
+  state.panX = 24;
+  state.panY = 48;
+  state.zoom = 0.95;
+  saveAll();
+  renderAll();
+  showStatus('Arranged nodes by folder');
+}
+
+// ---------- AI + Offline Smart Auto-Connect ----------
+
+async function runAutoConnect() {
+  if (state.artifacts.length < 2) {
+    showStatus('Add at least 2 artifacts before running Auto-Link.');
+    return;
+  }
+
+  els.aiConnectBtn.disabled = true;
+  els.aiConnectLabel.textContent = 'Linking...';
+
+  try {
+    if (navigator.onLine && state.fastKey) {
+      const added = await aiAutoLinkWithModel();
+      showStatus(added > 0 ? `AI added ${added} connection(s) and organized folders.` : 'AI checked all artifacts — connections are up to date.');
+    } else {
+      const added = localSmartAutoLink();
+      showStatus(added > 0 ? `Smart offline scan added ${added} connection(s).` : 'No new keyword matches found. Add a Fast Chat API key in Settings for AI auto-linking.');
+    }
+    saveAll();
+    renderAll();
+  } catch (err) {
+    const fallbackAdded = localSmartAutoLink();
+    saveAll();
+    renderAll();
+    showStatus(`AI link failed (${err.message}); local scan added ${fallbackAdded} link(s).`);
+  } finally {
+    els.aiConnectBtn.disabled = false;
+    els.aiConnectLabel.textContent = 'Auto-Link';
+  }
+}
+
+async function aiAutoLinkWithModel() {
+  const catalog = state.artifacts.map((a) => ({
+    id: a.id,
+    name: a.name,
+    folder: a.folder || 'General',
+    excerpt: (a.content || '').slice(0, 900)
+  }));
+
+  const prompt = `You organize developer context artifacts into folders and a knowledge graph.
+Given these artifacts:
+${JSON.stringify(catalog, null, 2)}
+
+Available folders: ${JSON.stringify(state.folders)}
+
+Return ONLY valid JSON (no markdown fences) with this exact shape:
+{
+  "folders": { "<artifact_id>": "<best_folder_name>" },
+  "connections": [
+    { "from": "<artifact_id>", "to": "<artifact_id>", "label": "<short 2-3 word verb like 'uses schema' or 'implements'>" }
+  ]
+}
+Only include genuinely meaningful connections (max 12).`;
+
+  let raw = '';
+  if (state.fastProvider === 'gemini') {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.fastKey)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }] })
+    });
+    if (!res.ok) throw new Error(`Gemini ${res.status}`);
+    const data = await res.json();
+    raw = data.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
+  } else {
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.fastKey}` },
+      body: JSON.stringify({
+        model: 'llama-3.3-70b-versatile',
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.2
+      })
+    });
+    if (!res.ok) throw new Error(`Groq ${res.status}`);
+    const data = await res.json();
+    raw = data.choices?.[0]?.message?.content || '';
+  }
+
+  const jsonMatch = raw.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) throw new Error('Invalid JSON from model');
+  const parsed = JSON.parse(jsonMatch[0]);
+
+  const validIds = new Set(state.artifacts.map((a) => a.id));
+
+  if (parsed.folders && typeof parsed.folders === 'object') {
+    for (const [aid, folderName] of Object.entries(parsed.folders)) {
+      if (!validIds.has(aid) || typeof folderName !== 'string' || !folderName.trim()) continue;
+      const cleanFolder = folderName.trim().slice(0, 32);
+      if (!state.folders.includes(cleanFolder)) state.folders.push(cleanFolder);
+      const item = state.artifacts.find((a) => a.id === aid);
+      if (item) item.folder = cleanFolder;
+    }
+  }
+
+  let added = 0;
+  if (Array.isArray(parsed.connections)) {
+    for (const c of parsed.connections) {
+      if (!validIds.has(c.from) || !validIds.has(c.to) || c.from === c.to) continue;
+      const exists = state.edges.some(
+        (e) => (e.from === c.from && e.to === c.to) || (e.from === c.to && e.to === c.from)
+      );
+      if (!exists) {
+        state.edges.push({
+          id: 'e-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          from: c.from,
+          to: c.to,
+          label: String(c.label || 'relates to').slice(0, 24)
+        });
+        added++;
+      }
+    }
+  }
+  return added;
+}
+
+function localSmartAutoLink() {
+  let added = 0;
+  const tokenize = (text) => new Set(
+    String(text || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9_]+/g, ' ')
+      .split(' ')
+      .filter((w) => w.length >= 5)
+  );
+
+  for (let i = 0; i < state.artifacts.length; i++) {
+    for (let j = i + 1; j < state.artifacts.length; j++) {
+      const a = state.artifacts[i];
+      const b = state.artifacts[j];
+      const exists = state.edges.some(
+        (e) => (e.from === a.id && e.to === b.id) || (e.from === b.id && e.to === a.id)
+      );
+      if (exists) continue;
+
+      const baseA = a.name.replace(/\.[^.]+$/, '').toLowerCase();
+      const baseB = b.name.replace(/\.[^.]+$/, '').toLowerCase();
+      const textA = (a.content || '').toLowerCase();
+      const textB = (b.content || '').toLowerCase();
+
+      let label = null;
+      if (baseB.length >= 3 && textA.includes(baseB)) label = 'references';
+      else if (baseA.length >= 3 && textB.includes(baseA)) label = 'referenced by';
+      else {
+        const setA = tokenize(textA);
+        const setB = tokenize(textB);
+        let overlap = 0;
+        for (const w of setA) if (setB.has(w)) overlap++;
+        if (overlap >= 6) label = 'shared context';
+      }
+
+      if (label) {
+        state.edges.push({
+          id: 'e-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          from: a.id,
+          to: b.id,
+          label
+        });
+        added++;
+      }
+    }
+  }
+  return added;
+}
+
+// ---------- Inspector Modal ----------
+
+function openInspector(id = null) {
+  state.editingId = id;
+  els.nodeFolderSelect.innerHTML = state.folders
+    .map((f) => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`)
+    .join('');
+
+  if (id) {
+    const item = state.artifacts.find((a) => a.id === id);
+    if (!item) return;
+    els.inspectorTitle.textContent = 'Edit Artifact';
+    els.inspectorMeta.textContent = `${item.folder || 'General'} · ${(new Blob([item.content || '']).size / 1024).toFixed(1)} KB`;
+    els.nodeNameInput.value = item.name;
+    els.nodeFolderSelect.value = item.folder || 'General';
+    els.nodeEnabledCheck.checked = !!item.enabled;
+    els.nodeContentInput.value = item.content || '';
+    els.deleteNodeBtn.classList.remove('hidden');
+    renderNodeConnections(id);
+  } else {
+    els.inspectorTitle.textContent = 'New Artifact';
+    els.inspectorMeta.textContent = state.activeRepo;
+    els.nodeNameInput.value = '';
+    els.nodeFolderSelect.value = state.folders[0] || 'General';
+    els.nodeEnabledCheck.checked = true;
+    els.nodeContentInput.value = '';
+    els.deleteNodeBtn.classList.add('hidden');
+    els.nodeConnectionsBox.classList.add('hidden');
+  }
+
+  els.inspectorModal.classList.remove('hidden');
+  els.nodeNameInput.focus();
+}
+
+function renderNodeConnections(id) {
+  const related = state.edges.filter((e) => e.from === id || e.to === id);
+  if (!related.length) {
+    els.nodeConnectionsBox.classList.add('hidden');
+    return;
+  }
+
+  const byId = new Map(state.artifacts.map((a) => [a.id, a]));
+  els.nodeConnectionsBox.classList.remove('hidden');
+  els.nodeConnectionsList.innerHTML = related.map((e) => {
+    const otherId = e.from === id ? e.to : e.from;
+    const other = byId.get(otherId);
+    const dir = e.from === id ? `${e.label} ${ICONS.link} ${escapeHtml(other?.name || '?')}` : `${escapeHtml(other?.name || '?')} ${ICONS.link} ${e.label}`;
+    return `
+      <div class="conn-row">
+        <span>${dir}</span>
+        <button type="button" class="icon-btn small del-conn-btn" data-del-edge="${escapeHtml(e.id)}" title="Remove connection">${ICONS.trash}</button>
+      </div>
+    `;
+  }).join('');
+
+  els.nodeConnectionsList.querySelectorAll('.del-conn-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.edges = state.edges.filter((x) => x.id !== btn.dataset.delEdge);
+      saveAll();
+      renderGraph();
+      renderNodeConnections(id);
+    });
+  });
+}
+
+function closeInspector() {
+  els.inspectorModal.classList.add('hidden');
+  state.editingId = null;
+}
+
+// ---------- Event Bindings ----------
+
+els.artRepoSelect.addEventListener('change', () => {
+  state.activeRepo = els.artRepoSelect.value;
+  localStorage.setItem(STORAGE_KEYS.activeRepo, state.activeRepo);
+  state.selectedId = null;
+  state.connectSourceId = null;
+  loadWorkspaceData();
+});
+
+els.tabFilesBtn.addEventListener('click', () => {
+  els.tabFilesBtn.classList.add('active');
+  els.tabGraphBtn.classList.remove('active');
+  els.filesPane.classList.add('active-mobile');
+  els.graphPane.classList.remove('active-mobile');
+});
+
+els.tabGraphBtn.addEventListener('click', () => {
+  els.tabGraphBtn.classList.add('active');
+  els.tabFilesBtn.classList.remove('active');
+  els.graphPane.classList.add('active-mobile');
+  els.filesPane.classList.remove('active-mobile');
+});
+
+els.addFolderBtn.addEventListener('click', () => {
+  const name = prompt('New folder name (e.g. Backend, Specs, UI):');
+  if (!name || !name.trim()) return;
+  const clean = name.trim().slice(0, 32);
+  if (!state.folders.includes(clean)) {
+    state.folders.push(clean);
+    saveAll();
+    renderFolderTree();
+    showStatus(`Created folder "${clean}"`);
+  }
+});
+
+els.addNodeBtn.addEventListener('click', () => openInspector(null));
+
+els.uploadFileInput.addEventListener('change', async () => {
+  const files = [...(els.uploadFileInput.files || [])];
+  if (!files.length) return;
+  const baseIdx = state.artifacts.length;
+  for (let i = 0; i < files.length; i++) {
+    try {
+      const content = await files[i].text();
+      state.artifacts.unshift({
+        id: 'art-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        name: files[i].name,
+        folder: 'General',
+        content: content.slice(0, 80000),
+        enabled: true,
+        x: 60 + ((baseIdx + i) % 3) * 260,
+        y: 80 + Math.floor((baseIdx + i) / 3) * 160
+      });
+    } catch { /* skip unreadable */ }
+  }
+  els.uploadFileInput.value = '';
+  saveAll();
+  renderAll();
+  showStatus(`Uploaded ${files.length} file(s)`);
+});
+
+els.connectModeBtn.addEventListener('click', () => {
+  state.connectMode = !state.connectMode;
+  state.connectSourceId = null;
+  els.connectModeBtn.classList.toggle('active', state.connectMode);
+  els.connectModeLabel.textContent = state.connectMode ? 'Connecting...' : 'Connect';
+  updateCanvasHint(state.connectMode ? 'Connect mode active — tap two nodes to link them' : '');
+  renderGraph();
+});
+
+els.autoLayoutBtn.addEventListener('click', autoArrangeLayout);
+els.aiConnectBtn.addEventListener('click', runAutoConnect);
+
+els.zoomInBtn.addEventListener('click', () => {
+  state.zoom = Math.min(1.6, Number((state.zoom + 0.15).toFixed(2)));
+  applyTransform();
+});
+els.zoomOutBtn.addEventListener('click', () => {
+  state.zoom = Math.max(0.45, Number((state.zoom - 0.15).toFixed(2)));
+  applyTransform();
+});
+els.resetViewBtn.addEventListener('click', () => {
+  state.panX = 32;
+  state.panY = 56;
+  state.zoom = 1;
+  applyTransform();
+});
+
+els.closeInspectorBtn.addEventListener('click', closeInspector);
+els.cancelInspectorBtn.addEventListener('click', closeInspector);
+
+els.saveInspectorBtn.addEventListener('click', () => {
+  const name = els.nodeNameInput.value.trim();
+  const folder = els.nodeFolderSelect.value || 'General';
+  const enabled = els.nodeEnabledCheck.checked;
+  const content = els.nodeContentInput.value;
+  if (!name) {
+    alert('Please enter a file name.');
+    return;
+  }
+
+  if (state.editingId) {
+    const item = state.artifacts.find((a) => a.id === state.editingId);
+    if (item) {
+      item.name = name;
+      item.folder = folder;
+      item.enabled = enabled;
+      item.content = content;
+    }
+  } else {
+    const idx = state.artifacts.length;
+    state.artifacts.unshift({
+      id: 'art-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+      name,
+      folder,
+      enabled,
+      content,
+      x: 60 + (idx % 3) * 260,
+      y: 80 + Math.floor(idx / 3) * 160
+    });
+  }
+
+  saveAll();
+  closeInspector();
+  renderAll();
+});
+
+els.deleteNodeBtn.addEventListener('click', () => {
+  if (!state.editingId) return;
+  if (!confirm('Delete this artifact and its connections?')) return;
+  state.artifacts = state.artifacts.filter((a) => a.id !== state.editingId);
+  state.edges = state.edges.filter((e) => e.from !== state.editingId && e.to !== state.editingId);
+  if (state.selectedId === state.editingId) state.selectedId = null;
+  saveAll();
+  closeInspector();
+  renderAll();
+});
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+renderRepoSelect();
+loadWorkspaceData();

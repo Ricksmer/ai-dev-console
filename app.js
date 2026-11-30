@@ -298,9 +298,24 @@ function updateArtifactsBadge() {
 function compileActiveArtifacts(maxChars = 12000) {
   const active = state.artifacts.filter((a) => a.enabled && a.content?.trim());
   if (!active.length) return '';
+
+  const edges = loadJson('devconsole_edges_' + state.activeRepo, []);
+  const byId = new Map(active.map((a) => [a.id, a]));
+  const activeEdges = edges.filter((e) => byId.has(e.from) && byId.has(e.to));
+
   let out = '';
+  if (activeEdges.length) {
+    out += 'Artifact Connections:\n';
+    for (const e of activeEdges) {
+      const a = byId.get(e.from);
+      const b = byId.get(e.to);
+      out += `- ${a.folder || 'General'}/${a.name} --[${e.label || 'relates to'}]--> ${b.folder || 'General'}/${b.name}\n`;
+    }
+    out += '\n';
+  }
+
   for (const a of active) {
-    const chunk = `--- ${a.name} ---\n${a.content.trim()}\n\n`;
+    const chunk = `--- ${a.folder || 'General'}/${a.name} ---\n${a.content.trim()}\n\n`;
     if (out.length + chunk.length > maxChars) {
       out += chunk.slice(0, Math.max(0, maxChars - out.length));
       break;
@@ -1139,8 +1154,7 @@ els.modeCloudBtn.addEventListener('click', () => {
   updatePlaceholder();
 });
 
-// Artifacts modal bindings
-els.openArtifactsBtn.addEventListener('click', openArtifactsModal);
+// Artifacts link navigates to dedicated artifacts.html page
 els.closeArtifactsBtn.addEventListener('click', closeArtifactsModal);
 els.newArtifactBtn.addEventListener('click', () => {
   state.editingArtifactId = null;

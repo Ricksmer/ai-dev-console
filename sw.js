@@ -1,9 +1,12 @@
-const CACHE_NAME = 'ai-dev-console-v4';
+const CACHE_NAME = 'ai-dev-console-v5';
 const APP_ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './artifacts.html',
+  './artifacts.css',
+  './artifacts.js',
   './manifest.json',
   './icon.svg'
 ];

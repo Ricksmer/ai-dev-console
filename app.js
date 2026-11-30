@@ -1848,6 +1848,19 @@ els.refreshChatBtn.addEventListener('click', () => {
 els.scheduleToggleBtn.addEventListener('click', toggleScheduleLabel);
 els.flushOutboxBtn.addEventListener('click', flushOutbox);
 els.openSettingsBtn.addEventListener('click', () => { closeDrawer(); openSettings(); });
+document.querySelectorAll('[data-settings-tab]').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    const key = tab.dataset.settingsTab;
+    document.querySelectorAll('[data-settings-tab]').forEach((t) => {
+      const isAct = t.dataset.settingsTab === key;
+      t.classList.toggle('active', isAct);
+      t.setAttribute('aria-selected', String(isAct));
+    });
+    document.querySelectorAll('[data-settings-panel]').forEach((p) => {
+      p.classList.toggle('active', p.dataset.settingsPanel === key);
+    });
+  });
+});
 els.lockAppBtn?.addEventListener('click', lockSessionNow);
 els.savePasscodeBtn?.addEventListener('click', async () => {
   const val = (els.appPasscodeInput?.value || '').trim();

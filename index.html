@@ -497,9 +497,9 @@
   <!-- Settings Modal -->
   <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true"
     aria-labelledby="settingsHeading">
-    <div class="modal-card">
+    <div class="modal-card modal-settings">
       <div class="modal-header">
-        <h2 id="settingsHeading">Workspace Settings</h2>
+        <h2 id="settingsHeading">Settings</h2>
         <button id="closeSettingsBtn" class="icon-btn" aria-label="Close settings">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
             stroke-linecap="round" stroke-linejoin="round">
@@ -508,83 +508,140 @@
           </svg>
         </button>
       </div>
-      <div class="modal-body">
-        <p class="help-text">
-          Tokens stay stored only in this browser and talk directly to their official APIs.
-        </p>
 
-        <label class="field-label" for="tokenInput">GitHub Personal Access Token</label>
-        <input id="tokenInput" type="password" class="text-input mono" placeholder="ghp_... or github_pat_..."
-          autocomplete="off" />
-        <p class="field-hint">
-          Create a classic token at
-          <a href="https://github.com/settings/tokens/new" target="_blank"
-            rel="noopener">github.com/settings/tokens/new</a>
-          with the <strong>repo</strong> and <strong>workflow</strong> scopes checked.
-        </p>
+      <div class="settings-tabs" role="tablist" aria-label="Settings sections">
+        <button type="button" class="settings-tab active" data-settings-tab="github" role="tab" aria-selected="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+          </svg>
+          <span>GitHub</span>
+        </button>
+        <button type="button" class="settings-tab" data-settings-tab="ai" role="tab" aria-selected="false">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+          </svg>
+          <span>AI</span>
+        </button>
+        <button type="button" class="settings-tab" data-settings-tab="sync" role="tab" aria-selected="false">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21.5 2v6h-6"></path>
+            <path d="M2.5 22v-6h6"></path>
+            <path d="M2 11.5a10 10 0 0 1 18.8-4.3L21.5 8"></path>
+            <path d="M22 12.5a10 10 0 0 1-18.8 4.2L2.5 16"></path>
+          </svg>
+          <span>Sync</span>
+        </button>
+        <button type="button" class="settings-tab" data-settings-tab="security" role="tab" aria-selected="false">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+          <span>Security</span>
+        </button>
+      </div>
 
-        <label class="field-label" for="reposInput">Repositories (one <code>owner/repo</code> per line)</label>
-        <textarea id="reposInput" class="text-input mono" rows="3"
-          placeholder="Ricksmer/Klaro-Cabatingan-Ricksmer-G1"></textarea>
+      <div class="modal-body settings-body">
+        <!-- Tab 1: GitHub & Projects -->
+        <div class="settings-panel active" data-settings-panel="github">
+          <div class="settings-group">
+            <div class="settings-label-row">
+              <label class="field-label" for="tokenInput">GitHub Token</label>
+              <a class="settings-inline-link" href="https://github.com/settings/tokens/new" target="_blank" rel="noopener">Get token</a>
+            </div>
+            <input id="tokenInput" type="password" class="text-input mono" placeholder="ghp_... (repo + workflow)" autocomplete="off" />
+          </div>
 
-        <label class="field-label" for="previewUrlsInput">Live Preview URLs
-          (<code>owner/repo = https://...</code>)</label>
-        <textarea id="previewUrlsInput" class="text-input mono" rows="3"
-          placeholder="Ricksmer/ai-dev-console = https://ricksmer.github.io/ai-dev-console/"></textarea>
-        <p class="field-hint">
-          Optional staging or preview URL per project (Cloudflare Pages, Vercel, or Render) to view desktop layouts from
-          your phone.
-        </p>
+          <div class="settings-group">
+            <div class="settings-label-row">
+              <label class="field-label" for="reposInput">Repositories</label>
+              <span class="settings-chip">owner/repo</span>
+            </div>
+            <textarea id="reposInput" class="text-input mono" rows="3" placeholder="Ricksmer/Klaro-Cabatingan-Ricksmer-G1"></textarea>
+          </div>
 
-        <label class="field-label" for="syncRepoInput">Private Artifact Sync Repo (Desktop ↔ Phone)</label>
-        <input id="syncRepoInput" type="text" class="text-input mono" placeholder="Ricksmer/gitutor-agent"
-          autocomplete="off" />
-        <p class="field-hint">
-          Must be a <strong>Private</strong> GitHub repo — syncing to public repos is automatically blocked.
-        </p>
-
-        <label class="field-label" for="vaultPassInput">Vault Encryption Passphrase (AES-256-GCM)</label>
-        <input id="vaultPassInput" type="password" class="text-input mono"
-          placeholder="Enter a secret passphrase to encrypt synced files" autocomplete="off" />
-        <p class="field-hint">
-          Encrypts your synced artifacts on this device before upload. Use the same passphrase on your laptop and phone.
-        </p>
-
-        <div class="settings-divider"></div>
-
-        <label class="field-label" for="fastProviderSelect">Ask / Plan Engine (instant replies)</label>
-        <select id="fastProviderSelect" class="select-input">
-          <option value="groq">Groq · Llama 3.3 70B</option>
-          <option value="gemini">Google AI Studio · Gemini 2.5 Flash</option>
-        </select>
-
-        <label class="field-label" for="fastKeyInput">Ask / Plan API Key (optional)</label>
-        <input id="fastKeyInput" type="password" class="text-input mono"
-          placeholder="gsk_... (Groq) or AIza... (Gemini)" autocomplete="off" />
-        <p class="field-hint">
-          Get a key from
-          <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a> or
-          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>.
-        </p>
-
-        <div class="settings-divider"></div>
-
-        <label class="field-label" for="appPasscodeInput">Owner App Lock Passcode (optional extra PIN)</label>
-        <div style="display:flex;gap:8px;align-items:center;">
-          <input id="appPasscodeInput" type="password" class="text-input mono" style="flex:1;"
-            placeholder="Set a personal passcode (leave blank to clear)" autocomplete="new-password" />
-          <button id="savePasscodeBtn" type="button" class="secondary-btn compact">Set Lock</button>
+          <div class="settings-group">
+            <div class="settings-label-row">
+              <label class="field-label" for="previewUrlsInput">Preview URLs</label>
+              <span class="settings-chip">repo = url</span>
+            </div>
+            <textarea id="previewUrlsInput" class="text-input mono" rows="3" placeholder="Ricksmer/ai-dev-console = https://..."></textarea>
+          </div>
         </div>
-        <p class="field-hint">
-          GAEO already requires <strong>@Ricksmer</strong> GitHub verification on every device. Adding a passcode also locks this browser whenever you reopen or tap the lock icon.
-        </p>
+
+        <!-- Tab 2: AI Engine -->
+        <div class="settings-panel" data-settings-panel="ai">
+          <div class="settings-group">
+            <label class="field-label" for="fastProviderSelect">Ask / Plan Engine</label>
+            <select id="fastProviderSelect" class="select-input">
+              <option value="groq">Groq · Llama 3.3 70B</option>
+              <option value="gemini">Gemini · 2.5 Flash</option>
+            </select>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-label-row">
+              <label class="field-label" for="fastKeyInput">API Key</label>
+              <span class="settings-inline-links">
+                <a class="settings-inline-link" href="https://console.groq.com/keys" target="_blank" rel="noopener">Groq</a>
+                <span>·</span>
+                <a class="settings-inline-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Gemini</a>
+              </span>
+            </div>
+            <input id="fastKeyInput" type="password" class="text-input mono" placeholder="gsk_... or AIza..." autocomplete="off" />
+          </div>
+        </div>
+
+        <!-- Tab 3: Sync & Vault -->
+        <div class="settings-panel" data-settings-panel="sync">
+          <div class="settings-group">
+            <div class="settings-label-row">
+              <label class="field-label" for="syncRepoInput">Sync Repository</label>
+              <span class="settings-chip">Private only</span>
+            </div>
+            <input id="syncRepoInput" type="text" class="text-input mono" placeholder="Ricksmer/gitutor-agent" autocomplete="off" />
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-label-row">
+              <label class="field-label" for="vaultPassInput">Vault Passphrase</label>
+              <span class="settings-chip">AES-256</span>
+            </div>
+            <input id="vaultPassInput" type="password" class="text-input mono" placeholder="Same passphrase on all devices" autocomplete="off" />
+          </div>
+        </div>
+
+        <!-- Tab 4: Security -->
+        <div class="settings-panel" data-settings-panel="security">
+          <div class="settings-owner-row">
+            <div>
+              <div class="settings-owner-title">Owner Access</div>
+              <div class="settings-owner-sub">Locked exclusively to <strong>@Ricksmer</strong></div>
+            </div>
+            <span class="settings-chip active-chip">Active</span>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-label-row">
+              <label class="field-label" for="appPasscodeInput">App Passcode</label>
+              <span class="settings-chip">Optional PIN</span>
+            </div>
+            <div class="settings-inline-row">
+              <input id="appPasscodeInput" type="password" class="text-input mono" placeholder="Blank clears PIN" autocomplete="new-password" />
+              <button id="savePasscodeBtn" type="button" class="secondary-btn compact">Set Lock</button>
+            </div>
+          </div>
+
+          <div class="settings-danger-row">
+            <button id="clearCacheBtn" type="button" class="secondary-btn danger-outline-btn"
+              title="Erase tokens, keys, and local data on this device">Wipe This Device</button>
+          </div>
+        </div>
 
         <div id="settingsStatus" class="settings-status"></div>
       </div>
-      <div class="modal-footer">
-        <button id="clearCacheBtn" type="button" class="secondary-btn"
-          title="Erase tokens, passphrase, and local files on this device">Wipe device</button>
-        <button id="saveSettingsBtn" type="button" class="primary-btn">Save &amp; Connect</button>
+
+      <div class="modal-footer settings-footer">
+        <button id="saveSettingsBtn" type="button" class="primary-btn full-width">Save</button>
       </div>
     </div>
   </div>

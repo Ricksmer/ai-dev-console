@@ -109,6 +109,15 @@
           </div>
         </div>
         <div class="topbar-actions">
+          <button id="openPreviewBtn" type="button" class="pill-btn hidden" title="Open Desktop Preview">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+              <line x1="8" y1="21" x2="16" y2="21"></line>
+              <line x1="12" y1="17" x2="12" y2="21"></line>
+            </svg>
+            <span>Preview</span>
+          </button>
           <a id="openArtifactsBtn" href="./artifacts.html" class="pill-btn" title="Open Artifacts Graph &amp; Folders">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
               stroke-linecap="round" stroke-linejoin="round">
@@ -403,6 +412,13 @@
         <textarea id="reposInput" class="text-input mono" rows="3"
           placeholder="Ricksmer/Klaro-Cabatingan-Ricksmer-G1"></textarea>
 
+        <label class="field-label" for="previewUrlsInput">Live Preview URLs (<code>owner/repo = https://...</code>)</label>
+        <textarea id="previewUrlsInput" class="text-input mono" rows="3"
+          placeholder="Ricksmer/ai-dev-console = https://ricksmer.github.io/ai-dev-console/"></textarea>
+        <p class="field-hint">
+          Optional staging or preview URL per project (Cloudflare Pages, Vercel, or Render) to view desktop layouts from your phone.
+        </p>
+
         <label class="field-label" for="syncRepoInput">Private Artifact Sync Repo (Desktop ↔ Phone)</label>
         <input id="syncRepoInput" type="text" class="text-input mono" placeholder="Ricksmer/gitutor-agent"
           autocomplete="off" />
@@ -440,6 +456,42 @@
         <button id="clearCacheBtn" type="button" class="secondary-btn"
           title="Erase tokens, passphrase, and local files on this device">Wipe device</button>
         <button id="saveSettingsBtn" type="button" class="primary-btn">Save &amp; Connect</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Desktop Preview Modal -->
+  <div id="previewModal" class="modal-backdrop hidden" role="dialog" aria-modal="true"
+    aria-labelledby="previewHeading">
+    <div class="modal-card modal-preview">
+      <div class="modal-header">
+        <div class="preview-head-left">
+          <h2 id="previewHeading">Desktop Preview</h2>
+          <span id="previewViewportTag" class="preview-tag">1440 x 900</span>
+        </div>
+        <div class="preview-head-actions">
+          <button id="previewModeDesktopBtn" type="button" class="pill-btn small active">Desktop</button>
+          <button id="previewModeMobileBtn" type="button" class="pill-btn small">Mobile</button>
+          <a id="previewOpenExtBtn" href="#" target="_blank" rel="noopener" class="pill-btn small">Open Tab</a>
+          <button id="closePreviewBtn" type="button" class="icon-btn" aria-label="Close preview">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="preview-url-bar">
+        <input id="previewUrlBarInput" type="url" class="text-input mono" placeholder="https://..." />
+        <button id="previewGoBtn" type="button" class="secondary-btn compact">Go</button>
+      </div>
+      <div id="previewStageWrap" class="preview-stage-wrap">
+        <iframe id="previewFrame" class="preview-frame" title="Live Desktop Preview"
+          sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+      </div>
+      <div class="preview-foot-hint">
+        If a host blocks embedded frames (<code>X-Frame-Options</code>), tap <strong>Open Tab</strong> and enable <strong>Request Desktop Website</strong> in your mobile browser.
       </div>
     </div>
   </div>

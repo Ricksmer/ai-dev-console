@@ -1,0 +1,312 @@
+name: GAEO Cloud Agent (Self-Update)
+
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: 'Task or feature for GAEO on the GAEO web app (ai-dev-console)'
+        required: true
+        type: string
+        default: 'Review index.html, app.js, and artifacts.js for bugs or UI improvements and summarize findings.'
+      model:
+        description: 'OpenCode model'
+        required: true
+        type: choice
+        options:
+          - opencode/deepseek-v4.1-flash-free
+          - opencode/nemotron-3.5-super-vl-free
+          - opencode/mimo-v2.6-flash-free
+          - opencode/flint-40b-free
+        default: opencode/deepseek-v4.1-flash-free
+
+concurrency:
+  group: gaeo-console-${{ github.event.issue.number || github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  opencode:
+    # Security: ONLY Ricksmer can trigger self-updates on ai-dev-console
+    if: |
+      (github.event_name == 'workflow_dispatch' && github.actor == 'Ricksmer') ||
+      (
+        github.event_name == 'issues' &&
+        github.actor == 'Ricksmer' &&
+        (contains(github.event.issue.body, '/oc') || contains(github.event.issue.body, '/opencode'))
+      ) ||
+      (
+        github.event_name == 'issue_comment' &&
+        github.actor == 'Ricksmer' &&
+        (contains(github.event.comment.body, '/oc') || contains(github.event.comment.body, '/opencode'))
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+
+    steps:
+      - name: Checkout ai-dev-console
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve task, role, and model
+        id: task
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          IS_PR: ${{ github.event.issue.pull_request != null }}
+          MANUAL_PROMPT: ${{ inputs.prompt }}
+          MANUAL_MODEL: ${{ inputs.model }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          DEFAULT_MODEL="opencode/deepseek-v4.1-flash-free"
+          MODEL="${MANUAL_MODEL:-$DEFAULT_MODEL}"
+          ROLE="gaeo"
+          TARGET_ISSUE=""
+          BRANCH=""
+          PROMPT=""
+
+          extract_free_model() {
+            local text="$1"
+            local picked
+            picked=$(printf '%s' "$text" | sed -nE 's/.*\[model:(opencode\/[a-zA-Z0-9._-]+-free)\].*/\1/p' | head -n 1 || true)
+            case "$picked" in
+              opencode/deepseek-v4.1-flash-free|\
+              opencode/nemotron-3.5-super-vl-free|\
+              opencode/mimo-v2.6-flash-free|\
+              opencode/flint-40b-free|\
+              opencode/beam-free|\
+              opencode/hy4-flash-free|\
+              opencode/iceman-free|\
+              opencode/nemotron-3.5-lightning-free)
+                echo "$picked"
+                ;;
+              *)
+                echo "$DEFAULT_MODEL"
+                ;;
+            esac
+          }
+
+          extract_role() {
+            local text="$1"
+            local picked
+            picked=$(printf '%s' "$text" | sed -nE 's/.*\[role:(gaeo|manager)\].*/\1/p' | head -n 1 || true)
+            echo "${picked:-gaeo}"
+          }
+
+          role_persona() {
+            case "$1" in
+              manager) echo "You are the GAEO App Manager, the dedicated floor boss for the GAEO web app (Ricksmer/ai-dev-console), reporting to Ricksmer and GAEO. You own the PWA UI, chat engine, artifacts graph, and service worker." ;;
+              *) echo "You are GAEO, Ricksmer's personal AI assistant with self-editing access to your own web console (Ricksmer/ai-dev-console). Inspect files thoroughly, make clean changes, and speak concisely in plain English." ;;
+            esac
+          }
+
+          strip_tags() {
+            printf '%s' "$1" | sed -E 's/\[model:[^]]+\]//g; s/\[role:[^]]+\]//g; s/(^|[[:space:]])\/(oc|opencode)([[:space:]]|$)/\1/g'
+          }
+
+          APP_RULES="App Rules (STRICT):
+          1. NEVER use emojis anywhere in the UI (use crisp inline SVG icons only).
+          2. NEVER display \$0 or (Free) badges in the UI.
+          3. Keep Artifacts strictly filtered to documents/sheets/slides/PDFs (NO code files, NO .md files, NO binary parser).
+          4. Never weaken the public-repo artifact leak guard or vault AES-GCM encryption.
+          5. If you modify any HTML/CSS/JS file, bump CACHE_NAME in sw.js and verify JS syntax with node --check.
+          6. Reply naturally and concisely in plain English without dumping raw files."
+
+          if [ "$EVENT_NAME" = "issues" ]; then
+            TARGET_ISSUE="$ISSUE_NUMBER"
+            MODEL=$(extract_free_model "$ISSUE_BODY")
+            ROLE=$(extract_role "$ISSUE_BODY")
+            PERSONA=$(role_persona "$ROLE")
+            CLEAN_BODY=$(strip_tags "$ISSUE_BODY")
+            gh api "repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NUMBER}/reactions" -f content=eyes >/dev/null 2>&1 || true
+            BRANCH="ai/console-${ISSUE_NUMBER}-${RUN_ID}"
+
+            PROMPT="${PERSONA}
+
+          You are working on the GAEO web app repository (Thread #${ISSUE_NUMBER}: ${ISSUE_TITLE}).
+
+          User message:
+          ${CLEAN_BODY}
+
+          ${APP_RULES}"
+
+          elif [ "$EVENT_NAME" = "issue_comment" ]; then
+            TARGET_ISSUE="$ISSUE_NUMBER"
+            MODEL=$(extract_free_model "$COMMENT_BODY")
+            ROLE=$(extract_role "$COMMENT_BODY")
+            PERSONA=$(role_persona "$ROLE")
+            CLEAN_COMMENT=$(strip_tags "$COMMENT_BODY")
+            CLEAN_ISSUE_BODY=$(strip_tags "$ISSUE_BODY")
+            gh api "repos/${GITHUB_REPOSITORY}/issues/comments/${{ github.event.comment.id }}/reactions" -f content=eyes >/dev/null 2>&1 || true
+
+            HISTORY=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NUMBER}/comments?per_page=20" \
+              --jq 'map(select(.id != '"${{ github.event.comment.id }}"')) | .[-6:] | map((if .user.type == "Bot" then "Assistant" else "User" end) + ": " + (.body | .[0:1200])) | join("\n\n---\n\n")' 2>/dev/null || true)
+
+            if [ "$IS_PR" = "true" ]; then
+              PR_BRANCH=$(gh pr view "$ISSUE_NUMBER" --json headRefName -q '.headRefName')
+              BRANCH="$PR_BRANCH"
+              git fetch origin "$PR_BRANCH"
+              git checkout "$PR_BRANCH"
+            else
+              BRANCH="ai/console-${ISSUE_NUMBER}-${RUN_ID}"
+            fi
+
+            PROMPT="${PERSONA}
+
+          You are chatting with Ricksmer about the GAEO web app repository (Thread #${ISSUE_NUMBER}: ${ISSUE_TITLE}).
+
+          Initial topic:
+          ${CLEAN_ISSUE_BODY}
+
+          Recent conversation:
+          ${HISTORY}
+
+          Latest user message:
+          ${CLEAN_COMMENT}
+
+          ${APP_RULES}"
+
+          else
+            BRANCH="ai/console-task-${RUN_ID}"
+            PROMPT="You are GAEO working on Ricksmer/ai-dev-console. ${MANUAL_PROMPT}
+
+          ${APP_RULES}"
+          fi
+
+          echo "model=${MODEL}" >> "$GITHUB_OUTPUT"
+          echo "role=${ROLE}" >> "$GITHUB_OUTPUT"
+          echo "issue=${TARGET_ISSUE}" >> "$GITHUB_OUTPUT"
+          echo "branch=${BRANCH}" >> "$GITHUB_OUTPUT"
+          {
+            echo "prompt<<__OPENCODE_EOF__"
+            echo "$PROMPT"
+            echo "__OPENCODE_EOF__"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Cache OpenCode binary
+        uses: actions/cache@v4
+        with:
+          path: ~/.opencode
+          key: opencode-bin-${{ runner.os }}-v1
+
+      - name: Install OpenCode
+        run: |
+          if [ ! -x "$HOME/.opencode/bin/opencode" ]; then
+            curl -fsSL https://opencode.ai/install | bash
+          fi
+          echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
+
+      - name: Run OpenCode Agent
+        env:
+          OPENCODE_CONFIG_CONTENT: '{"autoupdate":false,"permission":{"edit":"allow","bash":"allow","webfetch":"allow","external_directory":"allow","doom_loop":"allow"}}'
+          MODEL: ${{ steps.task.outputs.model }}
+          PROMPT: ${{ steps.task.outputs.prompt }}
+          BRANCH: ${{ steps.task.outputs.branch }}
+          IS_PR: ${{ github.event.issue.pull_request != null }}
+        run: |
+          set -euo pipefail
+          if [ "$IS_PR" != "true" ] && [ -n "$BRANCH" ]; then
+            git checkout -b "$BRANCH"
+          fi
+
+          opencode run --model "$MODEL" --format json --auto "$PROMPT" > /tmp/opencode-events.jsonl 2>/tmp/opencode-stderr.txt
+          jq -Rr 'fromjson? | select(.type == "text") | (.part.text // .text // empty)' /tmp/opencode-events.jsonl > /tmp/opencode-reply.txt || true
+          if [ ! -s /tmp/opencode-reply.txt ]; then
+            cat /tmp/opencode-stderr.txt > /tmp/opencode-reply.txt
+          fi
+          cat /tmp/opencode-reply.txt
+
+      - name: Validate JS, commit, open PR, deploy preview, and reply
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ISSUE_NUM: ${{ steps.task.outputs.issue }}
+          BRANCH: ${{ steps.task.outputs.branch }}
+          MODEL: ${{ steps.task.outputs.model }}
+          ROLE: ${{ steps.task.outputs.role }}
+          IS_PR: ${{ github.event.issue.pull_request != null }}
+        run: |
+          set -euo pipefail
+          git config user.name "gaeo-agent[bot]"
+          git config user.email "gaeo-agent[bot]@users.noreply.github.com"
+
+          PR_URL=""
+          PREVIEW_URL=""
+          VALIDATION_NOTE=""
+
+          if [ -n "$(git status --porcelain)" ]; then
+            # Syntax-check JS files before committing
+            for js in app.js artifacts.js vaultCrypto.js sw.js; do
+              if [ -f "$js" ]; then
+                node --check "$js"
+              fi
+            done
+
+            git add -A
+            git reset -- .env '**/.env' 2>/dev/null || true
+
+            if [ -n "$(git diff --cached --name-only)" ]; then
+              COMMIT_MSG="feat(gaeo): update console${ISSUE_NUM:+ (#${ISSUE_NUM})}"
+              git commit -m "$COMMIT_MSG"
+              git push -u origin "$BRANCH"
+
+              if [ "$IS_PR" != "true" ]; then
+                PR_TITLE="GAEO App: ${ISSUE_NUM:+Resolve #${ISSUE_NUM}}"
+                PR_BODY="Generated by GAEO (\`${MODEL}\`). Merge to deploy to https://ricksmer.github.io/ai-dev-console/."
+                PR_URL=$(gh pr create --base main --head "$BRANCH" --title "$PR_TITLE" --body "$PR_BODY")
+              fi
+
+              # Optional live PR preview on Cloudflare Pages when secrets are configured
+              if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ]; then
+                mkdir -p /tmp/gaeo-preview
+                cp -r index.html styles.css app.js artifacts.html artifacts.css artifacts.js vaultCrypto.js manifest.json icon.svg sw.js /tmp/gaeo-preview/ 2>/dev/null || true
+                DEPLOY_OUT=$(CLOUDFLARE_API_TOKEN="$CF_TOKEN" CLOUDFLARE_ACCOUNT_ID="$CF_ACCOUNT" \
+                  npx --yes wrangler@3 pages deploy /tmp/gaeo-preview \
+                  --project-name gaeo-console-preview \
+                  --branch "$(echo "$BRANCH" | tr '/_' '--' | cut -c1-48)" 2>&1 || true)
+                PREVIEW_URL=$(printf '%s' "$DEPLOY_OUT" | grep -Eo 'https://[a-zA-Z0-9.-]+\.pages\.dev' | head -n 1 || true)
+              fi
+            fi
+          fi
+
+          REPLY=$(sed -E 's/\x1B\[[0-9;]*[[:alpha:]]//g' /tmp/opencode-reply.txt | tail -c 12000 || true)
+          SENDER_TITLE="GAEO"
+          if [ "$ROLE" = "manager" ]; then
+            SENDER_TITLE="GAEO App Manager"
+          fi
+          SUMMARY="[role:${ROLE}]
+          ### ${SENDER_TITLE} (\`${MODEL}\`)
+          "
+          if [ -n "$PR_URL" ]; then
+            SUMMARY="${SUMMARY}
+          **Pull Request created:** ${PR_URL}
+          "
+          fi
+          if [ -n "$PREVIEW_URL" ]; then
+            SUMMARY="${SUMMARY}
+          **Live Preview:** ${PREVIEW_URL}
+          "
+          fi
+          SUMMARY="${SUMMARY}
+          ${REPLY}"
+
+          echo "$SUMMARY" >> "$GITHUB_STEP_SUMMARY"
+
+          if [ -n "$ISSUE_NUM" ]; then
+            gh issue comment "$ISSUE_NUM" --body "$SUMMARY"
+          fi

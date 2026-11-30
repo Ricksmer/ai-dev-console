@@ -13,7 +13,11 @@ const STORAGE_KEYS = {
   edgesPrefix: 'devconsole_edges_'
 };
 
-const DEFAULT_REPOS = ['Ricksmer/Klaro-Cabatingan-Ricksmer-G1', 'Ricksmer/gitutor-agent'];
+const DEFAULT_REPOS = [
+  'Ricksmer/Klaro-Cabatingan-Ricksmer-G1',
+  'Ricksmer/gitutor-agent',
+  'Ricksmer/ai-dev-console'
+];
 const DEFAULT_SYNC_REPO = 'Ricksmer/gitutor-agent';
 const DEFAULT_FOLDERS = ['General', 'Specs', 'Architecture', 'Notes'];
 // Strictly documents, spreadsheets, slides, and PDFs — NO code or Markdown (.md) files

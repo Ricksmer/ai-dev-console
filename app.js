@@ -5,6 +5,7 @@ const STORAGE_KEYS = {
   repos: 'devconsole_repos',
   activeRepo: 'devconsole_active_repo',
   activeContact: 'devconsole_active_contact',
+  previewUrls: 'devconsole_preview_urls',
   syncRepo: 'devconsole_sync_repo',
   vaultPass: 'devconsole_vault_pass',
   model: 'devconsole_model',
@@ -17,7 +18,14 @@ const STORAGE_KEYS = {
   outbox: 'devconsole_outbox'
 };
 
-const DEFAULT_REPOS = ['Ricksmer/Klaro-Cabatingan-Ricksmer-G1', 'Ricksmer/gitutor-agent'];
+const DEFAULT_REPOS = [
+  'Ricksmer/Klaro-Cabatingan-Ricksmer-G1',
+  'Ricksmer/gitutor-agent',
+  'Ricksmer/ai-dev-console'
+];
+const DEFAULT_PREVIEW_URLS = {
+  'Ricksmer/ai-dev-console': 'https://ricksmer.github.io/ai-dev-console/'
+};
 const DEFAULT_SYNC_REPO = 'Ricksmer/gitutor-agent';
 
 const MODEL_LABELS = {
@@ -36,6 +44,7 @@ function projectDisplayName(repo) {
   const leaf = (repo || '').split('/')[1] || repo || 'Project';
   if (/klaro/i.test(leaf)) return 'Klaro';
   if (/gitutor/i.test(leaf)) return 'GITutor';
+  if (/ai-dev-console/i.test(leaf)) return 'GAEO App';
   return leaf.replace(/[-_]+/g, ' ');
 }
 
@@ -67,6 +76,8 @@ const state = {
   activeRepo: localStorage.getItem(STORAGE_KEYS.activeRepo) || DEFAULT_REPOS[0],
   // 'gaeo' (Personal Assistant across all floors) OR 'manager:<owner/repo>' (dedicated floor manager)
   activeContact: localStorage.getItem(STORAGE_KEYS.activeContact) || 'gaeo',
+  previewUrls: loadJson(STORAGE_KEYS.previewUrls, DEFAULT_PREVIEW_URLS),
+  previewMode: 'desktop',
   syncRepo: localStorage.getItem(STORAGE_KEYS.syncRepo) || DEFAULT_SYNC_REPO,
   vaultPass: localStorage.getItem(STORAGE_KEYS.vaultPass) || '',
   repoVisibility: {},
@@ -100,6 +111,7 @@ const els = {
   chatSubtitle: document.getElementById('chatSubtitle'),
   emptyHeading: document.getElementById('emptyHeading'),
   emptySubtext: document.getElementById('emptySubtext'),
+  openPreviewBtn: document.getElementById('openPreviewBtn'),
   openArtifactsBtn: document.getElementById('openArtifactsBtn'),
   artifactsBadgeText: document.getElementById('artifactsBadgeText'),
   scheduleToggleBtn: document.getElementById('scheduleToggleBtn'),
@@ -137,13 +149,25 @@ const els = {
   closeSettingsBtn: document.getElementById('closeSettingsBtn'),
   tokenInput: document.getElementById('tokenInput'),
   reposInput: document.getElementById('reposInput'),
+  previewUrlsInput: document.getElementById('previewUrlsInput'),
   syncRepoInput: document.getElementById('syncRepoInput'),
   vaultPassInput: document.getElementById('vaultPassInput'),
   fastProviderSelect: document.getElementById('fastProviderSelect'),
   fastKeyInput: document.getElementById('fastKeyInput'),
   settingsStatus: document.getElementById('settingsStatus'),
   clearCacheBtn: document.getElementById('clearCacheBtn'),
-  saveSettingsBtn: document.getElementById('saveSettingsBtn')
+  saveSettingsBtn: document.getElementById('saveSettingsBtn'),
+  previewModal: document.getElementById('previewModal'),
+  previewHeading: document.getElementById('previewHeading'),
+  previewViewportTag: document.getElementById('previewViewportTag'),
+  previewModeDesktopBtn: document.getElementById('previewModeDesktopBtn'),
+  previewModeMobileBtn: document.getElementById('previewModeMobileBtn'),
+  previewOpenExtBtn: document.getElementById('previewOpenExtBtn'),
+  closePreviewBtn: document.getElementById('closePreviewBtn'),
+  previewUrlBarInput: document.getElementById('previewUrlBarInput'),
+  previewGoBtn: document.getElementById('previewGoBtn'),
+  previewStageWrap: document.getElementById('previewStageWrap'),
+  previewFrame: document.getElementById('previewFrame')
 };
 
 function loadJson(key, fallback) {
@@ -241,6 +265,77 @@ function extractPrRefs(text, fallbackRepo) {
     seen.set(`${repo}#${num}`, { repo, number: num });
   }
   return [...seen.values()];
+}
+
+function extractPreviewUrls(text) {
+  const s = String(text ?? '');
+  const found = new Set();
+  const explicit = /Live Preview:\s*\*?\*?\s*(https:\/\/[^\s)<]+)/gi;
+  let m;
+  while ((m = explicit.exec(s)) !== null) found.add(m[1].replace(/[.,;]+$/, ''));
+  const hosted = /https:\/\/[a-zA-Z0-9.-]+\.(?:pages\.dev|vercel\.app|onrender\.com|netlify\.app|github\.io)(?:\/[^\s)<]*)?/gi;
+  while ((m = hosted.exec(s)) !== null) found.add(m[0].replace(/[.,;]+$/, ''));
+  return [...found];
+}
+
+function previewUrlForRepo(repo) {
+  const map = state.previewUrls || {};
+  return map[repo] || DEFAULT_PREVIEW_URLS[repo] || '';
+}
+
+function updatePreviewButton() {
+  const contact = activeContactInfo();
+  const url = previewUrlForRepo(contact.repo);
+  els.openPreviewBtn.classList.toggle('hidden', !url);
+  if (url) els.openPreviewBtn.title = `Desktop Preview: ${url}`;
+}
+
+function applyPreviewScale() {
+  if (els.previewModal.classList.contains('hidden')) return;
+  const wrap = els.previewStageWrap;
+  const frame = els.previewFrame;
+  const availW = Math.max(260, wrap.clientWidth - 24);
+  const availH = Math.max(240, wrap.clientHeight - 24);
+
+  if (state.previewMode === 'mobile') {
+    const targetW = 390;
+    const targetH = 844;
+    const scale = Math.min(1, availW / targetW);
+    frame.style.width = `${targetW}px`;
+    frame.style.height = `${targetH}px`;
+    frame.style.transform = `scale(${scale})`;
+    frame.style.marginBottom = `${Math.round(targetH * (scale - 1))}px`;
+    frame.style.marginRight = `${Math.round(targetW * (scale - 1))}px`;
+    els.previewViewportTag.textContent = '390 x 844';
+  } else {
+    const targetW = 1440;
+    const targetH = Math.max(900, Math.round((availH / Math.min(1, availW / 1440))));
+    const scale = Math.min(1, availW / targetW);
+    frame.style.width = `${targetW}px`;
+    frame.style.height = `${targetH}px`;
+    frame.style.transform = `scale(${scale})`;
+    frame.style.marginBottom = `${Math.round(targetH * (scale - 1))}px`;
+    frame.style.marginRight = `${Math.round(targetW * (scale - 1))}px`;
+    els.previewViewportTag.textContent = '1440 x 900';
+  }
+  els.previewModeDesktopBtn.classList.toggle('active', state.previewMode === 'desktop');
+  els.previewModeMobileBtn.classList.toggle('active', state.previewMode === 'mobile');
+}
+
+function openPreviewModal(url, title = 'Desktop Preview') {
+  const cleanUrl = String(url || '').trim();
+  if (!/^https?:\/\//i.test(cleanUrl)) return;
+  els.previewHeading.textContent = title;
+  els.previewUrlBarInput.value = cleanUrl;
+  els.previewOpenExtBtn.href = cleanUrl;
+  els.previewFrame.src = cleanUrl;
+  els.previewModal.classList.remove('hidden');
+  requestAnimationFrame(applyPreviewScale);
+}
+
+function closePreviewModal() {
+  els.previewModal.classList.add('hidden');
+  els.previewFrame.src = 'about:blank';
 }
 
 function renderMarkdown(raw) {
@@ -634,6 +729,7 @@ function renderRepoSelect() {
         }
       }
       renderRepoSelect();
+      updatePreviewButton();
       loadArtifacts();
       pullSyncedArtifacts();
       startNewChat();
@@ -822,6 +918,19 @@ function renderMessages() {
     const prPlaceholders = prRefs
       .map((ref) => `<div class="pr-card" data-pr-repo="${escapeHtml(ref.repo)}" data-pr="${ref.number}">Loading Pull Request #${ref.number}...</div>`)
       .join('');
+    const previewUrls = m.role === 'assistant' ? extractPreviewUrls(m.body) : [];
+    const previewCards = previewUrls
+      .map((u) => `
+        <div class="preview-card">
+          <div class="preview-card-top"><span>Live Desktop Preview Ready</span></div>
+          <div class="preview-card-url">${escapeHtml(u)}</div>
+          <div class="preview-card-actions">
+            <button type="button" class="primary-btn compact open-live-preview-btn" data-preview-url="${escapeHtml(u)}">Desktop Preview</button>
+            <a class="secondary-btn compact" href="${escapeHtml(u)}" target="_blank" rel="noopener"><span>Open Tab</span>${ICONS.external}</a>
+          </div>
+        </div>
+      `)
+      .join('');
 
     const senderName = m.role === 'assistant' ? (roleLabel || 'GAEO') : 'You';
     const showRunPlan = m.role === 'assistant' && m.isPlan;
@@ -837,6 +946,7 @@ function renderMessages() {
         <div class="msg-bubble">
           ${renderMarkdown(clean)}
           ${prPlaceholders}
+          ${previewCards}
           ${showRunPlan ? `<div class="plan-action-bar"><button type="button" class="primary-btn compact run-plan-btn" data-plan-text="${encodeURIComponent(clean)}">Execute in Agent</button></div>` : ''}
           ${m.queued ? `<div class="queued-actions"><button type="button" class="remove-queued-btn" data-qid="${escapeHtml(m.id)}">Remove</button></div>` : ''}
         </div>
@@ -878,6 +988,12 @@ function renderMessages() {
 
   els.messagesList.querySelectorAll('.pr-card[data-pr]').forEach((card) => {
     hydratePrCard(card, card.dataset.prRepo, Number(card.dataset.pr));
+  });
+
+  els.messagesList.querySelectorAll('.open-live-preview-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      openPreviewModal(btn.dataset.previewUrl, `${activeContactInfo().name} · Preview`);
+    });
   });
 
   els.messagesPane.scrollTop = els.messagesPane.scrollHeight;
@@ -1298,6 +1414,10 @@ function closeDrawer() {
 function openSettings(message = '') {
   els.tokenInput.value = state.token;
   els.reposInput.value = state.repos.join('\n');
+  const mergedPreviews = { ...DEFAULT_PREVIEW_URLS, ...(state.previewUrls || {}) };
+  els.previewUrlsInput.value = Object.entries(mergedPreviews)
+    .map(([r, u]) => `${r} = ${u}`)
+    .join('\n');
   els.syncRepoInput.value = state.syncRepo;
   els.vaultPassInput.value = state.vaultPass;
   els.fastProviderSelect.value = state.fastProvider;
@@ -1325,6 +1445,12 @@ async function saveSettings() {
 
   state.token = token;
   state.repos = repos;
+  const parsedPreviews = {};
+  for (const line of els.previewUrlsInput.value.split('\n')) {
+    const m = line.trim().match(/^([^/\s=]+\/[^/\s=]+)\s*=\s*(https?:\/\/\S+)$/i);
+    if (m) parsedPreviews[m[1].trim()] = m[2].trim();
+  }
+  state.previewUrls = parsedPreviews;
   const syncRepo = els.syncRepoInput.value.trim();
   if (/^[^/\s]+\/[^/\s]+$/.test(syncRepo)) state.syncRepo = syncRepo;
   state.vaultPass = els.vaultPassInput.value;
@@ -1334,6 +1460,7 @@ async function saveSettings() {
 
   localStorage.setItem(STORAGE_KEYS.token, token);
   saveJson(STORAGE_KEYS.repos, repos);
+  saveJson(STORAGE_KEYS.previewUrls, parsedPreviews);
   localStorage.setItem(STORAGE_KEYS.activeRepo, state.activeRepo);
   localStorage.setItem(STORAGE_KEYS.syncRepo, state.syncRepo);
   localStorage.setItem(STORAGE_KEYS.vaultPass, state.vaultPass);
@@ -1341,6 +1468,7 @@ async function saveSettings() {
   localStorage.setItem(STORAGE_KEYS.fastKey, state.fastKey);
   state.repoVisibility = {};
   renderRepoSelect();
+  updatePreviewButton();
   loadArtifacts();
   pullSyncedArtifacts();
   updateModeUi();
@@ -1506,11 +1634,44 @@ window.addEventListener('online', () => {
 });
 window.addEventListener('offline', updateNetworkUi);
 
+els.openPreviewBtn.addEventListener('click', () => {
+  const contact = activeContactInfo();
+  const url = previewUrlForRepo(contact.repo);
+  if (url) openPreviewModal(url, `${projectDisplayName(contact.repo)} · Preview`);
+});
+els.closePreviewBtn.addEventListener('click', closePreviewModal);
+els.previewModeDesktopBtn.addEventListener('click', () => {
+  state.previewMode = 'desktop';
+  applyPreviewScale();
+});
+els.previewModeMobileBtn.addEventListener('click', () => {
+  state.previewMode = 'mobile';
+  applyPreviewScale();
+});
+els.previewGoBtn.addEventListener('click', () => {
+  const u = els.previewUrlBarInput.value.trim();
+  if (/^https?:\/\//i.test(u)) {
+    els.previewOpenExtBtn.href = u;
+    els.previewFrame.src = u;
+  }
+});
+window.addEventListener('resize', applyPreviewScale);
+
+// One-time migration: ensure Ricksmer/ai-dev-console is available for GAEO self-updates
+if (!localStorage.getItem('devconsole_migrated_console_v1')) {
+  if (!state.repos.includes('Ricksmer/ai-dev-console')) {
+    state.repos = [...state.repos, 'Ricksmer/ai-dev-console'];
+    saveJson(STORAGE_KEYS.repos, state.repos);
+  }
+  localStorage.setItem('devconsole_migrated_console_v1', '1');
+}
+
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 
 renderRepoSelect();
+updatePreviewButton();
 loadArtifacts();
 pullSyncedArtifacts();
 updateModeUi();

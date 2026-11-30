@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ai-dev-console-v1';
+const CACHE_NAME = 'ai-dev-console-v2';
 const APP_ASSETS = [
   './',
   './index.html',

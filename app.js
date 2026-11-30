@@ -3,11 +3,13 @@ const STORAGE_KEYS = {
   repos: 'devconsole_repos',
   activeRepo: 'devconsole_active_repo',
   model: 'devconsole_model',
+  role: 'devconsole_role',
   cachePrefix: 'devconsole_cache_',
   outbox: 'devconsole_outbox'
 };
 
 const DEFAULT_REPOS = ['Ricksmer/Klaro-Cabatingan-Ricksmer-G1'];
+
 const MODEL_LABELS = {
   'opencode/deepseek-v4.1-flash-free': 'DeepSeek V4.1 Flash',
   'opencode/nemotron-3.5-super-vl-free': 'Nemotron 3.5 Super',
@@ -15,20 +17,33 @@ const MODEL_LABELS = {
   'opencode/flint-40b-free': 'Flint 40B'
 };
 
+const ROLES = {
+  gaeo: { name: 'Gaeo', defaultModel: 'opencode/deepseek-v4.1-flash-free' },
+  backend: { name: 'Backend Dev', defaultModel: 'opencode/deepseek-v4.1-flash-free' },
+  frontend: { name: 'Frontend Dev', defaultModel: 'opencode/nemotron-3.5-super-vl-free' },
+  qa: { name: 'QA & Docs', defaultModel: 'opencode/mimo-v2.6-flash-free' }
+};
+
+const ICONS = {
+  copy: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>',
+  check: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>',
+  pr: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="3"></circle><circle cx="6" cy="6" r="3"></circle><path d="M13 6h3a2 2 0 0 1 2 2v7"></path><line x1="6" y1="9" x2="6" y2="21"></line></svg>',
+  external: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>'
+};
+
 const state = {
   token: localStorage.getItem(STORAGE_KEYS.token) || '',
   repos: loadJson(STORAGE_KEYS.repos, DEFAULT_REPOS),
   activeRepo: localStorage.getItem(STORAGE_KEYS.activeRepo) || DEFAULT_REPOS[0],
+  role: localStorage.getItem(STORAGE_KEYS.role) || 'gaeo',
   model: localStorage.getItem(STORAGE_KEYS.model) || 'opencode/deepseek-v4.1-flash-free',
   threads: [],
   activeThread: null,
   messages: [],
   outbox: loadJson(STORAGE_KEYS.outbox, []),
-  pollTimer: null,
-  waitingForReplyAfterId: null
+  pollTimer: null
 };
 
-// DOM references
 const els = {
   sidebar: document.getElementById('sidebar'),
   drawerBackdrop: document.getElementById('drawerBackdrop'),
@@ -44,6 +59,7 @@ const els = {
   chatTitle: document.getElementById('chatTitle'),
   chatSubtitle: document.getElementById('chatSubtitle'),
   scheduleToggleBtn: document.getElementById('scheduleToggleBtn'),
+  scheduleToggleText: document.getElementById('scheduleToggleText'),
   refreshChatBtn: document.getElementById('refreshChatBtn'),
   outboxBanner: document.getElementById('outboxBanner'),
   outboxText: document.getElementById('outboxText'),
@@ -54,6 +70,7 @@ const els = {
   cloudStatusBar: document.getElementById('cloudStatusBar'),
   cloudStatusText: document.getElementById('cloudStatusText'),
   cloudRunLink: document.getElementById('cloudRunLink'),
+  roleSelect: document.getElementById('roleSelect'),
   modelSelect: document.getElementById('modelSelect'),
   composerForm: document.getElementById('composerForm'),
   promptInput: document.getElementById('promptInput'),
@@ -91,36 +108,44 @@ function escapeHtml(str) {
 function stripInternalTags(text) {
   return String(text ?? '')
     .replace(/\[model:[^\]]+\]/g, '')
+    .replace(/\[role:[^\]]+\]/g, '')
     .replace(/^\/(oc|opencode)\s+/i, '')
     .replace(/^###\s*OpenCode Summary\s*\(`[^`]+`\)\s*/i, '')
+    .replace(/^###\s*Gaeo(?:\s*\([^)]+\))?\s*\(`[^`]+`\)\s*/i, '')
     .trim();
 }
 
 function extractModelFromText(text) {
   const m1 = String(text ?? '').match(/\[model:(opencode\/[^\]]+)\]/i);
   if (m1) return m1[1];
-  const m2 = String(text ?? '').match(/OpenCode Summary\s*\(`([^`]+)`\)/i);
+  const m2 = String(text ?? '').match(/\(`(opencode\/[^`]+)`\)/i);
   if (m2) return m2[1];
   return null;
 }
 
-function extractPrNumbers(text, repo) {
-  const escaped = repo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const re = new RegExp(`https://github\\.com/${escaped}/pull/(\\d+)`, 'gi');
-  const nums = new Set();
-  let match;
-  while ((match = re.exec(String(text ?? ''))) !== null) {
-    nums.add(Number(match[1]));
-  }
-  return [...nums];
+function extractRoleFromText(text) {
+  const m = String(text ?? '').match(/\[role:([a-z]+)\]/i);
+  if (m && ROLES[m[1]]) return ROLES[m[1]].name;
+  return null;
 }
 
-// Lightweight, XSS-safe offline Markdown renderer
+function extractPrRefs(text, fallbackRepo) {
+  const re = /https:\/\/github\.com\/([^/\s]+\/[^/\s]+)\/pull\/(\d+)/gi;
+  const seen = new Map();
+  let match;
+  while ((match = re.exec(String(text ?? ''))) !== null) {
+    const repo = match[1] || fallbackRepo;
+    const num = Number(match[2]);
+    seen.set(`${repo}#${num}`, { repo, number: num });
+  }
+  return [...seen.values()];
+}
+
+// XSS-safe offline Markdown renderer
 function renderMarkdown(raw) {
   const codeBlocks = [];
   let text = String(raw ?? '').replace(/\r\n/g, '\n');
 
-  // Extract fenced code blocks first
   text = text.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
     const idx = codeBlocks.length;
     codeBlocks.push({ lang: lang || 'code', code: code.replace(/\n$/, '') });
@@ -147,7 +172,7 @@ function renderMarkdown(raw) {
       if (inList) { html.push('</ul>'); inList = false; }
       const block = codeBlocks[Number(cbMatch[1])];
       html.push(
-        `<div class="code-block"><div class="code-block-head"><span>${escapeHtml(block.lang)}</span><button type="button" class="copy-code-btn" data-copy="${encodeURIComponent(block.code)}">Copy</button></div><pre><code>${escapeHtml(block.code)}</code></pre></div>`
+        `<div class="code-block"><div class="code-block-head"><span>${escapeHtml(block.lang)}</span><button type="button" class="copy-code-btn" data-copy="${encodeURIComponent(block.code)}">${ICONS.copy}<span>Copy</span></button></div><pre><code>${escapeHtml(block.code)}</code></pre></div>`
       );
       continue;
     }
@@ -215,16 +240,21 @@ function updateNetworkUi() {
     els.outboxBanner.classList.remove('hidden');
     if (!online) {
       els.outboxText.textContent = count > 0
-        ? `Offline — ${count} queued message(s) will send when reconnected.`
-        : 'Offline mode — reading cached chats. New messages will be queued.';
+        ? `Offline — ${count} queued message(s) waiting to send.`
+        : 'Offline — reading cached threads. New messages will queue.';
       els.flushOutboxBtn.classList.add('hidden');
     } else {
-      els.outboxText.textContent = `Back online — ${count} queued message(s) ready to send.`;
+      els.outboxText.textContent = `Back online — ${count} queued message(s) ready.`;
       els.flushOutboxBtn.classList.remove('hidden');
     }
   } else {
     els.outboxBanner.classList.add('hidden');
   }
+}
+
+function updatePlaceholder() {
+  const roleName = ROLES[state.role]?.name || 'Gaeo';
+  els.promptInput.placeholder = `Message ${roleName}...`;
 }
 
 function renderRepoSelect() {
@@ -238,7 +268,7 @@ function renderRepoSelect() {
 
 function renderThreads() {
   if (!state.threads.length) {
-    els.threadList.innerHTML = `<div style="padding:12px 6px;font-size:12.5px;color:var(--muted);">No chats yet. Tap <strong>+ New Chat</strong> to start.</div>`;
+    els.threadList.innerHTML = `<div style="padding:12px 6px;font-size:12.5px;color:var(--muted);">No threads yet. Start a new thread above.</div>`;
     return;
   }
 
@@ -276,8 +306,7 @@ function renderThreads() {
 function formatShortTime(iso) {
   if (!iso) return '';
   try {
-    const d = new Date(iso);
-    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   } catch {
     return '';
   }
@@ -294,7 +323,6 @@ async function loadThreads() {
   if (!navigator.onLine) return;
   try {
     const items = await ghFetch(`/repos/${state.activeRepo}/issues?state=open&per_page=30&sort=updated`);
-    // Filter out pull requests so sidebar only shows chat threads/issues
     state.threads = items.filter((it) => !it.pull_request);
     saveJson(cacheKey, state.threads);
     renderThreads();
@@ -307,7 +335,7 @@ async function selectThread(issue) {
   stopPolling();
   state.activeThread = issue;
   els.chatTitle.textContent = issue.title;
-  els.chatSubtitle.textContent = `${state.activeRepo} · #${issue.number}`;
+  els.chatSubtitle.textContent = `${state.activeRepo.split('/')[1] || state.activeRepo} · #${issue.number}`;
   els.emptyState.classList.add('hidden');
   updateScheduleButton();
   renderThreads();
@@ -322,15 +350,15 @@ function updateScheduleButton() {
   els.scheduleToggleBtn.classList.remove('hidden');
   const hasAuto = (state.activeThread.labels || []).some((l) => (l.name || l) === 'ai-todo');
   els.scheduleToggleBtn.classList.toggle('active', hasAuto);
-  els.scheduleToggleBtn.textContent = hasAuto ? '⏰ 8 AM: ON' : '⏰ 8 AM Auto';
+  els.scheduleToggleText.textContent = hasAuto ? '8 AM: ON' : '8 AM';
 }
 
 function startNewChat() {
   stopPolling();
   state.activeThread = null;
   state.messages = [];
-  els.chatTitle.textContent = 'New Chat';
-  els.chatSubtitle.textContent = `${state.activeRepo} · Free OpenCode Cloud`;
+  els.chatTitle.textContent = 'New Thread';
+  els.chatSubtitle.textContent = `${state.activeRepo.split('/')[1] || state.activeRepo} · ${ROLES[state.role]?.name || 'Gaeo'}`;
   els.scheduleToggleBtn.classList.add('hidden');
   els.messagesList.innerHTML = '';
   els.emptyState.classList.remove('hidden');
@@ -384,7 +412,7 @@ function renderMessages() {
   const all = [...state.messages, ...pendingForThread.map((q) => ({
     id: q.id,
     role: 'user',
-    body: `[model:${q.model}] ${q.text}`,
+    body: `[role:${q.role || 'gaeo'}] [model:${q.model}] ${q.text}`,
     created_at: q.created_at,
     queued: true
   }))];
@@ -399,65 +427,76 @@ function renderMessages() {
   els.messagesList.innerHTML = all.map((m) => {
     const modelId = extractModelFromText(m.body);
     const modelLabel = modelId ? (MODEL_LABELS[modelId] || modelId.replace('opencode/', '')) : '';
+    const roleLabel = extractRoleFromText(m.body);
     const clean = stripInternalTags(m.body);
     const timeStr = m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
-    const prNums = m.role === 'assistant' ? extractPrNumbers(m.body, state.activeRepo) : [];
-    const prPlaceholders = prNums
-      .map((n) => `<div class="pr-card" data-pr="${n}">Loading Pull Request #${n}…</div>`)
+    const prRefs = m.role === 'assistant' ? extractPrRefs(m.body, state.activeRepo) : [];
+    const prPlaceholders = prRefs
+      .map((ref) => `<div class="pr-card" data-pr-repo="${escapeHtml(ref.repo)}" data-pr="${ref.number}">Loading Pull Request #${ref.number}...</div>`)
       .join('');
+
+    const senderName = m.role === 'assistant' ? (roleLabel || 'Gaeo') : 'You';
 
     return `
       <article class="msg ${m.role} ${m.queued ? 'queued' : ''}">
         <div class="msg-meta">
-          <span>${m.role === 'assistant' ? 'OpenCode AI' : 'You'}</span>
+          <span>${escapeHtml(senderName)}</span>
           ${modelLabel ? `<span class="model-chip">${escapeHtml(modelLabel)}</span>` : ''}
           <span>${m.queued ? 'Queued offline' : timeStr}</span>
         </div>
         <div class="msg-bubble">
           ${renderMarkdown(clean)}
           ${prPlaceholders}
+          ${m.queued ? `<div class="queued-actions"><button type="button" class="remove-queued-btn" data-qid="${escapeHtml(m.id)}">Remove</button></div>` : ''}
         </div>
       </article>
     `;
   }).join('');
 
-  // Bind code copy buttons
   els.messagesList.querySelectorAll('.copy-code-btn').forEach((btn) => {
     btn.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(decodeURIComponent(btn.dataset.copy));
-        btn.textContent = 'Copied!';
-        setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+        btn.innerHTML = `${ICONS.check}<span>Copied</span>`;
+        setTimeout(() => { btn.innerHTML = `${ICONS.copy}<span>Copy</span>`; }, 1500);
       } catch { /* noop */ }
     });
   });
 
-  // Hydrate PR cards
+  els.messagesList.querySelectorAll('.remove-queued-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.outbox = state.outbox.filter((q) => q.id !== btn.dataset.qid);
+      saveJson(STORAGE_KEYS.outbox, state.outbox);
+      updateNetworkUi();
+      renderMessages();
+    });
+  });
+
   els.messagesList.querySelectorAll('.pr-card[data-pr]').forEach((card) => {
-    hydratePrCard(card, Number(card.dataset.pr));
+    hydratePrCard(card, card.dataset.prRepo, Number(card.dataset.pr));
   });
 
   els.messagesPane.scrollTop = els.messagesPane.scrollHeight;
 }
 
-async function hydratePrCard(card, prNumber) {
+async function hydratePrCard(card, repo, prNumber) {
   if (!navigator.onLine) {
-    card.innerHTML = `<div class="pr-title">Pull Request #${prNumber}</div><div style="font-size:12px;color:var(--muted);">Connect to internet to view or merge.</div>`;
+    card.innerHTML = `<div class="pr-title">${ICONS.pr}<span>Pull Request #${prNumber}</span></div><div style="font-size:12px;color:var(--muted);">Connect to internet to view or merge.</div>`;
     return;
   }
   try {
-    const pr = await ghFetch(`/repos/${state.activeRepo}/pulls/${prNumber}`);
+    const pr = await ghFetch(`/repos/${repo}/pulls/${prNumber}`);
     const status = pr.merged ? 'merged' : pr.state;
-    const stats = `+${pr.additions ?? 0} / -${pr.deletions ?? 0} · ${pr.changed_files ?? 0} file(s)`;
+    const stats = `+${pr.additions ?? 0} / -${pr.deletions ?? 0} · ${pr.changed_files ?? 0} file(s) → ${pr.base?.ref || 'main'}`;
     card.innerHTML = `
       <div class="pr-card-top">
-        <span class="pr-title">PR #${pr.number}: ${escapeHtml(pr.title)}</span>
+        <span class="pr-title">${ICONS.pr}<span>#${pr.number}: ${escapeHtml(pr.title)}</span></span>
         <span class="pr-state ${status}">${status}</span>
       </div>
       <div style="font-size:12px;color:var(--muted);">${escapeHtml(stats)}</div>
       <div class="pr-actions">
-        <a class="secondary-btn" href="${pr.html_url}" target="_blank" rel="noopener">View on GitHub ↗</a>
-        ${status === 'open' && state.token ? `<button type="button" class="primary-btn merge-pr-btn" data-pr="${pr.number}">Merge PR</button>` : ''}
+        <a class="secondary-btn compact" href="${pr.html_url}" target="_blank" rel="noopener"><span>View PR</span>${ICONS.external}</a>
+        ${status === 'open' && state.token ? `<button type="button" class="primary-btn merge-pr-btn">Merge PR</button>` : ''}
       </div>
     `;
     const mergeBtn = card.querySelector('.merge-pr-btn');
@@ -465,13 +504,13 @@ async function hydratePrCard(card, prNumber) {
       mergeBtn.addEventListener('click', async () => {
         if (!confirm(`Merge Pull Request #${pr.number} into ${pr.base?.ref || 'main'}?`)) return;
         mergeBtn.disabled = true;
-        mergeBtn.textContent = 'Merging…';
+        mergeBtn.textContent = 'Merging...';
         try {
-          await ghFetch(`/repos/${state.activeRepo}/pulls/${pr.number}/merge`, {
+          await ghFetch(`/repos/${repo}/pulls/${pr.number}/merge`, {
             method: 'PUT',
             body: JSON.stringify({ merge_method: 'squash' })
           });
-          await hydratePrCard(card, pr.number);
+          await hydratePrCard(card, repo, pr.number);
         } catch (err) {
           alert(`Merge failed: ${err.message}`);
           mergeBtn.disabled = false;
@@ -479,8 +518,8 @@ async function hydratePrCard(card, prNumber) {
         }
       });
     }
-  } catch (err) {
-    card.innerHTML = `<div class="pr-title">Pull Request #${prNumber}</div><a href="https://github.com/${state.activeRepo}/pull/${prNumber}" target="_blank" rel="noopener">Open on GitHub ↗</a>`;
+  } catch {
+    card.innerHTML = `<div class="pr-title">${ICONS.pr}<span>Pull Request #${prNumber}</span></div><a href="https://github.com/${repo}/pull/${prNumber}" target="_blank" rel="noopener">Open on GitHub</a>`;
   }
 }
 
@@ -489,12 +528,13 @@ async function sendPrompt(text, opts = {}) {
   if (!trimmed) return;
 
   if (!state.token) {
-    openSettings('Please paste your GitHub Personal Access Token first.');
+    openSettings('Enter your GitHub token to connect.');
     return;
   }
 
   const repo = opts.repo || state.activeRepo;
   const model = opts.model || state.model;
+  const role = opts.role || state.role;
   const issueNumber = opts.issueNumber !== undefined ? opts.issueNumber : (state.activeThread?.number ?? null);
 
   if (!navigator.onLine) {
@@ -502,6 +542,7 @@ async function sendPrompt(text, opts = {}) {
       id: 'q-' + Date.now(),
       repo,
       issueNumber,
+      role,
       model,
       text: trimmed,
       created_at: new Date().toISOString()
@@ -512,8 +553,8 @@ async function sendPrompt(text, opts = {}) {
     return;
   }
 
-  const payloadBody = `/oc [model:${model}]\n${trimmed}`;
-  setCloudStatus(`Sending to GitHub Cloud (${MODEL_LABELS[model] || model})…`);
+  const payloadBody = `/oc [role:${role}] [model:${model}]\n${trimmed}`;
+  setCloudStatus(`Sending to ${ROLES[role]?.name || 'Gaeo'} (${MODEL_LABELS[model] || model})...`);
   els.sendBtn.disabled = true;
 
   try {
@@ -521,7 +562,7 @@ async function sendPrompt(text, opts = {}) {
     let sentCommentId = null;
 
     if (!issueNumber) {
-      const title = trimmed.length > 64 ? trimmed.slice(0, 61) + '…' : trimmed;
+      const title = trimmed.length > 64 ? trimmed.slice(0, 61) + '...' : trimmed;
       const created = await ghFetch(`/repos/${repo}/issues`, {
         method: 'POST',
         body: JSON.stringify({ title, body: payloadBody })
@@ -531,7 +572,7 @@ async function sendPrompt(text, opts = {}) {
       state.threads = [created, ...state.threads.filter((t) => t.number !== created.number)];
       renderThreads();
       els.chatTitle.textContent = created.title;
-      els.chatSubtitle.textContent = `${repo} · #${created.number}`;
+      els.chatSubtitle.textContent = `${repo.split('/')[1] || repo} · #${created.number}`;
       updateScheduleButton();
       state.messages = [{ id: `issue-${created.number}`, role: 'user', body: payloadBody, created_at: created.created_at }];
       renderMessages();
@@ -548,7 +589,7 @@ async function sendPrompt(text, opts = {}) {
     }
 
     if (targetIssue && state.activeThread?.number === targetIssue.number) {
-      startPollingForReply(targetIssue, sentCommentId);
+      startPollingForReply(targetIssue, sentCommentId, role, model);
     }
   } catch (err) {
     hideCloudStatus();
@@ -581,16 +622,17 @@ function stopPolling() {
   hideCloudStatus();
 }
 
-function startPollingForReply(issue, afterCommentId) {
+function startPollingForReply(issue, afterCommentId, role, model) {
   stopPolling();
   const startedAt = Date.now();
-  const modelName = MODEL_LABELS[state.model] || state.model;
-  setCloudStatus(`Waiting for GitHub Cloud (${modelName})…`);
+  const roleName = ROLES[role]?.name || 'Gaeo';
+  const modelName = MODEL_LABELS[model] || model;
+  setCloudStatus(`Waiting for ${roleName} (${modelName})...`);
 
   state.pollTimer = setInterval(async () => {
     if (!navigator.onLine || state.activeThread?.number !== issue.number) return;
     if (Date.now() - startedAt > 10 * 60 * 1000) {
-      setCloudStatus('Still running — tap ↻ to check later.');
+      setCloudStatus('Still running — tap Refresh to check later.');
       clearInterval(state.pollTimer);
       state.pollTimer = null;
       return;
@@ -602,12 +644,12 @@ function startPollingForReply(issue, afterCommentId) {
         ghFetch(`/repos/${state.activeRepo}/actions/runs?per_page=3`).catch(() => null)
       ]);
 
-      const latestRun = runsData?.workflow_runs?.find((r) => r.name === 'OpenCode Cloud Agent');
+      const latestRun = runsData?.workflow_runs?.[0];
       if (latestRun) {
         if (latestRun.status === 'queued') {
-          setCloudStatus(`Queued in GitHub Cloud (${modelName})…`, latestRun.html_url);
+          setCloudStatus(`Queued (${roleName} · ${modelName})...`, latestRun.html_url);
         } else if (latestRun.status === 'in_progress') {
-          setCloudStatus(`AI working in cloud (${modelName})…`, latestRun.html_url);
+          setCloudStatus(`${roleName} is working (${modelName})...`, latestRun.html_url);
         }
       }
 
@@ -622,7 +664,7 @@ function startPollingForReply(issue, afterCommentId) {
         stopPolling();
         await loadMessages(issue);
       } else if (latestRun && latestRun.status === 'completed' && latestRun.conclusion !== 'success') {
-        setCloudStatus(`Cloud run finished with status: ${latestRun.conclusion}`, latestRun.html_url);
+        setCloudStatus(`Run ended: ${latestRun.conclusion}`, latestRun.html_url);
         clearInterval(state.pollTimer);
         state.pollTimer = null;
       }
@@ -640,6 +682,7 @@ async function flushOutbox() {
   for (const item of queue) {
     await sendPrompt(item.text, {
       repo: item.repo,
+      role: item.role,
       model: item.model,
       issueNumber: item.issueNumber
     });
@@ -657,10 +700,9 @@ async function toggleScheduleLabel() {
       await ghFetch(`/repos/${state.activeRepo}/issues/${issue.number}/labels/ai-todo`, { method: 'DELETE' });
       issue.labels = (issue.labels || []).filter((l) => (l.name || l) !== 'ai-todo');
     } else {
-      // Ensure label exists first
       await ghFetch(`/repos/${state.activeRepo}/labels`, {
         method: 'POST',
-        body: JSON.stringify({ name: 'ai-todo', color: '6366f1', description: 'Queued for daily 8 AM OpenCode run' })
+        body: JSON.stringify({ name: 'ai-todo', color: '6366f1', description: 'Queued for daily 8 AM run' })
       }).catch(() => {});
       await ghFetch(`/repos/${state.activeRepo}/issues/${issue.number}/labels`, {
         method: 'POST',
@@ -671,13 +713,12 @@ async function toggleScheduleLabel() {
     updateScheduleButton();
     renderThreads();
   } catch (err) {
-    alert(`Could not update 8 AM Auto label: ${err.message}`);
+    alert(`Could not update schedule label: ${err.message}`);
   } finally {
     els.scheduleToggleBtn.disabled = false;
   }
 }
 
-// Drawer helpers
 function openDrawer() {
   els.sidebar.classList.add('open');
   els.drawerBackdrop.classList.remove('hidden');
@@ -687,7 +728,6 @@ function closeDrawer() {
   els.drawerBackdrop.classList.add('hidden');
 }
 
-// Settings modal
 function openSettings(message = '') {
   els.tokenInput.value = state.token;
   els.reposInput.value = state.repos.join('\n');
@@ -722,14 +762,14 @@ async function saveSettings() {
   renderRepoSelect();
 
   if (token && navigator.onLine) {
-    els.settingsStatus.textContent = 'Testing connection…';
+    els.settingsStatus.textContent = 'Connecting...';
     els.settingsStatus.className = 'settings-status';
     try {
       const me = await ghFetch('/user');
-      els.settingsStatus.textContent = `Connected as @${me.login}!`;
+      els.settingsStatus.textContent = `Connected as @${me.login}`;
       els.settingsStatus.className = 'settings-status ok';
       await loadThreads();
-      setTimeout(closeSettings, 650);
+      setTimeout(closeSettings, 600);
     } catch (err) {
       els.settingsStatus.textContent = `Token error: ${err.message}`;
       els.settingsStatus.className = 'settings-status err';
@@ -740,7 +780,7 @@ async function saveSettings() {
   }
 }
 
-// Event wiring
+// Event bindings
 els.menuBtn.addEventListener('click', openDrawer);
 els.closeSidebarBtn.addEventListener('click', closeDrawer);
 els.drawerBackdrop.addEventListener('click', closeDrawer);
@@ -759,7 +799,7 @@ els.clearCacheBtn.addEventListener('click', () => {
   Object.keys(localStorage)
     .filter((k) => k.startsWith(STORAGE_KEYS.cachePrefix))
     .forEach((k) => localStorage.removeItem(k));
-  els.settingsStatus.textContent = 'Local chat cache cleared.';
+  els.settingsStatus.textContent = 'Local cache cleared.';
   els.settingsStatus.className = 'settings-status ok';
 });
 
@@ -769,6 +809,22 @@ els.repoSelect.addEventListener('change', () => {
   state.threads = [];
   startNewChat();
   loadThreads();
+});
+
+els.roleSelect.value = state.role;
+els.roleSelect.addEventListener('change', () => {
+  state.role = els.roleSelect.value;
+  localStorage.setItem(STORAGE_KEYS.role, state.role);
+  const suggested = ROLES[state.role]?.defaultModel;
+  if (suggested) {
+    state.model = suggested;
+    els.modelSelect.value = suggested;
+    localStorage.setItem(STORAGE_KEYS.model, state.model);
+  }
+  updatePlaceholder();
+  if (!state.activeThread) {
+    els.chatSubtitle.textContent = `${state.activeRepo.split('/')[1] || state.activeRepo} · ${ROLES[state.role]?.name || 'Gaeo'}`;
+  }
 });
 
 els.modelSelect.value = state.model;
@@ -808,13 +864,12 @@ window.addEventListener('online', () => {
 });
 window.addEventListener('offline', updateNetworkUi);
 
-// Register PWA Service Worker for offline shell support
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 
-// Boot
 renderRepoSelect();
+updatePlaceholder();
 updateNetworkUi();
 loadThreads();
 if (!state.token) {

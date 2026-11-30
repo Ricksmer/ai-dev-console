@@ -1,11 +1,11 @@
 {
-  "name": "AI Dev Console",
-  "short_name": "DevConsole",
-  "description": "Mobile-first chat interface for your free GitHub Actions OpenCode cloud agents.",
+  "name": "Gaeo Dev Console",
+  "short_name": "Gaeo",
+  "description": "Mobile workspace for talking to Gaeo and your cloud dev team.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#0d1117",
-  "theme_color": "#0d1117",
+  "background_color": "#090b10",
+  "theme_color": "#090b10",
   "orientation": "portrait-primary",
   "icons": [
     {

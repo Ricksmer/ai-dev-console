@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#0d1117" />
+  <meta name="theme-color" content="#090b10" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="DevConsole" />
-  <title>AI Dev Console</title>
+  <meta name="apple-mobile-web-app-title" content="Gaeo" />
+  <title>Gaeo · Dev Console</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
@@ -15,32 +15,60 @@
 </head>
 <body>
   <div id="app" class="app-shell">
-    <!-- Mobile backdrop -->
     <div id="drawerBackdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
 
-    <!-- Sidebar (threads & repos) -->
-    <aside id="sidebar" class="sidebar" aria-label="Chats and repositories">
+    <!-- Sidebar -->
+    <aside id="sidebar" class="sidebar" aria-label="Workspace navigation">
       <div class="sidebar-header">
         <div class="brand">
-          <span class="brand-dot"></span>
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="4 17 10 11 4 5"></polyline>
+              <line x1="12" y1="19" x2="20" y2="19"></line>
+            </svg>
+          </div>
           <div>
-            <div class="brand-title">AI Dev Console</div>
-            <div class="brand-sub">Free Cloud · 0 Copilot</div>
+            <div class="brand-title">Gaeo</div>
+            <div class="brand-sub">Cloud Dev Workspace</div>
           </div>
         </div>
-        <button id="closeSidebarBtn" class="icon-btn mobile-only" title="Close menu" aria-label="Close menu">✕</button>
+        <button id="closeSidebarBtn" class="icon-btn mobile-only" title="Close menu" aria-label="Close menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
       </div>
 
       <div class="sidebar-repo">
-        <label for="repoSelect" class="micro-label">Repository</label>
-        <select id="repoSelect" class="select-input"></select>
+        <label for="repoSelect" class="micro-label">Workspace</label>
+        <div class="select-wrap">
+          <svg class="select-lead-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+          </svg>
+          <select id="repoSelect" class="select-input has-lead"></select>
+          <svg class="select-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </div>
       </div>
 
-      <button id="newChatBtn" class="primary-btn full-width">+ New Chat</button>
+      <button id="newChatBtn" class="primary-btn full-width">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+        <span>New Thread</span>
+      </button>
 
       <div class="sidebar-section-head">
-        <span class="micro-label">Conversations</span>
-        <button id="refreshThreadsBtn" class="ghost-btn" title="Refresh chats">↻</button>
+        <span class="micro-label">Threads</span>
+        <button id="refreshThreadsBtn" class="icon-btn small" title="Refresh threads" aria-label="Refresh threads">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+          </svg>
+        </button>
       </div>
 
       <div id="threadList" class="thread-list"></div>
@@ -50,54 +78,124 @@
           <span class="status-dot"></span>
           <span id="networkBadgeText">Online</span>
         </div>
-        <button id="openSettingsBtn" class="secondary-btn">⚙ Settings</button>
+        <button id="openSettingsBtn" class="secondary-btn compact">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          <span>Settings</span>
+        </button>
       </div>
     </aside>
 
-    <!-- Main chat column -->
+    <!-- Main column -->
     <main class="main-col">
       <header class="topbar">
         <div class="topbar-left">
-          <button id="menuBtn" class="icon-btn mobile-only" title="Menu" aria-label="Open menu">☰</button>
+          <button id="menuBtn" class="icon-btn mobile-only" title="Open menu" aria-label="Open menu">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
           <div class="topbar-title-wrap">
-            <h1 id="chatTitle" class="topbar-title">New Chat</h1>
-            <div id="chatSubtitle" class="topbar-sub">Ready · Free OpenCode Cloud</div>
+            <h1 id="chatTitle" class="topbar-title">New Thread</h1>
+            <div id="chatSubtitle" class="topbar-sub">Gaeo · Ready</div>
           </div>
         </div>
         <div class="topbar-actions">
-          <button id="scheduleToggleBtn" class="pill-btn hidden" title="Toggle 8 AM daily auto-run label">⏰ 8 AM Auto</button>
-          <button id="refreshChatBtn" class="icon-btn" title="Refresh messages" aria-label="Refresh">↻</button>
+          <button id="scheduleToggleBtn" class="pill-btn hidden" title="Queue thread for daily 8 AM run">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+            <span id="scheduleToggleText">8 AM</span>
+          </button>
+          <button id="refreshChatBtn" class="icon-btn" title="Refresh" aria-label="Refresh messages">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+            </svg>
+          </button>
         </div>
       </header>
 
       <!-- Offline / Outbox Banner -->
       <div id="outboxBanner" class="outbox-banner hidden">
-        <span id="outboxText">Offline — messages saved to queue.</span>
+        <div class="outbox-left">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="1" y1="1" x2="23" y2="23"></line>
+            <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path>
+            <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path>
+            <path d="M10.71 5.05A16 16 0 0 1 22.58 9"></path>
+            <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"></path>
+            <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+            <line x1="12" y1="20" x2="12.01" y2="20"></line>
+          </svg>
+          <span id="outboxText">Offline — messages saved to queue.</span>
+        </div>
         <button id="flushOutboxBtn" class="pill-btn small">Send now</button>
       </div>
 
-      <!-- Messages area -->
+      <!-- Messages -->
       <section id="messagesPane" class="messages-pane" aria-live="polite">
         <div id="emptyState" class="empty-state">
-          <div class="empty-icon">✦</div>
-          <h2>Talk to your cloud dev team</h2>
-          <p>Ask questions, fix bugs, or request features in plain English. Runs on GitHub's free cloud with OpenCode's free models—even when your PC is off.</p>
+          <div class="empty-badge">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="4 17 10 11 4 5"></polyline>
+              <line x1="12" y1="19" x2="20" y2="19"></line>
+            </svg>
+          </div>
+          <h2>Talk to Gaeo</h2>
+          <p>Give instructions in plain English. Gaeo reads your codebase, makes edits on a new branch, and opens a Pull Request for your review.</p>
           <div class="quick-grid">
             <button class="quick-card" data-prompt="Summarize the current features, folder structure, and tech stack of this repository in plain English.">
-              <strong>📋 Summarize repo</strong>
-              <span>Overview of features &amp; structure</span>
+              <div class="quick-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="16" y1="13" x2="8" y2="13"></line>
+                  <line x1="16" y1="17" x2="8" y2="17"></line>
+                </svg>
+              </div>
+              <strong>Summarize repository</strong>
+              <span>Overview of features and layout</span>
             </button>
-            <button class="quick-card" data-prompt="Review the codebase for any bugs, security issues, or missing edge cases and list the top 5 improvements.">
-              <strong>🔍 Find bugs &amp; issues</strong>
-              <span>Code health &amp; security check</span>
+
+            <button class="quick-card" data-prompt="Review the codebase for bugs, security issues, or missing edge cases and list the top 5 improvements.">
+              <div class="quick-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+              </div>
+              <strong>Audit for bugs</strong>
+              <span>Check edge cases and security</span>
             </button>
-            <button class="quick-card" data-prompt="Check the recent commits and open pull requests, and explain what was finished recently and what makes sense to build next.">
-              <strong>🧭 What should I build next?</strong>
-              <span>Review progress &amp; plan next step</span>
+
+            <button class="quick-card" data-prompt="Check recent commits and open pull requests, explain what was finished recently, and suggest the best next task.">
+              <div class="quick-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="18" cy="18" r="3"></circle>
+                  <circle cx="6" cy="6" r="3"></circle>
+                  <path d="M13 6h3a2 2 0 0 1 2 2v7"></path>
+                  <line x1="6" y1="9" x2="6" y2="21"></line>
+                </svg>
+              </div>
+              <strong>Plan next step</strong>
+              <span>Review commits and roadmap</span>
             </button>
-            <button class="quick-card" data-prompt="Improve the UI responsiveness and visual polish for mobile screens, and open a Pull Request with your changes.">
-              <strong>🎨 Polish mobile UI</strong>
-              <span>Edit templates &amp; open a PR</span>
+
+            <button class="quick-card" data-prompt="Improve the UI responsiveness and visual polish for mobile screens, then open a Pull Request with your changes.">
+              <div class="quick-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+                  <line x1="12" y1="18" x2="12.01" y2="18"></line>
+                </svg>
+              </div>
+              <strong>Polish mobile UI</strong>
+              <span>Refine layouts and open a PR</span>
             </button>
           </div>
         </div>
@@ -107,56 +205,96 @@
       <!-- Live cloud status bar -->
       <div id="cloudStatusBar" class="cloud-status hidden">
         <span class="spinner"></span>
-        <span id="cloudStatusText">Sending to GitHub Cloud…</span>
-        <a id="cloudRunLink" class="cloud-link hidden" target="_blank" rel="noopener">View log ↗</a>
+        <span id="cloudStatusText">Working in cloud...</span>
+        <a id="cloudRunLink" class="cloud-link hidden" target="_blank" rel="noopener">
+          <span>Logs</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="7" y1="17" x2="17" y2="7"></line>
+            <polyline points="7 7 17 7 17 17"></polyline>
+          </svg>
+        </a>
       </div>
 
       <!-- Composer -->
       <footer class="composer-wrap">
         <div class="composer-toolbar">
-          <label class="model-picker-wrap" for="modelSelect">
-            <span class="model-icon">⚡</span>
-            <select id="modelSelect" class="model-select" aria-label="Select free AI model">
-              <option value="opencode/deepseek-v4.1-flash-free">DeepSeek V4.1 Flash · Coding (Free)</option>
-              <option value="opencode/nemotron-3.5-super-vl-free">Nemotron 3.5 Super · UI &amp; Reasoning (Free)</option>
-              <option value="opencode/mimo-v2.6-flash-free">MiMo V2.6 Flash · Fast &amp; Docs (Free)</option>
-              <option value="opencode/flint-40b-free">Flint 40B · Alt Coder (Free)</option>
+          <div class="control-pill">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            <select id="roleSelect" class="pill-select" aria-label="Select team member">
+              <option value="gaeo">Gaeo · Lead</option>
+              <option value="backend">Backend Dev</option>
+              <option value="frontend">Frontend Dev</option>
+              <option value="qa">QA &amp; Docs</option>
             </select>
-          </label>
-          <span class="cost-badge">$0 Free</span>
+          </div>
+
+          <div class="control-pill flex-pill">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect>
+              <rect x="9" y="9" width="6" height="6"></rect>
+              <line x1="9" y1="1" x2="9" y2="4"></line>
+              <line x1="15" y1="1" x2="15" y2="4"></line>
+              <line x1="9" y1="20" x2="9" y2="23"></line>
+              <line x1="15" y1="20" x2="15" y2="23"></line>
+              <line x1="20" y1="9" x2="23" y2="9"></line>
+              <line x1="20" y1="14" x2="23" y2="14"></line>
+              <line x1="1" y1="9" x2="4" y2="9"></line>
+              <line x1="1" y1="14" x2="4" y2="14"></line>
+            </svg>
+            <select id="modelSelect" class="pill-select" aria-label="Select model">
+              <option value="opencode/deepseek-v4.1-flash-free">DeepSeek V4.1 Flash</option>
+              <option value="opencode/nemotron-3.5-super-vl-free">Nemotron 3.5 Super</option>
+              <option value="opencode/mimo-v2.6-flash-free">MiMo V2.6 Flash</option>
+              <option value="opencode/flint-40b-free">Flint 40B</option>
+            </select>
+          </div>
         </div>
+
         <form id="composerForm" class="composer-form">
           <textarea
             id="promptInput"
             class="prompt-input"
             rows="1"
-            placeholder="Message your AI dev in plain English…"
+            placeholder="Message Gaeo..."
             autocomplete="off"
           ></textarea>
-          <button id="sendBtn" type="submit" class="send-btn" aria-label="Send message">↑</button>
+          <button id="sendBtn" type="submit" class="send-btn" aria-label="Send message">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="19" x2="12" y2="5"></line>
+              <polyline points="5 12 12 5 19 12"></polyline>
+            </svg>
+          </button>
         </form>
       </footer>
     </main>
   </div>
 
-  <!-- Settings / Setup Modal -->
+  <!-- Settings Modal -->
   <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsHeading">
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="settingsHeading">Connect GitHub (100% Free)</h2>
-        <button id="closeSettingsBtn" class="icon-btn" aria-label="Close settings">✕</button>
+        <h2 id="settingsHeading">Connect GitHub</h2>
+        <button id="closeSettingsBtn" class="icon-btn" aria-label="Close settings">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
       </div>
       <div class="modal-body">
         <p class="help-text">
-          Your token is stored <strong>only on this device</strong> (never sent to any server except <code>api.github.com</code>).
+          Your token stays stored only in this browser and connects directly to <code>api.github.com</code>.
         </p>
 
         <label class="field-label" for="tokenInput">GitHub Personal Access Token</label>
-        <input id="tokenInput" type="password" class="text-input" placeholder="github_pat_..." autocomplete="off" />
+        <input id="tokenInput" type="password" class="text-input mono" placeholder="ghp_... or github_pat_..." autocomplete="off" />
         <p class="field-hint">
-          Create a <strong>Fine-grained token</strong> at
-          <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a>
-          with <strong>Issues</strong>, <strong>Pull requests</strong>, <strong>Contents</strong>, and <strong>Actions</strong> (Read &amp; Write).
+          Create a classic token at
+          <a href="https://github.com/settings/tokens/new" target="_blank" rel="noopener">github.com/settings/tokens/new</a>
+          with the <strong>repo</strong> scope checked.
         </p>
 
         <label class="field-label" for="reposInput">Repositories (one <code>owner/repo</code> per line)</label>
@@ -165,7 +303,7 @@
         <div id="settingsStatus" class="settings-status"></div>
       </div>
       <div class="modal-footer">
-        <button id="clearCacheBtn" type="button" class="secondary-btn">Clear local cache</button>
+        <button id="clearCacheBtn" type="button" class="secondary-btn">Clear cache</button>
         <button id="saveSettingsBtn" type="button" class="primary-btn">Save &amp; Connect</button>
       </div>
     </div>

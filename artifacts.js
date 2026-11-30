@@ -226,6 +226,17 @@ function saveAll() {
 
 function renderRepoSelect() {
   if (!state.repos.length) state.repos = [...DEFAULT_REPOS];
+  if (!localStorage.getItem('devconsole_migrated_defaults_v2')) {
+    let changed = false;
+    for (const r of DEFAULT_REPOS) {
+      if (!state.repos.includes(r)) {
+        state.repos.push(r);
+        changed = true;
+      }
+    }
+    if (changed) saveJson(STORAGE_KEYS.repos, state.repos);
+    localStorage.setItem('devconsole_migrated_defaults_v2', '1');
+  }
   if (!state.repos.includes(state.activeRepo)) state.activeRepo = state.repos[0];
   els.artRepoSelect.innerHTML = state.repos
     .map((r) => `<option value="${escapeHtml(r)}">${escapeHtml(r.split('/')[1] || r)}</option>`)

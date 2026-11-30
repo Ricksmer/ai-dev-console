@@ -49,7 +49,8 @@
       <div class="sidebar-leaders">
         <div class="sidebar-section-head">
           <span class="micro-label">Direct Line</span>
-          <button id="openNewRepoBtn" type="button" class="pill-btn small" title="Create a new GitHub project repository">
+          <button id="openNewRepoBtn" type="button" class="pill-btn small"
+            title="Create a new GitHub project repository">
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
               stroke-linecap="round" stroke-linejoin="round">
               <line x1="12" y1="5" x2="12" y2="19"></line>
@@ -119,7 +120,7 @@
           </div>
         </div>
         <div class="topbar-actions">
-          <button id="openPreviewBtn" type="button" class="pill-btn hidden" title="Open Desktop Preview">
+          <button id="openPreviewBtn" type="button" class="pill-btn" title="Open Desktop Preview">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
               stroke-linecap="round" stroke-linejoin="round">
               <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
@@ -484,8 +485,7 @@
   </div>
 
   <!-- New Project / Create Repo Modal -->
-  <div id="newRepoModal" class="modal-backdrop hidden" role="dialog" aria-modal="true"
-    aria-labelledby="newRepoHeading">
+  <div id="newRepoModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="newRepoHeading">
     <div class="modal-card">
       <div class="modal-header">
         <h2 id="newRepoHeading">Create New Project Repo</h2>
@@ -499,7 +499,8 @@
       </div>
       <div class="modal-body">
         <p class="help-text">
-          GAEO will create the GitHub repository, wire up a dedicated Floor Manager, and optionally install its cloud agent workflow so you can start building immediately.
+          GAEO will create the GitHub repository, wire up a dedicated Floor Manager, and optionally install its cloud
+          agent workflow so you can start building immediately.
         </p>
 
         <label class="field-label" for="newRepoNameInput">Repository Name</label>
@@ -507,7 +508,8 @@
           autocomplete="off" />
 
         <label class="field-label" for="newRepoDescInput">Short Description</label>
-        <input id="newRepoDescInput" type="text" class="text-input" placeholder="e.g. Dark-mode Pomodoro study tracker" />
+        <input id="newRepoDescInput" type="text" class="text-input"
+          placeholder="e.g. Dark-mode Pomodoro study tracker" />
 
         <label class="field-label" for="newRepoVisibilitySelect">Visibility</label>
         <select id="newRepoVisibilitySelect" class="select-input">
@@ -555,8 +557,8 @@
         </div>
       </div>
       <div class="preview-url-bar">
-        <input id="previewUrlBarInput" type="url" class="text-input mono" placeholder="https://..." />
-        <button id="previewGoBtn" type="button" class="secondary-btn compact">Go</button>
+        <input id="previewUrlBarInput" type="url" class="text-input mono" placeholder="Enter live preview URL (https://...pages.dev or onrender.com)" />
+        <button id="previewGoBtn" type="button" class="secondary-btn compact">Go &amp; Save</button>
       </div>
       <div id="previewStageWrap" class="preview-stage-wrap">
         <iframe id="previewFrame" class="preview-frame" title="Live Desktop Preview"

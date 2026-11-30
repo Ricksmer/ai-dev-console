@@ -121,6 +121,7 @@ const els = {
   openPreviewBtn: document.getElementById('openPreviewBtn'),
   openArtifactsBtn: document.getElementById('openArtifactsBtn'),
   artifactsBadgeText: document.getElementById('artifactsBadgeText'),
+  artifactsCountDot: document.getElementById('artifactsCountDot'),
   scheduleToggleBtn: document.getElementById('scheduleToggleBtn'),
   scheduleToggleText: document.getElementById('scheduleToggleText'),
   refreshChatBtn: document.getElementById('refreshChatBtn'),
@@ -168,7 +169,6 @@ const els = {
   saveSettingsBtn: document.getElementById('saveSettingsBtn'),
   previewModal: document.getElementById('previewModal'),
   previewHeading: document.getElementById('previewHeading'),
-  previewViewportTag: document.getElementById('previewViewportTag'),
   previewModeDesktopBtn: document.getElementById('previewModeDesktopBtn'),
   previewModeMobileBtn: document.getElementById('previewModeMobileBtn'),
   previewOpenExtBtn: document.getElementById('previewOpenExtBtn'),
@@ -362,7 +362,6 @@ function applyPreviewScale() {
     frame.style.transform = `scale(${scale})`;
     frame.style.marginBottom = `${Math.round(targetH * (scale - 1))}px`;
     frame.style.marginRight = `${Math.round(targetW * (scale - 1))}px`;
-    els.previewViewportTag.textContent = '390 x 844';
   } else {
     const targetW = 1440;
     const targetH = Math.max(900, Math.round((availH / Math.min(1, availW / 1440))));
@@ -372,7 +371,6 @@ function applyPreviewScale() {
     frame.style.transform = `scale(${scale})`;
     frame.style.marginBottom = `${Math.round(targetH * (scale - 1))}px`;
     frame.style.marginRight = `${Math.round(targetW * (scale - 1))}px`;
-    els.previewViewportTag.textContent = '1440 x 900';
   }
   els.previewModeDesktopBtn.classList.toggle('active', state.previewMode === 'desktop');
   els.previewModeMobileBtn.classList.toggle('active', state.previewMode === 'mobile');
@@ -538,6 +536,8 @@ function saveArtifacts() {
 function updateArtifactsBadge() {
   const activeCount = state.artifacts.filter((a) => a.enabled).length;
   els.artifactsBadgeText.textContent = activeCount > 0 ? `Artifacts (${activeCount})` : 'Artifacts';
+  els.artifactsCountDot.textContent = String(activeCount);
+  els.artifactsCountDot.classList.toggle('hidden', activeCount === 0);
   els.openArtifactsBtn.classList.toggle('active', activeCount > 0);
 }
 

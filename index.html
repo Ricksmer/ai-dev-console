@@ -120,34 +120,35 @@
           </div>
         </div>
         <div class="topbar-actions">
-          <button id="openPreviewBtn" type="button" class="pill-btn" title="Open Desktop Preview">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          <button id="openPreviewBtn" type="button" class="pill-btn topbar-icon-pill" title="Open Desktop Preview" aria-label="Open Desktop Preview">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
               stroke-linecap="round" stroke-linejoin="round">
               <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
               <line x1="8" y1="21" x2="16" y2="21"></line>
               <line x1="12" y1="17" x2="12" y2="21"></line>
             </svg>
-            <span>Preview</span>
+            <span class="hide-sm">Preview</span>
           </button>
-          <a id="openArtifactsBtn" href="./artifacts.html" class="pill-btn" title="Open Artifacts Graph &amp; Folders">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+          <a id="openArtifactsBtn" href="./artifacts.html" class="pill-btn topbar-icon-pill" title="Open Artifacts Graph &amp; Folders" aria-label="Open Artifacts">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
               stroke-linecap="round" stroke-linejoin="round">
               <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
               <polyline points="2 17 12 22 22 17"></polyline>
               <polyline points="2 12 12 17 22 12"></polyline>
             </svg>
-            <span id="artifactsBadgeText">Artifacts</span>
+            <span id="artifactsBadgeText" class="hide-sm">Artifacts</span>
+            <span id="artifactsCountDot" class="icon-count-dot hidden">0</span>
           </a>
-          <button id="scheduleToggleBtn" class="pill-btn hidden" title="Queue thread for daily 8 AM run">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          <button id="scheduleToggleBtn" class="pill-btn topbar-icon-pill hidden" title="Queue thread for daily 8 AM run" aria-label="Toggle 8 AM schedule">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
               stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="10"></circle>
               <polyline points="12 6 12 12 16 14"></polyline>
             </svg>
-            <span id="scheduleToggleText">8 AM</span>
+            <span id="scheduleToggleText" class="hide-sm">8 AM</span>
           </button>
           <button id="refreshChatBtn" class="icon-btn" title="Refresh" aria-label="Refresh messages">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
               stroke-linecap="round" stroke-linejoin="round">
               <polyline points="23 4 23 10 17 10"></polyline>
               <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
@@ -541,12 +542,28 @@
       <div class="modal-header">
         <div class="preview-head-left">
           <h2 id="previewHeading">Desktop Preview</h2>
-          <span id="previewViewportTag" class="preview-tag">1440 x 900</span>
         </div>
         <div class="preview-head-actions">
-          <button id="previewModeDesktopBtn" type="button" class="pill-btn small active">Desktop</button>
-          <button id="previewModeMobileBtn" type="button" class="pill-btn small">Mobile</button>
-          <a id="previewOpenExtBtn" href="#" target="_blank" rel="noopener" class="pill-btn small">Open Tab</a>
+          <button id="previewModeDesktopBtn" type="button" class="icon-btn preview-mode-btn active" title="Desktop view" aria-label="Desktop view">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+              <line x1="8" y1="21" x2="16" y2="21"></line>
+              <line x1="12" y1="17" x2="12" y2="21"></line>
+            </svg>
+          </button>
+          <button id="previewModeMobileBtn" type="button" class="icon-btn preview-mode-btn" title="Mobile view" aria-label="Mobile view">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+              <line x1="12" y1="18" x2="12.01" y2="18"></line>
+            </svg>
+          </button>
+          <a id="previewOpenExtBtn" href="#" target="_blank" rel="noopener" class="icon-btn" title="Open in new tab" aria-label="Open in new tab">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <line x1="10" y1="14" x2="21" y2="3"></line>
+            </svg>
+          </a>
           <button id="closePreviewBtn" type="button" class="icon-btn" aria-label="Close preview">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
               stroke-linecap="round" stroke-linejoin="round">

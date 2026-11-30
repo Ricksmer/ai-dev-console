@@ -26,10 +26,20 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-html, body {
+html {
   margin: 0;
   padding: 0;
   height: 100%;
+  height: -webkit-fill-available;
+  background: var(--bg);
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100vh;
+  min-height: -webkit-fill-available;
   background: var(--bg);
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI", Roboto, sans-serif;
@@ -49,9 +59,11 @@ a:hover { text-decoration: underline; }
 
 .app-shell {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
   display: flex;
-  height: 100%;
   width: 100%;
   overflow: hidden;
 }
@@ -754,7 +766,7 @@ a:hover { text-decoration: underline; }
 
 /* Composer */
 .composer-wrap {
-  padding: 8px 12px calc(8px + var(--safe-bottom));
+  padding: 8px 12px max(10px, env(safe-area-inset-bottom, 0px));
   background: linear-gradient(180deg, rgba(8, 9, 12, 0.78) 0%, rgba(8, 9, 12, 0.98) 38%);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
@@ -853,6 +865,12 @@ a:hover { text-decoration: underline; }
   max-height: 140px;
   padding: 9px 4px;
   outline: none;
+}
+.prompt-input::placeholder {
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .send-btn {

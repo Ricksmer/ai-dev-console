@@ -1759,6 +1759,9 @@ els.artRepoSelect.addEventListener('change', () => {
   state.selectedId = null;
   state.connectSourceId = null;
   loadWorkspaceData();
+  if (state.token && navigator.onLine) {
+    syncVaultWithGitHub('pull');
+  }
 });
 
 els.tabFilesBtn.addEventListener('click', () => {
@@ -2080,7 +2083,7 @@ async function syncVaultWithGitHub(mode = 'push') {
       throw new Error(`GitHub ${getRes.status}`);
     }
 
-    if (mode === 'pull') {
+    if (mode === 'pull' || (!state.artifacts.length && remoteData && Array.isArray(remoteData.artifacts) && remoteData.artifacts.length)) {
       if (remoteData && Array.isArray(remoteData.artifacts)) {
         const localTs = Number(localStorage.getItem('devconsole_vault_ts_' + state.activeRepo) || 0);
         const remoteTs = Number(remoteData.updatedAt || 0);
@@ -2089,9 +2092,43 @@ async function syncVaultWithGitHub(mode = 'push') {
           state.artifacts = remoteData.artifacts;
           state.edges = Array.isArray(remoteData.edges) ? remoteData.edges : [];
           localStorage.setItem('devconsole_vault_ts_' + state.activeRepo, String(remoteTs || Date.now()));
+          seedSpherePositionsIfNeeded();
           saveAll();
           renderAll();
-          showStatus(`Loaded ${state.artifacts.length} private artifact(s) from ${state.syncRepo}`);
+          centerViewportOnSphere();
+          wakePhysics(1.0);
+          showStatus(`Loaded ${state.artifacts.length} artifact(s) from ${state.syncRepo}`);
+        }
+      } else if (mode === 'pull' && !state.artifacts.length) {
+        // Check if another configured workspace has synced artifacts so mobile users aren't stuck on an empty repo
+        for (const otherRepo of state.repos) {
+          if (otherRepo === state.activeRepo) continue;
+          const otherPath = vaultPathForRepo(otherRepo);
+          const otherRes = await fetch(`https://api.github.com/repos/${state.syncRepo}/contents/${otherPath}`, { headers });
+          if (otherRes.ok) {
+            const oJson = await otherRes.json();
+            if (oJson?.content) {
+              const oEnv = JSON.parse(decodeBase64Utf8(oJson.content));
+              const oData = await decryptVaultPayload(oEnv, state.vaultPass).catch(() => null);
+              if (oData && Array.isArray(oData.artifacts) && oData.artifacts.length) {
+                state.activeRepo = otherRepo;
+                localStorage.setItem(STORAGE_KEYS.activeRepo, otherRepo);
+                renderRepoSelect();
+                state.folders = Array.isArray(oData.folders) && oData.folders.length ? oData.folders : [...DEFAULT_FOLDERS];
+                state.artifacts = oData.artifacts;
+                state.edges = Array.isArray(oData.edges) ? oData.edges : [];
+                localStorage.setItem('devconsole_vault_ts_' + otherRepo, String(oData.updatedAt || Date.now()));
+                els.artWorkspaceName.textContent = otherRepo;
+                seedSpherePositionsIfNeeded();
+                saveAll();
+                renderAll();
+                centerViewportOnSphere();
+                wakePhysics(1.0);
+                showStatus(`Loaded ${state.artifacts.length} synced artifact(s) for ${otherRepo.split('/')[1] || otherRepo}`);
+                break;
+              }
+            }
+          }
         }
       }
       return;

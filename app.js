@@ -502,9 +502,9 @@ async function isRepoPrivate(repo) {
   }
 }
 
-async function pullSyncedArtifacts() {
-  if (!navigator.onLine || !state.token || !state.syncRepo) return;
-  const filePath = `.gaeo-vault/${state.activeRepo.replace(/[^a-zA-Z0-9._-]/g, '_')}.json`;
+async function pullSyncedArtifactsForRepo(repo) {
+  if (!navigator.onLine || !state.token || !state.syncRepo || !repo) return;
+  const filePath = `.gaeo-vault/${repo.replace(/[^a-zA-Z0-9._-]/g, '_')}.json`;
   try {
     const syncIsPrivate = await isRepoPrivate(state.syncRepo);
     if (!syncIsPrivate) return;
@@ -515,16 +515,26 @@ async function pullSyncedArtifacts() {
     const envelope = JSON.parse(new TextDecoder().decode(bytes));
     const remote = await decryptVaultPayload(envelope, state.vaultPass);
     if (!Array.isArray(remote?.artifacts)) return;
-    const localTs = Number(localStorage.getItem('devconsole_vault_ts_' + state.activeRepo) || 0);
+    const localItems = loadJson(STORAGE_KEYS.artifactsPrefix + repo, []);
+    const localTs = Number(localStorage.getItem('devconsole_vault_ts_' + repo) || 0);
     const remoteTs = Number(remote.updatedAt || 0);
-    if (remoteTs > localTs || !state.artifacts.length) {
-      if (Array.isArray(remote.folders)) saveJson('devconsole_folders_' + state.activeRepo, remote.folders);
-      saveJson(STORAGE_KEYS.artifactsPrefix + state.activeRepo, remote.artifacts);
-      if (Array.isArray(remote.edges)) saveJson('devconsole_edges_' + state.activeRepo, remote.edges);
-      localStorage.setItem('devconsole_vault_ts_' + state.activeRepo, String(remoteTs || Date.now()));
-      loadArtifacts();
+    if (remoteTs > localTs || (!localItems.length && remote.artifacts.length)) {
+      if (Array.isArray(remote.folders)) saveJson('devconsole_folders_' + repo, remote.folders);
+      saveJson(STORAGE_KEYS.artifactsPrefix + repo, remote.artifacts);
+      if (Array.isArray(remote.edges)) saveJson('devconsole_edges_' + repo, remote.edges);
+      localStorage.setItem('devconsole_vault_ts_' + repo, String(remoteTs || Date.now()));
+      if (repo === state.activeRepo) loadArtifacts();
     }
   } catch { /* vault not yet synced or locked */ }
+}
+
+async function pullSyncedArtifacts() {
+  if (!navigator.onLine || !state.token || !state.syncRepo) return;
+  // Pull active repo first, then all other configured repos so mobile always has every workspace's artifacts ready
+  const ordered = [state.activeRepo, ...state.repos.filter((r) => r !== state.activeRepo)];
+  for (const repo of ordered) {
+    await pullSyncedArtifactsForRepo(repo);
+  }
 }
 
 function saveArtifacts() {
@@ -727,14 +737,13 @@ function updateNetworkUi() {
 
 function updatePlaceholder() {
   const contact = activeContactInfo();
+  const shortTarget = contact.allProjects ? 'GAEO' : projectDisplayName(contact.repo);
   if (state.mode === 'ask') {
-    els.promptInput.placeholder = contact.allProjects
-      ? 'Ask GAEO anything across all your projects...'
-      : `Ask ${contact.name} about ${projectDisplayName(contact.repo)}...`;
+    els.promptInput.placeholder = `Ask ${shortTarget}...`;
   } else if (state.mode === 'plan') {
-    els.promptInput.placeholder = `Plan with ${contact.name}...`;
+    els.promptInput.placeholder = `Plan ${shortTarget}...`;
   } else {
-    els.promptInput.placeholder = `Instruct ${contact.name} (full repo & PR access)...`;
+    els.promptInput.placeholder = `Instruct ${shortTarget}...`;
   }
 }
 

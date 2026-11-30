@@ -161,7 +161,8 @@ const els = {
   fileViewerBody: document.getElementById('fileViewerBody'),
   nodeSidePanel: document.getElementById('nodeSidePanel'),
   nodeSidePanelBody: document.getElementById('nodeSidePanelBody'),
-  closeSidePanelBtn: document.getElementById('closeSidePanelBtn')
+  closeSidePanelBtn: document.getElementById('closeSidePanelBtn'),
+  sidePanelBackdrop: document.getElementById('sidePanelBackdrop')
 };
 
 function loadJson(key, fallback) {
@@ -330,11 +331,97 @@ function updateBulkBar() {
   els.deleteSelectedBtn.classList.toggle('hidden', n === 0);
   els.canvasSelectedCount.textContent = String(n);
   els.canvasDeleteBtn.classList.toggle('hidden', n === 0);
+  if (state.selectMode) {
+    els.selectModeLabel.textContent = n > 0 ? `Cancel (${n})` : 'Cancel';
+  }
   const codeCount = state.artifacts.filter((a) => a.name.includes('.') && !isAllowedDoc(a.name)).length;
   els.codeCountSpan.textContent = String(codeCount);
   els.purgeCodeBtn.classList.toggle('hidden', codeCount === 0);
   els.clearAllNodesBtn.classList.toggle('hidden', state.artifacts.length === 0);
   els.artifactCountLabel.textContent = `${state.artifacts.length} file${state.artifacts.length === 1 ? '' : 's'}`;
+}
+
+function syncNodeSelectionVisual(id) {
+  const nodeEl = els.nodesLayer.querySelector(`.graph-node[data-node-id="${CSS.escape(id)}"]`);
+  const isChecked = state.checkedIds.has(id);
+  if (nodeEl) {
+    const isHighlighted = isChecked || state.sidePanelId === id;
+    nodeEl.classList.toggle('selected', isHighlighted);
+    const shell = nodeEl.querySelector('.orb-shell');
+    if (shell) {
+      let badge = shell.querySelector('.orb-check-badge');
+      if (isChecked && !badge) {
+        badge = document.createElement('button');
+        badge.type = 'button';
+        badge.className = 'orb-check-badge';
+        badge.dataset.toggleSelect = id;
+        badge.title = 'Deselect';
+        badge.innerHTML = ICONS.check;
+        badge.addEventListener('pointerdown', (e) => e.stopPropagation());
+        badge.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleNodeSelection(id);
+        });
+        shell.appendChild(badge);
+      } else if (!isChecked && badge) {
+        badge.remove();
+      }
+    }
+  }
+  const cb = els.folderTree.querySelector(`.row-select-cb[data-select-id="${CSS.escape(id)}"]`);
+  if (cb) {
+    cb.checked = isChecked;
+    cb.closest('.recent-card')?.classList.toggle('selected-row', isChecked || state.sidePanelId === id);
+  }
+}
+
+function toggleNodeSelection(id) {
+  if (state.checkedIds.has(id)) state.checkedIds.delete(id);
+  else state.checkedIds.add(id);
+  syncNodeSelectionVisual(id);
+  updateBulkBar();
+  if (state.selectMode) {
+    const n = state.checkedIds.size;
+    updateCanvasHint(
+      n > 0
+        ? `${n} node${n === 1 ? '' : 's'} selected — tap Delete or Cancel to clear`
+        : 'Select mode — tap nodes to select, tap Cancel to exit'
+    );
+  }
+}
+
+function enterSelectMode() {
+  if (state.connectMode) {
+    state.connectMode = false;
+    state.connectSourceId = null;
+    els.connectModeBtn.classList.remove('active');
+    els.connectModeLabel.textContent = 'Connect';
+  }
+  closeSidePanel();
+  hideHoverCard(true);
+  state.selectMode = true;
+  els.selectModeBtn.classList.add('active');
+  updateBulkBar();
+  const n = state.checkedIds.size;
+  updateCanvasHint(
+    n > 0
+      ? `${n} node${n === 1 ? '' : 's'} selected — tap Delete or Cancel to clear`
+      : 'Select mode — tap nodes to select, tap Cancel to exit'
+  );
+}
+
+function exitSelectMode({ clearSelection = true } = {}) {
+  const prevChecked = [...state.checkedIds];
+  state.selectMode = false;
+  if (clearSelection) {
+    state.checkedIds.clear();
+    if (state.sidePanelId === null) state.selectedId = null;
+  }
+  els.selectModeBtn.classList.remove('active');
+  els.selectModeLabel.textContent = 'Select';
+  if (!state.connectMode) updateCanvasHint('');
+  for (const id of prevChecked) syncNodeSelectionVisual(id);
+  updateBulkBar();
 }
 
 function deleteArtifactById(id) {
@@ -698,7 +785,7 @@ function renderGraph() {
 
   els.nodesLayer.innerHTML = visible.map((a) => {
     const isChecked = state.checkedIds.has(a.id);
-    const sel = isChecked || state.selectedId === a.id || state.sidePanelId === a.id ? 'selected' : '';
+    const sel = isChecked || state.sidePanelId === a.id ? 'selected' : '';
     const src = state.connectSourceId === a.id ? 'connect-source' : '';
     const dis = !a.enabled ? 'disabled-node' : '';
     const connCount = nodeLinkCount(a.id);
@@ -732,9 +819,7 @@ function renderGraph() {
     btn.addEventListener('pointerdown', (e) => e.stopPropagation());
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      const nid = btn.dataset.toggleSelect;
-      state.checkedIds.delete(nid);
-      renderAll();
+      toggleNodeSelection(btn.dataset.toggleSelect);
     });
   });
 }
@@ -882,11 +967,13 @@ function wireDetailActions(container) {
   });
   container.querySelector('.detail-select-btn')?.addEventListener('click', (e) => {
     const id = e.currentTarget.dataset.did;
-    if (state.checkedIds.has(id)) state.checkedIds.delete(id);
-    else state.checkedIds.add(id);
     hideHoverCard(true);
     closeBottomSheet();
-    renderAll();
+    closeSidePanel();
+    if (!state.selectMode && !state.checkedIds.has(id)) {
+      enterSelectMode();
+    }
+    toggleNodeSelection(id);
   });
   container.querySelector('.detail-del-btn')?.addEventListener('click', (e) => {
     const id = e.currentTarget.dataset.did;
@@ -941,6 +1028,7 @@ els.nodeHoverCard.addEventListener('pointerleave', () => hideHoverCard(false));
 function openSidePanel(id) {
   const item = state.artifacts.find((a) => a.id === id);
   if (!item) return;
+  const prevSideId = state.sidePanelId;
   state.sidePanelId = id;
   state.selectedId = id;
   const byId = new Map(state.artifacts.map((a) => [a.id, a]));
@@ -957,7 +1045,7 @@ function openSidePanel(id) {
     ${renderNodeDetailHtml(item)}
     <div>
       <div class="side-section-label">Connected Nodes (${relatedEdges.length})</div>
-      ${connChips ? `<div class="side-conn-list">${connChips}</div>` : '<div style="font-size:12px;color:var(--muted);">No links yet — tap Connect or Auto-Link.</div>'}
+      ${connChips ? `<div class="side-conn-list">${connChips}</div>` : '<div style="font-size:13px;color:var(--muted);">No links yet — tap Connect or Auto-Link.</div>'}
     </div>
     <div>
       <div class="side-section-label">Notes &amp; Content</div>
@@ -969,16 +1057,24 @@ function openSidePanel(id) {
     btn.addEventListener('click', () => openSidePanel(btn.dataset.jumpId));
   });
   els.nodeSidePanel.classList.remove('hidden');
+  els.sidePanelBackdrop?.classList.remove('hidden');
+  if (prevSideId && prevSideId !== id) syncNodeSelectionVisual(prevSideId);
+  syncNodeSelectionVisual(id);
   setGraphHoverFocus(id);
 }
 
 function closeSidePanel() {
+  const prevSideId = state.sidePanelId;
   state.sidePanelId = null;
+  state.selectedId = null;
   els.nodeSidePanel.classList.add('hidden');
+  els.sidePanelBackdrop?.classList.add('hidden');
+  if (prevSideId) syncNodeSelectionVisual(prevSideId);
   setGraphHoverFocus(null);
 }
 
 els.closeSidePanelBtn.addEventListener('click', closeSidePanel);
+els.sidePanelBackdrop?.addEventListener('click', closeSidePanel);
 
 function openBottomSheet(id) {
   openSidePanel(id);
@@ -1122,10 +1218,11 @@ function bindNodeInteraction(nodeEl) {
   let startY = 0;
   let origX = 0;
   let origY = 0;
+  let modeTap = null; // { mode: 'select' | 'connect', pointerId, x, y }
 
   // Desktop hover opens floating details card & highlights connected edges
   nodeEl.addEventListener('pointerenter', (e) => {
-    if (e.pointerType !== 'mouse' || isTouchDevice() || dragging) return;
+    if (e.pointerType !== 'mouse' || isTouchDevice() || dragging || state.selectMode) return;
     setGraphHoverFocus(id);
     const sphere = nodeEl.querySelector('.orb-shell') || nodeEl;
     showHoverCard(id, sphere);
@@ -1138,23 +1235,29 @@ function bindNodeInteraction(nodeEl) {
 
   nodeEl.addEventListener('pointerdown', (e) => {
     if (e.target.closest('button')) return;
-    if (activePointers.size >= 1) return; // Let 2-finger pinch take over cleanly
-    e.stopPropagation();
+    if (activePointers.size >= 1) {
+      // Second finger arrived — cancel single-node drag/tap so pinch-zoom takes over cleanly
+      modeTap = null;
+      if (dragging) {
+        dragging = false;
+        if (physics.dragId === id) physics.dragId = null;
+      }
+      return;
+    }
     const item = state.artifacts.find((a) => a.id === id);
     if (!item) return;
 
     if (state.connectMode) {
-      handleConnectTap(id);
+      modeTap = { mode: 'connect', pointerId: e.pointerId, x: e.clientX, y: e.clientY };
       return;
     }
 
     if (state.selectMode || e.shiftKey) {
-      if (state.checkedIds.has(id)) state.checkedIds.delete(id);
-      else state.checkedIds.add(id);
-      renderAll();
+      modeTap = { mode: 'select', pointerId: e.pointerId, x: e.clientX, y: e.clientY };
       return;
     }
 
+    e.stopPropagation();
     dragging = true;
     moved = false;
     startX = e.clientX;
@@ -1167,7 +1270,19 @@ function bindNodeInteraction(nodeEl) {
   });
 
   nodeEl.addEventListener('pointermove', (e) => {
+    if (modeTap && modeTap.pointerId === e.pointerId) {
+      if (activePointers.size >= 2 || Math.hypot(e.clientX - modeTap.x, e.clientY - modeTap.y) > 10) {
+        modeTap = null;
+      }
+      return;
+    }
     if (!dragging) return;
+    if (activePointers.size >= 2) {
+      dragging = false;
+      if (physics.dragId === id) physics.dragId = null;
+      try { nodeEl.releasePointerCapture(e.pointerId); } catch { /* noop */ }
+      return;
+    }
     const dx = (e.clientX - startX) / state.zoom;
     const dy = (e.clientY - startY) / state.zoom;
     if (Math.hypot(dx, dy) > 4) {
@@ -1184,7 +1299,30 @@ function bindNodeInteraction(nodeEl) {
     updateGraphPositionsInPlace();
   });
 
+  const cancelNodePointer = (e) => {
+    if (modeTap && modeTap.pointerId === e.pointerId) modeTap = null;
+    if (dragging) {
+      dragging = false;
+      if (physics.dragId === id) physics.dragId = null;
+      try { nodeEl.releasePointerCapture(e.pointerId); } catch { /* noop */ }
+    }
+  };
+
+  nodeEl.addEventListener('pointercancel', cancelNodePointer);
+
   nodeEl.addEventListener('pointerup', (e) => {
+    if (modeTap && modeTap.pointerId === e.pointerId) {
+      const tap = modeTap;
+      modeTap = null;
+      if (activePointers.size <= 1 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) <= 10) {
+        if (tap.mode === 'connect') {
+          handleConnectTap(id);
+        } else if (tap.mode === 'select') {
+          toggleNodeSelection(id);
+        }
+      }
+      return;
+    }
     if (!dragging) return;
     dragging = false;
     if (physics.dragId === id) physics.dragId = null;
@@ -1251,6 +1389,8 @@ function updateCanvasHint(text) {
 // Viewport pan (1 finger / drag) + two-finger pinch-to-zoom on mobile
 const activePointers = new Map();
 let panning = false;
+let panStarted = false;
+let panThreshold = 0;
 let panStartX = 0;
 let panStartY = 0;
 let panOrigX = 0;
@@ -1276,6 +1416,7 @@ els.graphViewport.addEventListener('pointerdown', (e) => {
 
   if (activePointers.size === 2) {
     panning = false;
+    panStarted = false;
     hideHoverCard(true);
     const rect = els.graphViewport.getBoundingClientRect();
     const { dist, midX, midY } = getPinchMetrics();
@@ -1286,13 +1427,19 @@ els.graphViewport.addEventListener('pointerdown', (e) => {
     return;
   }
 
-  if (e.target.closest('.graph-node')) return;
+  const onNode = !!e.target.closest('.graph-node');
+  if (onNode && !state.selectMode && !state.connectMode) return;
   panning = true;
+  panStarted = !onNode;
+  panThreshold = onNode ? 9 : 0;
   panStartX = e.clientX;
   panStartY = e.clientY;
   panOrigX = state.panX;
   panOrigY = state.panY;
-  els.graphViewport.setPointerCapture(e.pointerId);
+  // Don't capture pointer when starting on a node in select/connect mode so nodeEl receives pointerup for clean taps
+  if (!onNode) {
+    els.graphViewport.setPointerCapture(e.pointerId);
+  }
 });
 
 els.graphViewport.addEventListener('pointermove', (e) => {
@@ -1312,8 +1459,14 @@ els.graphViewport.addEventListener('pointermove', (e) => {
   }
 
   if (!panning) return;
-  state.panX = panOrigX + (e.clientX - panStartX);
-  state.panY = panOrigY + (e.clientY - panStartY);
+  const dx = e.clientX - panStartX;
+  const dy = e.clientY - panStartY;
+  if (!panStarted) {
+    if (Math.hypot(dx, dy) < panThreshold) return;
+    panStarted = true;
+  }
+  state.panX = panOrigX + dx;
+  state.panY = panOrigY + dy;
   applyTransform();
 });
 
@@ -1322,6 +1475,7 @@ function releaseViewportPointer(e) {
   if (activePointers.size < 2) pinchStartDist = 0;
   if (panning && activePointers.size === 0) {
     panning = false;
+    panStarted = false;
     try { els.graphViewport.releasePointerCapture(e.pointerId); } catch { /* noop */ }
   }
 }
@@ -1941,7 +2095,8 @@ function closeInspector() {
 els.artRepoSelect.addEventListener('change', () => {
   state.activeRepo = els.artRepoSelect.value;
   localStorage.setItem(STORAGE_KEYS.activeRepo, state.activeRepo);
-  state.selectedId = null;
+  closeSidePanel();
+  exitSelectMode({ clearSelection: true });
   state.connectSourceId = null;
   loadWorkspaceData();
   if (state.token && navigator.onLine) {
@@ -2099,12 +2254,16 @@ els.selectAllBtn.addEventListener('click', () => {
     ? [...state.artifacts].sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0)).slice(0, RECENT_LIMIT)
     : state.artifacts;
   list.forEach((a) => state.checkedIds.add(a.id));
-  renderFolderTree();
+  renderAll();
 });
 
 els.deselectAllBtn.addEventListener('click', () => {
-  state.checkedIds.clear();
-  renderFolderTree();
+  if (state.selectMode) {
+    exitSelectMode({ clearSelection: true });
+  } else {
+    state.checkedIds.clear();
+    renderAll();
+  }
 });
 
 function deleteCheckedArtifacts() {
@@ -2120,7 +2279,8 @@ function deleteCheckedArtifacts() {
       state.edges = state.edges.filter((e) => !toDrop.has(e.from) && !toDrop.has(e.to));
       for (const id of toDrop) deleteFileBlob(id);
       if (toDrop.has(state.selectedId)) state.selectedId = null;
-      state.checkedIds.clear();
+      if (toDrop.has(state.sidePanelId)) closeSidePanel();
+      exitSelectMode({ clearSelection: true });
       const usedFolders = new Set(state.artifacts.map((a) => a.folder || 'General'));
       state.folders = state.folders.filter((f) => DEFAULT_FOLDERS.includes(f) || usedFolders.has(f));
       saveAll();
@@ -2178,17 +2338,11 @@ els.clearAllNodesBtn.addEventListener('click', () => {
 });
 
 els.selectModeBtn.addEventListener('click', () => {
-  state.selectMode = !state.selectMode;
-  if (state.selectMode && state.connectMode) {
-    state.connectMode = false;
-    state.connectSourceId = null;
-    els.connectModeBtn.classList.remove('active');
-    els.connectModeLabel.textContent = 'Connect';
+  if (state.selectMode) {
+    exitSelectMode({ clearSelection: true });
+  } else {
+    enterSelectMode();
   }
-  els.selectModeBtn.classList.toggle('active', state.selectMode);
-  els.selectModeLabel.textContent = state.selectMode ? 'Selecting...' : 'Select';
-  updateCanvasHint(state.selectMode ? 'Multi-select active — tap nodes to select or deselect, then tap Delete' : '');
-  renderGraph();
 });
 
 els.closeConfirmBtn.addEventListener('click', closeConfirm);
@@ -2365,14 +2519,28 @@ els.connectModeBtn.addEventListener('click', () => {
   state.connectMode = !state.connectMode;
   state.connectSourceId = null;
   if (state.connectMode && state.selectMode) {
-    state.selectMode = false;
-    els.selectModeBtn.classList.remove('active');
-    els.selectModeLabel.textContent = 'Select';
+    exitSelectMode({ clearSelection: true });
   }
   els.connectModeBtn.classList.toggle('active', state.connectMode);
   els.connectModeLabel.textContent = state.connectMode ? 'Connecting...' : 'Connect';
   updateCanvasHint(state.connectMode ? 'Connect mode active — tap two nodes to link them' : '');
   renderGraph();
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (state.selectMode) {
+    exitSelectMode({ clearSelection: true });
+  } else if (state.connectMode) {
+    state.connectMode = false;
+    state.connectSourceId = null;
+    els.connectModeBtn.classList.remove('active');
+    els.connectModeLabel.textContent = 'Connect';
+    updateCanvasHint('');
+    renderGraph();
+  } else if (state.sidePanelId) {
+    closeSidePanel();
+  }
 });
 
 els.autoLayoutBtn.addEventListener('click', autoArrangeLayout);

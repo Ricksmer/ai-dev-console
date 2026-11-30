@@ -209,6 +209,12 @@ function loadWorkspaceData() {
   if (mutated) saveAll();
   els.artWorkspaceName.textContent = repo;
   renderAll();
+  if (state.artifacts.length) {
+    // Auto-arrange into a clean centered relevance sphere on load
+    seedSpherePositionsIfNeeded();
+    centerViewportOnSphere();
+    wakePhysics(1.0);
+  }
 }
 
 function saveAll() {
@@ -620,11 +626,11 @@ function renderEdges() {
     const labelW = Math.max(46, label.length * 6 + 14);
 
     parts.push(`
-      <g class="edge-group" data-edge-id="${escapeHtml(edge.id)}" data-from="${escapeHtml(a.id)}" data-to="${escapeHtml(b.id)}">
+      <g class="edge-group" data-edge-id="${escapeHtml(edge.id)}" data-from="${escapeHtml(a.id)}" data-to="${escapeHtml(b.id)}" data-grad-id="${gradId}">
         <line class="edge-path" x1="${sx.toFixed(1)}" y1="${sy.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}"
           stroke="url(#${gradId})" stroke-width="${strokeW.toFixed(2)}" data-edge-hit="${escapeHtml(edge.id)}" />
-        <circle class="edge-endpoint-dot" cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${isStrong ? 3 : 2.2}" fill="${catA.color}" />
-        <circle class="edge-endpoint-dot" cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="${isStrong ? 3 : 2.2}" fill="${catB.color}" />
+        <circle class="edge-endpoint-dot edge-dot-start" cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${isStrong ? 3 : 2.2}" fill="${catA.color}" />
+        <circle class="edge-endpoint-dot edge-dot-end" cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="${isStrong ? 3 : 2.2}" fill="${catB.color}" />
         <g class="edge-label-wrap">
           <rect class="edge-label-bg" x="${(mx - labelW / 2).toFixed(1)}" y="${(my - 9.5).toFixed(1)}" width="${labelW}" height="19" data-edge-hit="${escapeHtml(edge.id)}" />
           <text class="edge-label-text" x="${mx.toFixed(1)}" y="${my.toFixed(1)}">${escapeHtml(label)}</text>
@@ -954,6 +960,8 @@ function bindNodeInteraction(nodeEl) {
     startY = e.clientY;
     origX = item.x;
     origY = item.y;
+    physics.dragId = id;
+    wakePhysics(1.0);
     nodeEl.setPointerCapture(e.pointerId);
   });
 
@@ -967,18 +975,21 @@ function bindNodeInteraction(nodeEl) {
     }
     const item = state.artifacts.find((a) => a.id === id);
     if (!item) return;
-    item.x = Math.max(16, Math.round(origX + dx));
-    item.y = Math.max(48, Math.round(origY + dy));
-    nodeEl.style.left = `${item.x}px`;
-    nodeEl.style.top = `${item.y}px`;
-    renderEdges();
+    item.x = Math.max(40, Math.min(2620, origX + dx));
+    item.y = Math.max(40, Math.min(1860, origY + dy));
+    const vel = physics.vel.get(id);
+    if (vel) { vel.vx = 0; vel.vy = 0; }
+    wakePhysics(0.85);
+    updateGraphPositionsInPlace();
   });
 
   nodeEl.addEventListener('pointerup', (e) => {
     if (!dragging) return;
     dragging = false;
+    if (physics.dragId === id) physics.dragId = null;
     try { nodeEl.releasePointerCapture(e.pointerId); } catch { /* noop */ }
     if (moved) {
+      wakePhysics(0.75);
       saveAll();
     } else {
       state.selectedId = id;
@@ -1029,6 +1040,7 @@ function handleConnectTap(nodeId) {
   state.connectSourceId = null;
   updateCanvasHint('Connect mode active — tap two nodes to link them');
   renderGraph();
+  wakePhysics(1.1);
 }
 
 function updateCanvasHint(text) {
@@ -1136,50 +1148,292 @@ els.graphViewport.addEventListener('wheel', (e) => {
   applyTransform();
 }, { passive: false });
 
-// Arrange nodes in a clean organic constellation (hubs prominent, satellites orbiting cleanly)
-function autoArrangeLayout() {
+// ---------- Force-Directed Spherical Layout & Sticky Elastic Physics ----------
+
+const GRAPH_CX = 1400;
+const GRAPH_CY = 1000;
+
+const physics = {
+  vel: new Map(),
+  dragId: null,
+  energy: 0,
+  rafId: null,
+  saveTimer: null
+};
+
+function buildAdjacency() {
+  const adj = new Map();
+  for (const a of state.artifacts) adj.set(a.id, new Set());
+  for (const e of state.edges) {
+    if (adj.has(e.from) && adj.has(e.to)) {
+      adj.get(e.from).add(e.to);
+      adj.get(e.to).add(e.from);
+    }
+  }
+  return adj;
+}
+
+// Compute relevance-based target distance: more shared connections = closer together
+function edgeTargetDistance(a, b, adj) {
+  const setA = adj.get(a.id) || new Set();
+  const setB = adj.get(b.id) || new Set();
+  let mutual = 0;
+  for (const n of setA) if (setB.has(n)) mutual++;
+  const degScore = Math.min(3, (setA.size + setB.size) / 3);
+  const relevance = 1 + mutual * 1.4 + degScore; // ~1 (weak) to ~7+ (core cluster)
+  const minClearance = (nodeOrbSize(a) + nodeOrbSize(b)) / 2 + 52;
+  const target = Math.max(minClearance, 245 - relevance * 24);
+  const stiffness = Math.min(0.11, 0.032 + relevance * 0.012);
+  return { target, stiffness };
+}
+
+function centerViewportOnSphere() {
+  const vw = els.graphViewport.clientWidth || 900;
+  const vh = els.graphViewport.clientHeight || 620;
+  const n = Math.max(1, state.artifacts.length);
+  const fitZoom = vw < 600
+    ? Math.max(0.42, Math.min(0.85, 1.02 - n * 0.018))
+    : Math.max(0.55, Math.min(1.0, 1.05 - n * 0.012));
+  state.zoom = Number(fitZoom.toFixed(2));
+  state.panX = Math.round(vw / 2 - GRAPH_CX * state.zoom);
+  state.panY = Math.round(vh / 2 - GRAPH_CY * state.zoom);
+  applyTransform();
+}
+
+function seedSpherePositions(forceReset = false) {
   if (!state.artifacts.length) return;
   const sorted = [...state.artifacts].sort((a, b) => nodeLinkCount(b.id) - nodeLinkCount(a.id));
-  const cx = 560;
-  const cy = 380;
+  const n = sorted.length;
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  const maxR = Math.min(480, 115 + Math.sqrt(n) * 78);
 
-  if (sorted.length === 1) {
-    sorted[0].x = cx - 68;
-    sorted[0].y = cy - 40;
-  } else {
-    // Place top hubs in an inner ring and remaining nodes in clean outer concentric orbits
-    const innerCount = Math.min(sorted.length, Math.max(3, Math.min(6, Math.ceil(sorted.length * 0.35))));
-    const innerR = innerCount <= 3 ? 160 : 210;
-    let idx = 0;
-
-    for (let i = 0; i < innerCount && idx < sorted.length; i++, idx++) {
-      const angle = (i / innerCount) * Math.PI * 2 - Math.PI / 2;
-      sorted[idx].x = Math.max(24, Math.round(cx + Math.cos(angle) * innerR - 68));
-      sorted[idx].y = Math.max(48, Math.round(cy + Math.sin(angle) * innerR - 44));
+  sorted.forEach((a, i) => {
+    const outOfSphere = Math.hypot((a.x + 68) - GRAPH_CX, (a.y + 30) - GRAPH_CY) > 780;
+    if (!forceReset && !outOfSphere) return;
+    if (n === 1) {
+      a.x = GRAPH_CX - 68;
+      a.y = GRAPH_CY - 30;
+    } else {
+      // Hubs sit closer to the core; lower-relevance nodes form a balanced outer ring/sphere
+      const frac = Math.sqrt((i + 0.5) / n);
+      const r = 68 + frac * maxR;
+      const theta = i * goldenAngle;
+      a.x = Math.round(GRAPH_CX + Math.cos(theta) * r - 68);
+      a.y = Math.round(GRAPH_CY + Math.sin(theta) * r - 30);
     }
+    physics.vel.set(a.id, { vx: 0, vy: 0 });
+  });
+}
 
-    let ring = 1;
-    while (idx < sorted.length) {
-      const radius = innerR + ring * 175;
-      const capacity = Math.max(6, Math.floor((2 * Math.PI * radius) / 165));
-      const sliceCount = Math.min(capacity, sorted.length - idx);
-      for (let i = 0; i < sliceCount; i++, idx++) {
-        const angle = (i / sliceCount) * Math.PI * 2 - Math.PI / 2 + ring * 0.35;
-        sorted[idx].x = Math.max(24, Math.round(cx + Math.cos(angle) * radius - 68));
-        sorted[idx].y = Math.max(48, Math.round(cy + Math.sin(angle) * radius - 44));
-      }
-      ring++;
+function seedSpherePositionsIfNeeded() {
+  if (!state.artifacts.length) return;
+  // If nodes are still in the old top-left grid coordinates, migrate smoothly into the centered sphere
+  const avgDistFromOrigin = state.artifacts.reduce((acc, a) => acc + Math.hypot(a.x, a.y), 0) / state.artifacts.length;
+  if (avgDistFromOrigin < 650) {
+    seedSpherePositions(true);
+    saveAll();
+    renderGraph();
+  }
+}
+
+function updateGraphPositionsInPlace() {
+  const byId = new Map(state.artifacts.map((a) => [a.id, a]));
+
+  // Move orb DOM nodes without rebuilding DOM
+  els.nodesLayer.querySelectorAll('.graph-node').forEach((el) => {
+    const item = byId.get(el.dataset.nodeId);
+    if (!item) return;
+    el.style.left = `${item.x.toFixed(1)}px`;
+    el.style.top = `${item.y.toFixed(1)}px`;
+  });
+
+  // Update SVG edges & gradients smoothly in place
+  els.edgesGroup.querySelectorAll('.edge-group').forEach((g) => {
+    const a = byId.get(g.dataset.from);
+    const b = byId.get(g.dataset.to);
+    if (!a || !b) return;
+    const rA = nodeOrbSize(a) / 2;
+    const rB = nodeOrbSize(b) / 2;
+    const x1 = a.x + 68;
+    const y1 = a.y + rA;
+    const x2 = b.x + 68;
+    const y2 = b.y + rB;
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const dist = Math.hypot(dx, dy) || 1;
+    const padStart = Math.min(rA + 4, dist / 3);
+    const padEnd = Math.min(rB + 4, dist / 3);
+    const sx = x1 + (dx / dist) * padStart;
+    const sy = y1 + (dy / dist) * padStart;
+    const ex = x2 - (dx / dist) * padEnd;
+    const ey = y2 - (dy / dist) * padEnd;
+    const mx = (sx + ex) / 2;
+    const my = (sy + ey) / 2;
+
+    const line = g.querySelector('.edge-path');
+    if (line) {
+      line.setAttribute('x1', sx.toFixed(1));
+      line.setAttribute('y1', sy.toFixed(1));
+      line.setAttribute('x2', ex.toFixed(1));
+      line.setAttribute('y2', ey.toFixed(1));
+    }
+    const dotS = g.querySelector('.edge-dot-start');
+    if (dotS) { dotS.setAttribute('cx', sx.toFixed(1)); dotS.setAttribute('cy', sy.toFixed(1)); }
+    const dotE = g.querySelector('.edge-dot-end');
+    if (dotE) { dotE.setAttribute('cx', ex.toFixed(1)); dotE.setAttribute('cy', ey.toFixed(1)); }
+    const rect = g.querySelector('.edge-label-bg');
+    if (rect) {
+      const w = Number(rect.getAttribute('width') || 54);
+      rect.setAttribute('x', (mx - w / 2).toFixed(1));
+      rect.setAttribute('y', (my - 9.5).toFixed(1));
+    }
+    const txt = g.querySelector('.edge-label-text');
+    if (txt) { txt.setAttribute('x', mx.toFixed(1)); txt.setAttribute('y', my.toFixed(1)); }
+
+    const grad = els.edgesGroup.querySelector(`#${CSS.escape(g.dataset.gradId || '')}`);
+    if (grad) {
+      grad.setAttribute('x1', sx.toFixed(1));
+      grad.setAttribute('y1', sy.toFixed(1));
+      grad.setAttribute('x2', ex.toFixed(1));
+      grad.setAttribute('y2', ey.toFixed(1));
+    }
+  });
+}
+
+function stepPhysics() {
+  const nodes = state.artifacts;
+  if (nodes.length < 2) {
+    physics.rafId = null;
+    return;
+  }
+
+  const byId = new Map();
+  const adj = buildAdjacency();
+  const forces = new Map();
+  for (const a of nodes) {
+    byId.set(a.id, a);
+    forces.set(a.id, { fx: 0, fy: 0 });
+    if (!physics.vel.has(a.id)) physics.vel.set(a.id, { vx: 0, vy: 0 });
+  }
+
+  // 1. Repulsion & non-overlap collision between all node pairs
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      const a = nodes[i];
+      const b = nodes[j];
+      const dx = (b.x + 68) - (a.x + 68);
+      const dy = (b.y + 30) - (a.y + 30);
+      const dist = Math.hypot(dx, dy) || 0.5;
+      const nx = dx / dist;
+      const ny = dy / dist;
+
+      // Soft Coulomb repulsion (stronger at short range, fades smoothly)
+      const repulse = Math.min(26, 22000 / (dist * dist + 1400));
+      const minGap = (nodeOrbSize(a) + nodeOrbSize(b)) / 2 + 64;
+      const overlapPush = dist < minGap ? (minGap - dist) * 0.22 : 0;
+      const totalPush = repulse + overlapPush;
+
+      forces.get(a.id).fx -= nx * totalPush;
+      forces.get(a.id).fy -= ny * totalPush;
+      forces.get(b.id).fx += nx * totalPush;
+      forces.get(b.id).fy += ny * totalPush;
     }
   }
 
-  const vw = els.graphViewport.clientWidth || 900;
-  const vh = els.graphViewport.clientHeight || 620;
-  state.zoom = vw < 600 ? 0.65 : 0.88;
-  state.panX = Math.round(vw / 2 - cx * state.zoom);
-  state.panY = Math.round(vh / 2 - cy * state.zoom);
-  saveAll();
+  // 2. Sticky elastic spring forces along edges (distance inversely proportional to relevance!)
+  for (const e of state.edges) {
+    const a = byId.get(e.from);
+    const b = byId.get(e.to);
+    if (!a || !b) continue;
+    const dx = (b.x + 68) - (a.x + 68);
+    const dy = (b.y + 30) - (a.y + 30);
+    const dist = Math.hypot(dx, dy) || 1;
+    const { target, stiffness } = edgeTargetDistance(a, b, adj);
+    const pull = (dist - target) * stiffness;
+    const fx = (dx / dist) * pull;
+    const fy = (dy / dist) * pull;
+
+    forces.get(a.id).fx += fx;
+    forces.get(a.id).fy += fy;
+    forces.get(b.id).fx -= fx;
+    forces.get(b.id).fy -= fy;
+  }
+
+  // 3. Spherical / ring centering gravity (hubs drift inward, isolated nodes float in a neat outer ring)
+  const ringRadius = Math.min(420, 145 + Math.sqrt(nodes.length) * 68);
+  for (const a of nodes) {
+    const deg = adj.get(a.id)?.size || 0;
+    const dx = (a.x + 68) - GRAPH_CX;
+    const dy = (a.y + 30) - GRAPH_CY;
+    const dist = Math.hypot(dx, dy) || 1;
+    const f = forces.get(a.id);
+
+    if (deg === 0) {
+      // Float standalone nodes gracefully onto a clean outer ring around the sphere
+      const ringErr = dist - ringRadius;
+      f.fx -= (dx / dist) * ringErr * 0.025;
+      f.fy -= (dy / dist) * ringErr * 0.025;
+    } else {
+      // Pull connected nodes softly toward the sphere core proportional to connectivity
+      const gravity = 0.011 + Math.min(0.022, deg * 0.004);
+      f.fx -= dx * gravity;
+      f.fy -= dy * gravity;
+    }
+  }
+
+  // 4. Integrate velocities with silky floating damping
+  let totalMotion = 0;
+  const damping = physics.dragId ? 0.8 : 0.84;
+  for (const a of nodes) {
+    if (a.id === physics.dragId) continue;
+    const v = physics.vel.get(a.id);
+    const f = forces.get(a.id);
+    v.vx = (v.vx + f.fx * 0.55) * damping;
+    v.vy = (v.vy + f.fy * 0.55) * damping;
+    const speed = Math.hypot(v.vx, v.vy);
+    if (speed > 26) {
+      v.vx = (v.vx / speed) * 26;
+      v.vy = (v.vy / speed) * 26;
+    }
+    a.x = Math.max(40, Math.min(2620, a.x + v.vx));
+    a.y = Math.max(40, Math.min(1860, a.y + v.vy));
+    totalMotion += speed;
+  }
+
+  updateGraphPositionsInPlace();
+  physics.energy = Math.max(0, physics.energy * 0.985);
+
+  const avgSpeed = totalMotion / Math.max(1, nodes.length);
+  if (physics.dragId || avgSpeed > 0.14 || physics.energy > 0.08) {
+    physics.rafId = requestAnimationFrame(stepPhysics);
+  } else {
+    physics.rafId = null;
+    clearTimeout(physics.saveTimer);
+    physics.saveTimer = setTimeout(() => {
+      for (const a of state.artifacts) {
+        a.x = Math.round(a.x);
+        a.y = Math.round(a.y);
+      }
+      saveAll();
+    }, 250);
+  }
+}
+
+function wakePhysics(energy = 0.85) {
+  physics.energy = Math.max(physics.energy, energy);
+  if (!physics.rafId && state.artifacts.length >= 2) {
+    physics.rafId = requestAnimationFrame(stepPhysics);
+  }
+}
+
+// Arrange nodes into a relevance-driven spherical ring and let physics settle them smoothly
+function autoArrangeLayout() {
+  if (!state.artifacts.length) return;
+  seedSpherePositions(true);
   renderAll();
-  showStatus('Arranged nodes in constellation layout');
+  centerViewportOnSphere();
+  wakePhysics(1.4);
+  showStatus('Arranged nodes into a relevance sphere');
 }
 
 // ---------- AI + Offline Smart Auto-Connect ----------
@@ -1203,10 +1457,12 @@ async function runAutoConnect() {
     }
     saveAll();
     renderAll();
+    wakePhysics(1.3);
   } catch (err) {
     const fallbackAdded = localSmartAutoLink();
     saveAll();
     renderAll();
+    wakePhysics(1.3);
     showStatus(`AI link failed (${err.message}); local scan added ${fallbackAdded} link(s).`);
   } finally {
     els.aiConnectBtn.disabled = false;
@@ -1548,8 +1804,8 @@ els.uploadFileInput.addEventListener('change', async () => {
         mediaDataUrl: built.mediaDataUrl,
         enabled: true,
         addedAt: now + i,
-        x: 60 + (idx % 3) * 200,
-        y: 80 + Math.floor(idx / 3) * 150
+        x: GRAPH_CX - 68 + Math.round((Math.random() - 0.5) * 260),
+        y: GRAPH_CY - 30 + Math.round((Math.random() - 0.5) * 260)
       });
       saveFileBlob(newId, file);
       added++;
@@ -1558,6 +1814,10 @@ els.uploadFileInput.addEventListener('change', async () => {
   els.uploadFileInput.value = '';
   saveAll();
   renderAll();
+  if (added > 0) {
+    centerViewportOnSphere();
+    wakePhysics(1.2);
+  }
   showStatus(added ? `Added ${added} file(s)${skipped ? ` (ignored ${skipped} code/md/unsupported file(s))` : ''}` : 'Only PDF, Word, sheets, slides, text, photos, SVGs, and videos are allowed.');
 });
 
@@ -1889,18 +2149,15 @@ els.autoLayoutBtn.addEventListener('click', autoArrangeLayout);
 els.aiConnectBtn.addEventListener('click', runAutoConnect);
 
 els.zoomInBtn.addEventListener('click', () => {
-  state.zoom = Math.min(1.6, Number((state.zoom + 0.15).toFixed(2)));
+  state.zoom = Math.min(2.6, Number((state.zoom + 0.15).toFixed(2)));
   applyTransform();
 });
 els.zoomOutBtn.addEventListener('click', () => {
-  state.zoom = Math.max(0.45, Number((state.zoom - 0.15).toFixed(2)));
+  state.zoom = Math.max(0.25, Number((state.zoom - 0.15).toFixed(2)));
   applyTransform();
 });
 els.resetViewBtn.addEventListener('click', () => {
-  state.panX = 32;
-  state.panY = 56;
-  state.zoom = 1;
-  applyTransform();
+  centerViewportOnSphere();
 });
 
 els.closeInspectorBtn.addEventListener('click', closeInspector);
@@ -1925,7 +2182,6 @@ els.saveInspectorBtn.addEventListener('click', () => {
       item.content = content;
     }
   } else {
-    const idx = state.artifacts.length;
     state.artifacts.unshift({
       id: 'art-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
       name,
@@ -1933,14 +2189,15 @@ els.saveInspectorBtn.addEventListener('click', () => {
       enabled,
       content,
       addedAt: Date.now(),
-      x: 60 + (idx % 3) * 260,
-      y: 80 + Math.floor(idx / 3) * 160
+      x: GRAPH_CX - 68 + Math.round((Math.random() - 0.5) * 220),
+      y: GRAPH_CY - 30 + Math.round((Math.random() - 0.5) * 220)
     });
   }
 
   saveAll();
   closeInspector();
   renderAll();
+  wakePhysics(1.0);
 });
 
 els.deleteNodeBtn.addEventListener('click', () => {

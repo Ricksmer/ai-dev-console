@@ -1006,10 +1006,17 @@ async function sendDirectPrompt(trimmed, modeKind) {
 
     let replyText = '';
     let modelTag = '';
+    const cleanFastKey = String(state.fastKey || '').trim().replace(/^["']|["']$/g, '');
+    if (/^(ghp_|github_pat_|gho_|ghu_)/i.test(cleanFastKey)) {
+      throw new Error('Your Fast Chat key looks like a GitHub token. Add a Groq (gsk_...) or Gemini (AIza...) key in Settings.');
+    }
+    const resolvedProvider = cleanFastKey.startsWith('AIza')
+      ? 'gemini'
+      : (cleanFastKey.startsWith('gsk_') ? 'groq' : state.fastProvider);
 
-    if (state.fastProvider === 'gemini') {
+    if (resolvedProvider === 'gemini') {
       modelTag = 'gemini/gemini-2.5-flash';
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.fastKey)}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cleanFastKey)}`;
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1021,7 +1028,7 @@ async function sendDirectPrompt(trimmed, modeKind) {
           }))
         })
       });
-      if (!res.ok) throw new Error(`Gemini API ${res.status}`);
+      if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? 'Invalid Gemini API key — check Settings' : `Gemini API ${res.status}`);
       const data = await res.json();
       replyText = data.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || 'No response.';
     } else {
@@ -1030,7 +1037,7 @@ async function sendDirectPrompt(trimmed, modeKind) {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${state.fastKey}`
+          Authorization: `Bearer ${cleanFastKey}`
         },
         body: JSON.stringify({
           model: 'llama-3.3-70b-versatile',
@@ -1038,7 +1045,7 @@ async function sendDirectPrompt(trimmed, modeKind) {
           temperature: isPlan ? 0.3 : 0.4
         })
       });
-      if (!res.ok) throw new Error(`Groq API ${res.status}`);
+      if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? 'Invalid Groq API key — check Settings' : `Groq API ${res.status}`);
       const data = await res.json();
       replyText = data.choices?.[0]?.message?.content || 'No response.';
     }

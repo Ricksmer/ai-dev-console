@@ -760,7 +760,21 @@ async function runAutoConnect() {
   }
 }
 
+function resolveFastEndpoint() {
+  const key = String(state.fastKey || '').trim().replace(/^["']|["']$/g, '');
+  if (!key) return { provider: state.fastProvider, key: '', err: 'No API key configured' };
+  if (/^(ghp_|github_pat_|gho_|ghu_)/i.test(key)) {
+    return { provider: state.fastProvider, key, err: 'Fast Key looks like a GitHub token — use a Groq (gsk_...) or Gemini (AIza...) key in Settings' };
+  }
+  if (key.startsWith('AIza')) return { provider: 'gemini', key, err: null };
+  if (key.startsWith('gsk_')) return { provider: 'groq', key, err: null };
+  return { provider: state.fastProvider, key, err: null };
+}
+
 async function aiAutoLinkWithModel() {
+  const ep = resolveFastEndpoint();
+  if (ep.err) throw new Error(ep.err);
+
   const catalog = state.artifacts.map((a) => ({
     id: a.id,
     name: a.name,
@@ -781,30 +795,30 @@ Return ONLY valid JSON (no markdown fences) with this exact shape:
     { "from": "<artifact_id>", "to": "<artifact_id>", "label": "<short 2-3 word verb like 'uses schema' or 'implements'>" }
   ]
 }
-Only include genuinely meaningful connections (max 12).`;
+Only include genuinely meaningful connections (max 16).`;
 
   let raw = '';
-  if (state.fastProvider === 'gemini') {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.fastKey)}`;
+  if (ep.provider === 'gemini') {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(ep.key)}`;
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }] })
     });
-    if (!res.ok) throw new Error(`Gemini ${res.status}`);
+    if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? 'Invalid Gemini key in Settings' : `Gemini ${res.status}`);
     const data = await res.json();
     raw = data.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
   } else {
     const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.fastKey}` },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ep.key}` },
       body: JSON.stringify({
         model: 'llama-3.3-70b-versatile',
         messages: [{ role: 'user', content: prompt }],
         temperature: 0.2
       })
     });
-    if (!res.ok) throw new Error(`Groq ${res.status}`);
+    if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? 'Invalid Groq key in Settings' : `Groq ${res.status}`);
     const data = await res.json();
     raw = data.choices?.[0]?.message?.content || '';
   }
@@ -847,50 +861,91 @@ Only include genuinely meaningful connections (max 12).`;
 }
 
 function localSmartAutoLink() {
-  let added = 0;
-  const tokenize = (text) => new Set(
+  const STOP = new Set([
+    'the','and','for','with','from','that','this','into','your','about','file','folder','type','size',
+    'modified','notes','document','pdf','doc','docx','xls','xlsx','csv','tsv','ppt','pptx','txt','rtf',
+    'general','specs','architecture','copy','final','draft','new','old','v1','v2','v3','rev','edit',
+    'add','summary','key','points','here','unknown','kb','mb','bytes'
+  ]);
+
+  const splitWords = (text, minLen = 3) => new Set(
     String(text || '')
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
       .toLowerCase()
-      .replace(/[^a-z0-9_]+/g, ' ')
+      .replace(/[^a-z0-9]+/g, ' ')
       .split(' ')
-      .filter((w) => w.length >= 5)
+      .filter((w) => w.length >= minLen && !STOP.has(w) && !/^\d+$/.test(w))
   );
+
+  const stripBoilerplate = (content) => String(content || '')
+    .split('\n')
+    .filter((line) => !/^(File|Folder|Type|Size|Modified|Path|Notes):/i.test(line.trim()))
+    .join('\n');
+
+  const hasEdge = (aId, bId) => state.edges.some(
+    (e) => (e.from === aId && e.to === bId) || (e.from === bId && e.to === aId)
+  );
+
+  const candidates = [];
 
   for (let i = 0; i < state.artifacts.length; i++) {
     for (let j = i + 1; j < state.artifacts.length; j++) {
       const a = state.artifacts[i];
       const b = state.artifacts[j];
-      const exists = state.edges.some(
-        (e) => (e.from === a.id && e.to === b.id) || (e.from === b.id && e.to === a.id)
-      );
-      if (exists) continue;
+      if (hasEdge(a.id, b.id)) continue;
 
       const baseA = a.name.replace(/\.[^.]+$/, '').toLowerCase();
       const baseB = b.name.replace(/\.[^.]+$/, '').toLowerCase();
-      const textA = (a.content || '').toLowerCase();
-      const textB = (b.content || '').toLowerCase();
+      const bodyA = stripBoilerplate(a.content).toLowerCase();
+      const bodyB = stripBoilerplate(b.content).toLowerCase();
 
-      let label = null;
-      if (baseB.length >= 3 && textA.includes(baseB)) label = 'references';
-      else if (baseA.length >= 3 && textB.includes(baseA)) label = 'referenced by';
-      else {
-        const setA = tokenize(textA);
-        const setB = tokenize(textB);
-        let overlap = 0;
-        for (const w of setA) if (setB.has(w)) overlap++;
-        if (overlap >= 6) label = 'shared context';
-      }
+      const nameTokA = splitWords(baseA, 3);
+      const nameTokB = splitWords(baseB, 3);
+      const bodyTokA = splitWords(bodyA, 4);
+      const bodyTokB = splitWords(bodyB, 4);
 
-      if (label) {
-        state.edges.push({
-          id: 'e-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-          from: a.id,
-          to: b.id,
-          label
-        });
-        added++;
+      const sharedName = [...nameTokA].filter((w) => nameTokB.has(w));
+      const sharedBody = [...bodyTokA].filter((w) => bodyTokB.has(w));
+      const sameSubfolder = (a.folder || 'General') === (b.folder || 'General') && (a.folder || 'General') !== 'General';
+
+      if (baseB.length >= 4 && bodyA.includes(baseB)) {
+        candidates.push({ from: a.id, to: b.id, label: 'references', score: 100 });
+      } else if (baseA.length >= 4 && bodyB.includes(baseA)) {
+        candidates.push({ from: b.id, to: a.id, label: 'references', score: 100 });
+      } else if (sharedName.length >= 1) {
+        const topic = sharedName.sort((x, y) => y.length - x.length)[0];
+        candidates.push({ from: a.id, to: b.id, label: topic.slice(0, 20), score: 50 + sharedName.length * 15 });
+      } else if (sharedBody.length >= 3) {
+        candidates.push({ from: a.id, to: b.id, label: sharedBody[0].slice(0, 20), score: 30 + sharedBody.length * 5 });
+      } else if (sameSubfolder) {
+        candidates.push({ from: a.id, to: b.id, label: (a.folder || 'related').slice(0, 20), score: 10 });
       }
     }
+  }
+
+  candidates.sort((x, y) => y.score - x.score);
+  const degree = new Map();
+  let added = 0;
+  const MAX_LINKS = 24;
+
+  for (const c of candidates) {
+    if (added >= MAX_LINKS) break;
+    if (hasEdge(c.from, c.to)) continue;
+    const d1 = degree.get(c.from) || 0;
+    const d2 = degree.get(c.to) || 0;
+    // Keep same-folder fallback clean (chain/hub, not an all-to-all mesh)
+    if (c.score <= 10 && (d1 >= 2 || d2 >= 2)) continue;
+    if (d1 >= 5 || d2 >= 5) continue;
+
+    state.edges.push({
+      id: 'e-' + Date.now() + '-' + added + '-' + Math.random().toString(36).slice(2, 6),
+      from: c.from,
+      to: c.to,
+      label: c.label
+    });
+    degree.set(c.from, d1 + 1);
+    degree.set(c.to, d2 + 1);
+    added++;
   }
   return added;
 }

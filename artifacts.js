@@ -1,6 +1,8 @@
 const STORAGE_KEYS = {
+  token: 'devconsole_gh_token',
   repos: 'devconsole_repos',
   activeRepo: 'devconsole_active_repo',
+  syncRepo: 'devconsole_sync_repo',
   fastProvider: 'devconsole_fast_provider',
   fastKey: 'devconsole_fast_key',
   artifactsPrefix: 'devconsole_artifacts_',
@@ -9,7 +11,10 @@ const STORAGE_KEYS = {
 };
 
 const DEFAULT_REPOS = ['Ricksmer/Klaro-Cabatingan-Ricksmer-G1'];
+const DEFAULT_SYNC_REPO = 'Ricksmer/gitutor-agent';
 const DEFAULT_FOLDERS = ['General', 'Specs', 'Architecture', 'Code'];
+const TEXT_EXTS = new Set(['md','txt','json','py','js','ts','tsx','jsx','html','css','sql','csv','yml','yaml','xml','java','properties','env','example','toml','ini','sh','ps1']);
+const SKIP_DIRS = new Set(['node_modules','.git','venv','.venv','__pycache__','dist','build','target','.next','.idea','.vscode']);
 const NODE_W = 210;
 const NODE_H = 112;
 
@@ -21,8 +26,10 @@ const ICONS = {
 };
 
 const state = {
+  token: localStorage.getItem(STORAGE_KEYS.token) || '',
   repos: loadJson(STORAGE_KEYS.repos, DEFAULT_REPOS),
   activeRepo: localStorage.getItem(STORAGE_KEYS.activeRepo) || DEFAULT_REPOS[0],
+  syncRepo: localStorage.getItem(STORAGE_KEYS.syncRepo) || DEFAULT_SYNC_REPO,
   fastProvider: localStorage.getItem(STORAGE_KEYS.fastProvider) || 'groq',
   fastKey: localStorage.getItem(STORAGE_KEYS.fastKey) || '',
   folders: [],
@@ -42,6 +49,8 @@ const els = {
   artWorkspaceName: document.getElementById('artWorkspaceName'),
   tabFilesBtn: document.getElementById('tabFilesBtn'),
   tabGraphBtn: document.getElementById('tabGraphBtn'),
+  syncVaultBtn: document.getElementById('syncVaultBtn'),
+  syncVaultLabel: document.getElementById('syncVaultLabel'),
   aiConnectBtn: document.getElementById('aiConnectBtn'),
   aiConnectLabel: document.getElementById('aiConnectLabel'),
   artStatusBar: document.getElementById('artStatusBar'),
@@ -52,6 +61,7 @@ const els = {
   addFolderBtn: document.getElementById('addFolderBtn'),
   addNodeBtn: document.getElementById('addNodeBtn'),
   uploadFileInput: document.getElementById('uploadFileInput'),
+  uploadFolderInput: document.getElementById('uploadFolderInput'),
   folderTree: document.getElementById('folderTree'),
   connectModeBtn: document.getElementById('connectModeBtn'),
   connectModeLabel: document.getElementById('connectModeLabel'),
@@ -862,6 +872,164 @@ els.uploadFileInput.addEventListener('change', async () => {
   showStatus(`Uploaded ${files.length} file(s)`);
 });
 
+// Import entire local directory (including OneDrive / Teams synced folders on laptop)
+els.uploadFolderInput.addEventListener('change', async () => {
+  const files = [...(els.uploadFolderInput.files || [])];
+  if (!files.length) return;
+  let imported = 0;
+  let skipped = 0;
+
+  for (const file of files) {
+    const rel = (file.webkitRelativePath || file.name).replace(/\\/g, '/');
+    const parts = rel.split('/');
+    if (parts.some((p) => SKIP_DIRS.has(p))) { skipped++; continue; }
+
+    const ext = file.name.includes('.') ? file.name.split('.').pop().toLowerCase() : '';
+    if (!TEXT_EXTS.has(ext) || file.size > 150 * 1024) { skipped++; continue; }
+
+    const folderPath = parts.length > 2 ? parts.slice(1, -1).join('/').slice(0, 40) : (parts.length === 2 ? parts[0].slice(0, 40) : 'General');
+    if (!state.folders.includes(folderPath)) state.folders.push(folderPath);
+
+    try {
+      const content = await file.text();
+      const existing = state.artifacts.find((a) => a.name === file.name && (a.folder || 'General') === folderPath);
+      if (existing) {
+        existing.content = content.slice(0, 80000);
+      } else {
+        const idx = state.artifacts.length;
+        state.artifacts.push({
+          id: 'art-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          name: file.name,
+          folder: folderPath,
+          content: content.slice(0, 80000),
+          enabled: true,
+          x: 60 + (idx % 3) * 260,
+          y: 80 + Math.floor(idx / 3) * 160
+        });
+      }
+      imported++;
+    } catch { skipped++; }
+  }
+
+  els.uploadFolderInput.value = '';
+  if (imported > 0) {
+    autoArrangeLayout();
+    showStatus(`Imported ${imported} file(s)${skipped ? ` (skipped ${skipped} binary/large/ignored)` : ''}. Tap Sync to share to phone.`);
+  } else {
+    showStatus('No supported text/code files found in that folder.');
+  }
+});
+
+// ---------- Desktop <-> Phone Cloud Sync via private GitHub repo ----------
+
+function vaultPathForRepo(repo) {
+  return `.gaeo-vault/${repo.replace(/[^a-zA-Z0-9._-]/g, '_')}.json`;
+}
+
+function encodeBase64Utf8(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
+function decodeBase64Utf8(b64) {
+  const bin = atob(b64.replace(/\n/g, ''));
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+async function syncVaultWithGitHub(mode = 'push') {
+  if (!navigator.onLine) {
+    showStatus('Offline — changes stay saved locally until you reconnect.');
+    return;
+  }
+  if (!state.token || !state.syncRepo) {
+    showStatus('Connect GitHub and set your Sync Repo in Settings first.');
+    return;
+  }
+
+  els.syncVaultBtn.disabled = true;
+  els.syncVaultLabel.textContent = mode === 'pull' ? 'Loading...' : 'Syncing...';
+
+  const filePath = vaultPathForRepo(state.activeRepo);
+  const apiUrl = `https://api.github.com/repos/${state.syncRepo}/contents/${filePath}`;
+  const headers = {
+    Accept: 'application/vnd.github+json',
+    Authorization: `Bearer ${state.token}`,
+    'X-GitHub-Api-Version': '2022-11-28'
+  };
+
+  try {
+    const getRes = await fetch(apiUrl, { headers });
+    let remoteSha = null;
+    let remoteData = null;
+
+    if (getRes.ok) {
+      const json = await getRes.json();
+      remoteSha = json.sha;
+      if (json.content) {
+        remoteData = JSON.parse(decodeBase64Utf8(json.content));
+      }
+    } else if (getRes.status !== 404) {
+      throw new Error(`GitHub ${getRes.status}`);
+    }
+
+    if (mode === 'pull') {
+      if (remoteData && Array.isArray(remoteData.artifacts)) {
+        // Only overwrite local if remote has data and local is empty or older
+        const localTs = Number(localStorage.getItem('devconsole_vault_ts_' + state.activeRepo) || 0);
+        const remoteTs = Number(remoteData.updatedAt || 0);
+        if (remoteTs > localTs || !state.artifacts.length) {
+          state.folders = Array.isArray(remoteData.folders) && remoteData.folders.length ? remoteData.folders : [...DEFAULT_FOLDERS];
+          state.artifacts = remoteData.artifacts;
+          state.edges = Array.isArray(remoteData.edges) ? remoteData.edges : [];
+          localStorage.setItem('devconsole_vault_ts_' + state.activeRepo, String(remoteTs || Date.now()));
+          saveAll();
+          renderAll();
+          showStatus(`Synced ${state.artifacts.length} artifact(s) from ${state.syncRepo}`);
+        }
+      }
+      return;
+    }
+
+    // Push local vault to private sync repo
+    const now = Date.now();
+    const payload = {
+      workspace: state.activeRepo,
+      updatedAt: now,
+      folders: state.folders,
+      artifacts: state.artifacts,
+      edges: state.edges
+    };
+
+    const putRes = await fetch(apiUrl, {
+      method: 'PUT',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: `chore(vault): sync artifacts for ${state.activeRepo}`,
+        content: encodeBase64Utf8(JSON.stringify(payload, null, 2)),
+        ...(remoteSha ? { sha: remoteSha } : {})
+      })
+    });
+    if (!putRes.ok) {
+      const err = await putRes.json().catch(() => ({}));
+      throw new Error(err.message || `GitHub ${putRes.status}`);
+    }
+    localStorage.setItem('devconsole_vault_ts_' + state.activeRepo, String(now));
+    showStatus(`Synced ${state.artifacts.length} artifact(s) to ${state.syncRepo} — now available on your phone!`);
+  } catch (err) {
+    if (mode !== 'pull') {
+      showStatus(`Sync failed (${err.message}). Make sure private repo "${state.syncRepo}" exists.`);
+    }
+  } finally {
+    els.syncVaultBtn.disabled = false;
+    els.syncVaultLabel.textContent = 'Sync';
+  }
+}
+
+els.syncVaultBtn.addEventListener('click', () => syncVaultWithGitHub('push'));
+
 els.connectModeBtn.addEventListener('click', () => {
   state.connectMode = !state.connectMode;
   state.connectSourceId = null;
@@ -945,3 +1113,6 @@ if ('serviceWorker' in navigator) {
 
 renderRepoSelect();
 loadWorkspaceData();
+if (state.token && navigator.onLine) {
+  syncVaultWithGitHub('pull');
+}

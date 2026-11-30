@@ -2,6 +2,7 @@ const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
   repos: 'devconsole_repos',
   activeRepo: 'devconsole_active_repo',
+  syncRepo: 'devconsole_sync_repo',
   model: 'devconsole_model',
   role: 'devconsole_role',
   mode: 'devconsole_mode',
@@ -14,6 +15,7 @@ const STORAGE_KEYS = {
 };
 
 const DEFAULT_REPOS = ['Ricksmer/Klaro-Cabatingan-Ricksmer-G1'];
+const DEFAULT_SYNC_REPO = 'Ricksmer/gitutor-agent';
 
 const MODEL_LABELS = {
   'opencode/deepseek-v4.1-flash-free': 'DeepSeek V4.1 Flash',
@@ -61,6 +63,7 @@ const state = {
   token: localStorage.getItem(STORAGE_KEYS.token) || '',
   repos: loadJson(STORAGE_KEYS.repos, DEFAULT_REPOS),
   activeRepo: localStorage.getItem(STORAGE_KEYS.activeRepo) || DEFAULT_REPOS[0],
+  syncRepo: localStorage.getItem(STORAGE_KEYS.syncRepo) || DEFAULT_SYNC_REPO,
   role: localStorage.getItem(STORAGE_KEYS.role) || 'gaeo',
   model: localStorage.getItem(STORAGE_KEYS.model) || 'opencode/deepseek-v4.1-flash-free',
   mode: localStorage.getItem(STORAGE_KEYS.mode) || 'cloud',
@@ -127,6 +130,7 @@ const els = {
   closeSettingsBtn: document.getElementById('closeSettingsBtn'),
   tokenInput: document.getElementById('tokenInput'),
   reposInput: document.getElementById('reposInput'),
+  syncRepoInput: document.getElementById('syncRepoInput'),
   fastProviderSelect: document.getElementById('fastProviderSelect'),
   fastKeyInput: document.getElementById('fastKeyInput'),
   settingsStatus: document.getElementById('settingsStatus'),
@@ -281,6 +285,28 @@ function loadArtifacts() {
   state.artifacts = loadJson(STORAGE_KEYS.artifactsPrefix + state.activeRepo, []);
   updateArtifactsBadge();
   renderArtifacts();
+}
+
+async function pullSyncedArtifacts() {
+  if (!navigator.onLine || !state.token || !state.syncRepo) return;
+  const filePath = `.gaeo-vault/${state.activeRepo.replace(/[^a-zA-Z0-9._-]/g, '_')}.json`;
+  try {
+    const res = await ghFetch(`/repos/${state.syncRepo}/contents/${filePath}`);
+    if (!res?.content) return;
+    const bin = atob(res.content.replace(/\n/g, ''));
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    const remote = JSON.parse(new TextDecoder().decode(bytes));
+    if (!Array.isArray(remote.artifacts)) return;
+    const localTs = Number(localStorage.getItem('devconsole_vault_ts_' + state.activeRepo) || 0);
+    const remoteTs = Number(remote.updatedAt || 0);
+    if (remoteTs > localTs || !state.artifacts.length) {
+      if (Array.isArray(remote.folders)) saveJson('devconsole_folders_' + state.activeRepo, remote.folders);
+      saveJson(STORAGE_KEYS.artifactsPrefix + state.activeRepo, remote.artifacts);
+      if (Array.isArray(remote.edges)) saveJson('devconsole_edges_' + state.activeRepo, remote.edges);
+      localStorage.setItem('devconsole_vault_ts_' + state.activeRepo, String(remoteTs || Date.now()));
+      loadArtifacts();
+    }
+  } catch { /* vault not yet synced */ }
 }
 
 function saveArtifacts() {
@@ -1057,6 +1083,7 @@ function closeDrawer() {
 function openSettings(message = '') {
   els.tokenInput.value = state.token;
   els.reposInput.value = state.repos.join('\n');
+  els.syncRepoInput.value = state.syncRepo;
   els.fastProviderSelect.value = state.fastProvider;
   els.fastKeyInput.value = state.fastKey;
   els.settingsStatus.textContent = message;
@@ -1082,6 +1109,8 @@ async function saveSettings() {
 
   state.token = token;
   state.repos = repos;
+  const syncRepo = els.syncRepoInput.value.trim();
+  if (/^[^/\s]+\/[^/\s]+$/.test(syncRepo)) state.syncRepo = syncRepo;
   state.fastProvider = els.fastProviderSelect.value;
   state.fastKey = els.fastKeyInput.value.trim();
   if (!repos.includes(state.activeRepo)) state.activeRepo = repos[0];
@@ -1089,6 +1118,7 @@ async function saveSettings() {
   localStorage.setItem(STORAGE_KEYS.token, token);
   saveJson(STORAGE_KEYS.repos, repos);
   localStorage.setItem(STORAGE_KEYS.activeRepo, state.activeRepo);
+  localStorage.setItem(STORAGE_KEYS.syncRepo, state.syncRepo);
   localStorage.setItem(STORAGE_KEYS.fastProvider, state.fastProvider);
   localStorage.setItem(STORAGE_KEYS.fastKey, state.fastKey);
   renderRepoSelect();
@@ -1212,6 +1242,7 @@ els.repoSelect.addEventListener('change', () => {
   localStorage.setItem(STORAGE_KEYS.activeRepo, state.activeRepo);
   state.threads = [];
   loadArtifacts();
+  pullSyncedArtifacts();
   startNewChat();
   loadThreads();
 });
@@ -1275,6 +1306,7 @@ if ('serviceWorker' in navigator) {
 
 renderRepoSelect();
 loadArtifacts();
+pullSyncedArtifacts();
 updateModeUi();
 updatePlaceholder();
 updateNetworkUi();

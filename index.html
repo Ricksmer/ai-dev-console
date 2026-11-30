@@ -372,6 +372,12 @@
         <label class="field-label" for="reposInput">Repositories (one <code>owner/repo</code> per line)</label>
         <textarea id="reposInput" class="text-input mono" rows="3" placeholder="Ricksmer/Klaro-Cabatingan-Ricksmer-G1"></textarea>
 
+        <label class="field-label" for="syncRepoInput">Private Artifact Sync Repo (Desktop ↔ Phone)</label>
+        <input id="syncRepoInput" type="text" class="text-input mono" placeholder="Ricksmer/gitutor-agent" autocomplete="off" />
+        <p class="field-hint">
+          Stores your synced Artifacts vault in <code>.gaeo-vault/</code> inside this private repo so desktop uploads appear on your phone automatically.
+        </p>
+
         <div class="settings-divider"></div>
 
         <label class="field-label" for="fastProviderSelect">Fast Chat Engine (1-4s replies)</label>

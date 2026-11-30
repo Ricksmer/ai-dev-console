@@ -59,12 +59,12 @@
           <line x1="12" y1="5" x2="12" y2="19"></line>
           <line x1="5" y1="12" x2="19" y2="12"></line>
         </svg>
-        <span>New Thread</span>
+        <span>New Chat</span>
       </button>
 
       <div class="sidebar-section-head">
-        <span class="micro-label">Threads</span>
-        <button id="refreshThreadsBtn" class="icon-btn small" title="Refresh threads" aria-label="Refresh threads">
+        <span class="micro-label">Chats</span>
+        <button id="refreshThreadsBtn" class="icon-btn small" title="Refresh chats" aria-label="Refresh chats">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="23 4 23 10 17 10"></polyline>
             <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
@@ -101,8 +101,8 @@
             </svg>
           </button>
           <div class="topbar-title-wrap">
-            <h1 id="chatTitle" class="topbar-title">New Thread</h1>
-            <div id="chatSubtitle" class="topbar-sub">Gaeo · Ready</div>
+            <h1 id="chatTitle" class="topbar-title">New Chat</h1>
+            <div id="chatSubtitle" class="topbar-sub">GAEO · Ready</div>
           </div>
         </div>
         <div class="topbar-actions">
@@ -158,7 +158,7 @@
             </svg>
           </div>
           <h2>GAEO</h2>
-          <p>Use <strong>Fast</strong> mode for instant answers with your Artifacts, or <strong>Cloud PR</strong> mode to edit code directly and open Pull Requests.</p>
+          <p><strong>Ask</strong> for quick answers, <strong>Plan</strong> before building, or switch to <strong>Agent</strong> to edit code and open Pull Requests.</p>
           <div class="quick-grid">
             <button class="quick-card" data-prompt="Summarize the current features, folder structure, and tech stack of this repository in plain English.">
               <div class="quick-icon">
@@ -228,35 +228,31 @@
       <!-- Composer -->
       <footer class="composer-wrap">
         <div class="composer-toolbar">
-          <div class="mode-switch" role="group" aria-label="Execution mode">
-            <button id="modeFastBtn" type="button" class="mode-btn" title="Direct reply in 1-4 seconds">
+          <div class="mode-switch" role="group" aria-label="Interaction mode">
+            <button id="modeAskBtn" type="button" class="mode-btn" title="Quick answers and explanations">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                 <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
               </svg>
-              <span>Fast</span>
+              <span>Ask</span>
             </button>
-            <button id="modeCloudBtn" type="button" class="mode-btn active" title="Full repo edit + Pull Request via GitHub Actions">
+            <button id="modePlanBtn" type="button" class="mode-btn" title="Design a step-by-step plan without changing files">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="18" cy="18" r="3"></circle>
-                <circle cx="6" cy="6" r="3"></circle>
-                <path d="M13 6h3a2 2 0 0 1 2 2v7"></path>
-                <line x1="6" y1="9" x2="6" y2="21"></line>
+                <line x1="8" y1="6" x2="21" y2="6"></line>
+                <line x1="8" y1="12" x2="21" y2="12"></line>
+                <line x1="8" y1="18" x2="21" y2="18"></line>
+                <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                <line x1="3" y1="18" x2="3.01" y2="18"></line>
               </svg>
-              <span>Cloud PR</span>
+              <span>Plan</span>
             </button>
-          </div>
-
-          <div class="control-pill">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-              <circle cx="12" cy="7" r="4"></circle>
-            </svg>
-            <select id="roleSelect" class="pill-select" aria-label="Select team member">
-              <option value="gaeo">Gaeo</option>
-              <option value="backend">Backend</option>
-              <option value="frontend">Frontend</option>
-              <option value="qa">QA &amp; Docs</option>
-            </select>
+            <button id="modeAgentBtn" type="button" class="mode-btn active" title="Full repository access: read, edit code, and open Pull Requests">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="4 17 10 11 4 5"></polyline>
+                <line x1="12" y1="19" x2="20" y2="19"></line>
+              </svg>
+              <span>Agent</span>
+            </button>
           </div>
 
           <div id="cloudModelPill" class="control-pill flex-pill">
@@ -388,13 +384,13 @@
 
         <div class="settings-divider"></div>
 
-        <label class="field-label" for="fastProviderSelect">Fast Chat Engine (1-4s replies)</label>
+        <label class="field-label" for="fastProviderSelect">Ask / Plan Engine (instant replies)</label>
         <select id="fastProviderSelect" class="select-input">
-          <option value="groq">Groq · Llama 3.3 70B (1-2s)</option>
-          <option value="gemini">Google AI Studio · Gemini 2.5 Flash (2-4s)</option>
+          <option value="groq">Groq · Llama 3.3 70B</option>
+          <option value="gemini">Google AI Studio · Gemini 2.5 Flash</option>
         </select>
 
-        <label class="field-label" for="fastKeyInput">Fast Chat API Key (optional)</label>
+        <label class="field-label" for="fastKeyInput">Ask / Plan API Key (optional)</label>
         <input id="fastKeyInput" type="password" class="text-input mono" placeholder="gsk_... (Groq) or AIza... (Gemini)" autocomplete="off" />
         <p class="field-hint">
           Get a key from

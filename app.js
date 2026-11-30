@@ -30,28 +30,7 @@ const MODEL_LABELS = {
   'gemini/gemini-2.5-flash': 'Gemini 2.5 Flash'
 };
 
-const ROLES = {
-  gaeo: {
-    name: 'Gaeo',
-    defaultModel: 'opencode/deepseek-v4.1-flash-free',
-    persona: 'You are Gaeo, Ricksmer\'s sharp AI dev team lead. Reply concisely in plain English like a helpful teammate.'
-  },
-  backend: {
-    name: 'Backend Dev',
-    defaultModel: 'opencode/deepseek-v4.1-flash-free',
-    persona: 'You are the Backend Dev on Ricksmer\'s team, specializing in Django, Spring Boot, APIs, auth, and databases.'
-  },
-  frontend: {
-    name: 'Frontend Dev',
-    defaultModel: 'opencode/nemotron-3.5-super-vl-free',
-    persona: 'You are the Frontend Dev on Ricksmer\'s team, specializing in React, Django templates, CSS, and mobile UX.'
-  },
-  qa: {
-    name: 'QA & Docs',
-    defaultModel: 'opencode/mimo-v2.6-flash-free',
-    persona: 'You are the QA & Docs specialist on Ricksmer\'s team, focused on finding bugs, edge cases, tests, and crisp docs.'
-  }
-};
+const GAEO_PERSONA = 'You are GAEO, Ricksmer\'s personal AI assistant with full visibility across all of his projects and floors (including Klaro and GITutor). Be concise, practical, proactive, and speak naturally in plain English.';
 
 const ICONS = {
   copy: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>',
@@ -62,6 +41,12 @@ const ICONS = {
   trash: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>'
 };
 
+function normalizeMode(raw) {
+  if (raw === 'fast' || raw === 'ask') return 'ask';
+  if (raw === 'plan') return 'plan';
+  return 'agent';
+}
+
 const state = {
   token: localStorage.getItem(STORAGE_KEYS.token) || '',
   repos: loadJson(STORAGE_KEYS.repos, DEFAULT_REPOS),
@@ -69,9 +54,8 @@ const state = {
   syncRepo: localStorage.getItem(STORAGE_KEYS.syncRepo) || DEFAULT_SYNC_REPO,
   vaultPass: localStorage.getItem(STORAGE_KEYS.vaultPass) || '',
   repoVisibility: {},
-  role: localStorage.getItem(STORAGE_KEYS.role) || 'gaeo',
   model: localStorage.getItem(STORAGE_KEYS.model) || 'opencode/deepseek-v4.1-flash-free',
-  mode: localStorage.getItem(STORAGE_KEYS.mode) || 'cloud',
+  mode: normalizeMode(localStorage.getItem(STORAGE_KEYS.mode) || 'agent'),
   fastProvider: localStorage.getItem(STORAGE_KEYS.fastProvider) || 'groq',
   fastKey: localStorage.getItem(STORAGE_KEYS.fastKey) || '',
   threads: [],
@@ -112,10 +96,10 @@ const els = {
   cloudStatusBar: document.getElementById('cloudStatusBar'),
   cloudStatusText: document.getElementById('cloudStatusText'),
   cloudRunLink: document.getElementById('cloudRunLink'),
-  modeFastBtn: document.getElementById('modeFastBtn'),
-  modeCloudBtn: document.getElementById('modeCloudBtn'),
+  modeAskBtn: document.getElementById('modeAskBtn'),
+  modePlanBtn: document.getElementById('modePlanBtn'),
+  modeAgentBtn: document.getElementById('modeAgentBtn'),
   cloudModelPill: document.getElementById('cloudModelPill'),
-  roleSelect: document.getElementById('roleSelect'),
   modelSelect: document.getElementById('modelSelect'),
   composerForm: document.getElementById('composerForm'),
   promptInput: document.getElementById('promptInput'),
@@ -184,10 +168,8 @@ function extractModelFromText(text) {
   return null;
 }
 
-function extractRoleFromText(text) {
-  const m = String(text ?? '').match(/\[role:([a-z]+)\]/i);
-  if (m && ROLES[m[1]]) return ROLES[m[1]].name;
-  return null;
+function extractRoleFromText() {
+  return 'GAEO';
 }
 
 function extractPrRefs(text, fallbackRepo) {
@@ -342,17 +324,18 @@ function updateArtifactsBadge() {
   els.openArtifactsBtn.classList.toggle('active', activeCount > 0);
 }
 
-function compileActiveArtifacts(maxChars = 12000) {
-  const active = state.artifacts.filter((a) => a.enabled && a.content?.trim());
+function compileArtifactsForRepo(repo, maxChars = 8000) {
+  const items = loadJson(STORAGE_KEYS.artifactsPrefix + repo, []);
+  const active = items.filter((a) => a.enabled && a.content?.trim());
   if (!active.length) return '';
 
-  const edges = loadJson('devconsole_edges_' + state.activeRepo, []);
+  const edges = loadJson('devconsole_edges_' + repo, []);
   const byId = new Map(active.map((a) => [a.id, a]));
   const activeEdges = edges.filter((e) => byId.has(e.from) && byId.has(e.to));
 
-  let out = '';
+  let out = `=== Workspace: ${repo} ===\n`;
   if (activeEdges.length) {
-    out += 'Artifact Connections:\n';
+    out += 'Connections:\n';
     for (const e of activeEdges) {
       const a = byId.get(e.from);
       const b = byId.get(e.to);
@@ -368,6 +351,20 @@ function compileActiveArtifacts(maxChars = 12000) {
       break;
     }
     out += chunk;
+  }
+  return out.trim();
+}
+
+function compileActiveArtifacts(maxChars = 12000) {
+  // Primary workspace first, followed by artifacts from every other configured project/floor
+  const ordered = [state.activeRepo, ...state.repos.filter((r) => r !== state.activeRepo)];
+  let out = '';
+  for (const repo of ordered) {
+    const remaining = maxChars - out.length;
+    if (remaining < 400) break;
+    const budget = repo === state.activeRepo ? Math.min(remaining, Math.floor(maxChars * 0.65)) : Math.min(remaining, 3500);
+    const section = compileArtifactsForRepo(repo, budget);
+    if (section) out += (out ? '\n\n' : '') + section;
   }
   return out.trim();
 }
@@ -441,25 +438,36 @@ function closeArtifactsModal() {
 
 // ---------- Mode & UI Helpers ----------
 
+function isDirectMode() {
+  return state.mode === 'ask' || state.mode === 'plan';
+}
+
 function updateModeUi() {
-  const isFast = state.mode === 'fast';
-  els.modeFastBtn.classList.toggle('active', isFast);
-  els.modeCloudBtn.classList.toggle('active', !isFast);
-  els.cloudModelPill.classList.toggle('hidden', isFast);
-  if (isFast) {
+  const isAsk = state.mode === 'ask';
+  const isPlan = state.mode === 'plan';
+  const isAgent = state.mode === 'agent';
+
+  els.modeAskBtn.classList.toggle('active', isAsk);
+  els.modePlanBtn.classList.toggle('active', isPlan);
+  els.modeAgentBtn.classList.toggle('active', isAgent);
+  els.cloudModelPill.classList.toggle('hidden', isAsk || (isPlan && !!state.fastKey));
+
+  if (isAsk || isPlan) {
     state.activeThread = null;
     stopPolling();
     state.fastMessages = loadJson(STORAGE_KEYS.fastChatPrefix + state.activeRepo, []);
-    els.chatTitle.textContent = 'Fast Chat';
-    const engineLabel = state.fastProvider === 'gemini' ? 'Gemini 2.5 Flash' : 'Llama 3.3 70B';
+    els.chatTitle.textContent = isPlan ? 'Plan' : 'Ask';
+    const engineLabel = state.fastKey
+      ? (state.fastProvider === 'gemini' ? 'Gemini 2.5 Flash' : 'Llama 3.3 70B')
+      : (isPlan ? 'Cloud Planner' : 'Add Ask key in Settings');
     els.chatSubtitle.textContent = `${state.activeRepo.split('/')[1] || state.activeRepo} · ${engineLabel}`;
     els.scheduleToggleBtn.classList.add('hidden');
     renderThreads();
     renderMessages();
   } else {
     if (!state.activeThread) {
-      els.chatTitle.textContent = 'New Thread';
-      els.chatSubtitle.textContent = `${state.activeRepo.split('/')[1] || state.activeRepo} · ${ROLES[state.role]?.name || 'Gaeo'}`;
+      els.chatTitle.textContent = 'New Chat';
+      els.chatSubtitle.textContent = `${state.activeRepo.split('/')[1] || state.activeRepo} · GAEO`;
     }
     updateScheduleButton();
     renderMessages();
@@ -490,10 +498,13 @@ function updateNetworkUi() {
 }
 
 function updatePlaceholder() {
-  const roleName = ROLES[state.role]?.name || 'Gaeo';
-  els.promptInput.placeholder = state.mode === 'fast'
-    ? `Ask ${roleName} (instant reply)...`
-    : `Message ${roleName} (edits repo + PR)...`;
+  if (state.mode === 'ask') {
+    els.promptInput.placeholder = 'Ask GAEO anything across your projects...';
+  } else if (state.mode === 'plan') {
+    els.promptInput.placeholder = 'Describe what to plan with GAEO...';
+  } else {
+    els.promptInput.placeholder = 'Instruct GAEO (full repo & PR access)...';
+  }
 }
 
 function renderRepoSelect() {
@@ -507,13 +518,13 @@ function renderRepoSelect() {
 
 function renderThreads() {
   if (!state.threads.length) {
-    els.threadList.innerHTML = `<div style="padding:12px 6px;font-size:12.5px;color:var(--muted);">No cloud threads yet. Start a new thread above.</div>`;
+    els.threadList.innerHTML = `<div style="padding:12px 6px;font-size:12.5px;color:var(--muted);">No chats yet. Start a new chat above.</div>`;
     return;
   }
 
   els.threadList.innerHTML = state.threads
     .map((issue) => {
-      const active = state.mode === 'cloud' && state.activeThread?.number === issue.number ? 'active' : '';
+      const active = state.mode === 'agent' && state.activeThread?.number === issue.number ? 'active' : '';
       const hasAuto = (issue.labels || []).some((l) => (l.name || l) === 'ai-todo');
       const time = formatShortTime(issue.updated_at);
       return `
@@ -535,10 +546,11 @@ function renderThreads() {
       const num = Number(btn.dataset.issue);
       const found = state.threads.find((t) => t.number === num);
       if (found) {
-        state.mode = 'cloud';
-        localStorage.setItem(STORAGE_KEYS.mode, 'cloud');
-        els.modeFastBtn.classList.remove('active');
-        els.modeCloudBtn.classList.add('active');
+        state.mode = 'agent';
+        localStorage.setItem(STORAGE_KEYS.mode, 'agent');
+        els.modeAskBtn.classList.remove('active');
+        els.modePlanBtn.classList.remove('active');
+        els.modeAgentBtn.classList.add('active');
         els.cloudModelPill.classList.remove('hidden');
         updatePlaceholder();
         selectThread(found);
@@ -588,7 +600,7 @@ async function selectThread(issue) {
 }
 
 function updateScheduleButton() {
-  if (state.mode === 'fast' || !state.activeThread) {
+  if (state.mode !== 'agent' || !state.activeThread) {
     els.scheduleToggleBtn.classList.add('hidden');
     return;
   }
@@ -600,7 +612,7 @@ function updateScheduleButton() {
 
 function startNewChat() {
   stopPolling();
-  if (state.mode === 'fast') {
+  if (isDirectMode()) {
     state.fastMessages = [];
     saveJson(STORAGE_KEYS.fastChatPrefix + state.activeRepo, []);
   } else {
@@ -651,7 +663,7 @@ async function loadMessages(issue) {
 
 function renderMessages() {
   let all = [];
-  if (state.mode === 'fast') {
+  if (isDirectMode()) {
     all = [...state.fastMessages];
   } else {
     const pendingForThread = state.outbox.filter(
@@ -685,22 +697,38 @@ function renderMessages() {
       .join('');
 
     const senderName = m.role === 'assistant' ? (roleLabel || 'Gaeo') : 'You';
+    const showRunPlan = m.role === 'assistant' && m.isPlan;
 
     return `
       <article class="msg ${m.role} ${m.queued ? 'queued' : ''}">
         <div class="msg-meta">
           <span>${escapeHtml(senderName)}</span>
+          ${m.isPlan ? '<span class="model-chip">Plan</span>' : ''}
           ${modelLabel ? `<span class="model-chip">${escapeHtml(modelLabel)}</span>` : ''}
           <span>${m.queued ? 'Queued offline' : timeStr}</span>
         </div>
         <div class="msg-bubble">
           ${renderMarkdown(clean)}
           ${prPlaceholders}
+          ${showRunPlan ? `<div class="plan-action-bar"><button type="button" class="primary-btn compact run-plan-btn" data-plan-text="${encodeURIComponent(clean)}">Execute in Agent</button></div>` : ''}
           ${m.queued ? `<div class="queued-actions"><button type="button" class="remove-queued-btn" data-qid="${escapeHtml(m.id)}">Remove</button></div>` : ''}
         </div>
       </article>
     `;
   }).join('');
+
+  els.messagesList.querySelectorAll('.run-plan-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const planText = decodeURIComponent(btn.dataset.planText);
+      state.mode = 'agent';
+      localStorage.setItem(STORAGE_KEYS.mode, 'agent');
+      state.activeThread = null;
+      state.messages = [];
+      updateModeUi();
+      updatePlaceholder();
+      await sendPrompt(`Execute the following approved plan step by step and open a Pull Request:\n\n${planText}`, { forceAgent: true });
+    });
+  });
 
   els.messagesList.querySelectorAll('.copy-code-btn').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -774,51 +802,69 @@ async function hydratePrCard(card, repo, prNumber) {
 
 // ---------- Fast Direct Chat (1-4s) ----------
 
-async function fetchRepoBrief(repo) {
+async function fetchAllProjectsBrief() {
   if (!navigator.onLine) return '';
-  try {
-    const [readmeRes, treeRes] = await Promise.all([
-      ghFetch(`/repos/${repo}/readme`).catch(() => null),
-      ghFetch(`/repos/${repo}/contents`).catch(() => null)
-    ]);
-    const files = Array.isArray(treeRes) ? treeRes.map((f) => `${f.name}${f.type === 'dir' ? '/' : ''}`).join(', ') : '';
-    let readme = '';
-    if (readmeRes?.content) {
-      readme = atob(readmeRes.content.replace(/\n/g, '')).slice(0, 4000);
+  const ordered = [state.activeRepo, ...state.repos.filter((r) => r !== state.activeRepo)].slice(0, 4);
+  const briefs = await Promise.all(ordered.map(async (repo) => {
+    const label = repo === state.activeRepo ? `${repo} (active floor)` : `${repo} (other floor)`;
+    try {
+      const [readmeRes, treeRes] = await Promise.all([
+        ghFetch(`/repos/${repo}/readme`).catch(() => null),
+        ghFetch(`/repos/${repo}/contents`).catch(() => null)
+      ]);
+      const files = Array.isArray(treeRes) ? treeRes.map((f) => `${f.name}${f.type === 'dir' ? '/' : ''}`).join(', ') : '';
+      let readme = '';
+      if (readmeRes?.content) {
+        const limit = repo === state.activeRepo ? 3200 : 1200;
+        readme = atob(readmeRes.content.replace(/\n/g, '')).slice(0, limit);
+      }
+      return `Project: ${label}\nFiles: ${files}\nREADME:\n${readme}`;
+    } catch {
+      return `Project: ${label}`;
     }
-    return `Repository: ${repo}\nTop-level files: ${files}\n\nREADME:\n${readme}`;
-  } catch {
-    return `Repository: ${repo}`;
-  }
+  }));
+  return briefs.join('\n\n---\n\n');
 }
 
-async function sendFastPrompt(trimmed) {
+async function sendDirectPrompt(trimmed, modeKind) {
   if (!state.fastKey) {
-    openSettings('Add a Groq or Gemini API key in Settings to use Fast mode.');
+    if (modeKind === 'plan' && state.token) {
+      state.mode = 'agent';
+      localStorage.setItem(STORAGE_KEYS.mode, 'agent');
+      updateModeUi();
+      updatePlaceholder();
+      await sendPrompt(`PLAN ONLY — do NOT edit any files. Inspect the repo and return a clear step-by-step implementation plan for:\n\n${trimmed}`, { forceAgent: true });
+      return;
+    }
+    openSettings('Add a Groq or Gemini API key in Settings to use instant Ask / Plan replies.');
     return;
   }
   if (!navigator.onLine) {
-    alert('Fast mode requires an internet connection. Switch to Cloud PR mode to queue offline tasks.');
+    alert('Ask and Plan modes require internet. Switch to Agent mode to queue offline tasks.');
     return;
   }
 
-  const roleObj = ROLES[state.role] || ROLES.gaeo;
+  const isPlan = modeKind === 'plan';
   const userMsg = { id: 'f-' + Date.now(), role: 'user', body: trimmed, created_at: new Date().toISOString() };
   state.fastMessages.push(userMsg);
   saveJson(STORAGE_KEYS.fastChatPrefix + state.activeRepo, state.fastMessages);
   renderMessages();
 
   els.sendBtn.disabled = true;
-  setCloudStatus(`${roleObj.name} is thinking...`);
+  setCloudStatus(isPlan ? 'GAEO is drafting a plan...' : 'GAEO is thinking...');
 
   try {
-    const repoBrief = await fetchRepoBrief(state.activeRepo);
+    const allProjectsBrief = await fetchAllProjectsBrief();
     const artifactsBlock = compileActiveArtifacts(14000);
+    const modeInstruction = isPlan
+      ? 'You are in PLAN mode (do not write full code dumps). Produce a crisp, actionable implementation plan with: 1) Goal, 2) Exact files to create or update, 3) Step-by-step tasks, 4) Edge cases & how to test.'
+      : 'You are in ASK mode (quick, read-only personal assistant Q&A across all of Ricksmer\'s projects). Answer clearly and concisely. If he asks to edit files or open a PR, mention he can switch to Agent mode.';
+
     const systemPrompt = [
-      roleObj.persona,
-      'You are answering in Fast Chat mode (read-only). If the user asks to actually edit files or open a PR, remind them they can switch to Cloud PR mode.',
-      repoBrief,
-      artifactsBlock ? `Uploaded Context Artifacts:\n${artifactsBlock}` : ''
+      GAEO_PERSONA,
+      modeInstruction,
+      allProjectsBrief,
+      artifactsBlock ? `Uploaded Context Artifacts (across workspaces):\n${artifactsBlock}` : ''
     ].filter(Boolean).join('\n\n');
 
     const recent = state.fastMessages.slice(-10).map((m) => ({
@@ -857,7 +903,7 @@ async function sendFastPrompt(trimmed) {
         body: JSON.stringify({
           model: 'llama-3.3-70b-versatile',
           messages: [{ role: 'system', content: systemPrompt }, ...recent],
-          temperature: 0.4
+          temperature: isPlan ? 0.3 : 0.4
         })
       });
       if (!res.ok) throw new Error(`Groq API ${res.status}`);
@@ -868,29 +914,30 @@ async function sendFastPrompt(trimmed) {
     state.fastMessages.push({
       id: 'fa-' + Date.now(),
       role: 'assistant',
-      senderRole: roleObj.name,
+      senderRole: 'GAEO',
       model: modelTag,
+      isPlan,
       body: replyText,
       created_at: new Date().toISOString()
     });
     saveJson(STORAGE_KEYS.fastChatPrefix + state.activeRepo, state.fastMessages);
     renderMessages();
   } catch (err) {
-    alert(`Fast chat error: ${err.message}`);
+    alert(`${isPlan ? 'Plan' : 'Ask'} error: ${err.message}`);
   } finally {
     hideCloudStatus();
     els.sendBtn.disabled = false;
   }
 }
 
-// ---------- Cloud PR Chat (GitHub Actions) ----------
+// ---------- Agent Mode (GitHub Actions full access + PRs) ----------
 
 async function sendPrompt(text, opts = {}) {
   const trimmed = text.trim();
   if (!trimmed) return;
 
-  if (state.mode === 'fast' && !opts.forceCloud) {
-    await sendFastPrompt(trimmed);
+  if (isDirectMode() && !opts.forceAgent) {
+    await sendDirectPrompt(trimmed, state.mode);
     return;
   }
 
@@ -901,7 +948,6 @@ async function sendPrompt(text, opts = {}) {
 
   const repo = opts.repo || state.activeRepo;
   const model = opts.model || state.model;
-  const role = opts.role || state.role;
   const issueNumber = opts.issueNumber !== undefined ? opts.issueNumber : (state.activeThread?.number ?? null);
 
   if (!navigator.onLine) {
@@ -909,7 +955,6 @@ async function sendPrompt(text, opts = {}) {
       id: 'q-' + Date.now(),
       repo,
       issueNumber,
-      role,
       model,
       text: trimmed,
       created_at: new Date().toISOString()
@@ -926,13 +971,13 @@ async function sendPrompt(text, opts = {}) {
   const artifactSection = artifactsText
     ? `\n\n<context_artifacts>\n${artifactsText}\n</context_artifacts>`
     : '';
-  const payloadBody = `/oc [role:${role}] [model:${model}]\n${trimmed}${artifactSection}`;
+  const payloadBody = `/oc [role:gaeo] [model:${model}]\n${trimmed}${artifactSection}`;
 
   const hadActiveArtifacts = !canEmbedArtifacts && state.artifacts.some((a) => a.enabled);
   setCloudStatus(
     hadActiveArtifacts
-      ? `Sending to ${ROLES[role]?.name || 'Gaeo'} (artifacts kept private — public repo)...`
-      : `Sending to ${ROLES[role]?.name || 'Gaeo'} (${MODEL_LABELS[model] || model})...`
+      ? 'Sending to GAEO (artifacts kept private — public repo)...'
+      : `Sending to GAEO (${MODEL_LABELS[model] || model})...`
   );
   els.sendBtn.disabled = true;
 
@@ -968,7 +1013,7 @@ async function sendPrompt(text, opts = {}) {
     }
 
     if (targetIssue && state.activeThread?.number === targetIssue.number) {
-      startPollingForReply(targetIssue, sentCommentId, role, model);
+      startPollingForReply(targetIssue, sentCommentId, model);
     }
   } catch (err) {
     hideCloudStatus();
@@ -1001,12 +1046,11 @@ function stopPolling() {
   hideCloudStatus();
 }
 
-function startPollingForReply(issue, afterCommentId, role, model) {
+function startPollingForReply(issue, afterCommentId, model) {
   stopPolling();
   const startedAt = Date.now();
-  const roleName = ROLES[role]?.name || 'Gaeo';
   const modelName = MODEL_LABELS[model] || model;
-  setCloudStatus(`Waiting for ${roleName} (${modelName})...`);
+  setCloudStatus(`Waiting for GAEO (${modelName})...`);
 
   state.pollTimer = setInterval(async () => {
     if (!navigator.onLine || state.activeThread?.number !== issue.number) return;
@@ -1026,9 +1070,9 @@ function startPollingForReply(issue, afterCommentId, role, model) {
       const latestRun = runsData?.workflow_runs?.[0];
       if (latestRun) {
         if (latestRun.status === 'queued') {
-          setCloudStatus(`Queued (${roleName} · ${modelName})...`, latestRun.html_url);
+          setCloudStatus(`Queued (GAEO · ${modelName})...`, latestRun.html_url);
         } else if (latestRun.status === 'in_progress') {
-          setCloudStatus(`${roleName} is working (${modelName})...`, latestRun.html_url);
+          setCloudStatus(`GAEO is working (${modelName})...`, latestRun.html_url);
         }
       }
 
@@ -1064,7 +1108,7 @@ async function flushOutbox() {
       role: item.role,
       model: item.model,
       issueNumber: item.issueNumber,
-      forceCloud: true
+      forceAgent: true
     });
   }
 }
@@ -1184,7 +1228,7 @@ els.drawerBackdrop.addEventListener('click', closeDrawer);
 els.newChatBtn.addEventListener('click', startNewChat);
 els.refreshThreadsBtn.addEventListener('click', loadThreads);
 els.refreshChatBtn.addEventListener('click', () => {
-  if (state.mode === 'cloud' && state.activeThread) loadMessages(state.activeThread);
+  if (state.mode === 'agent' && state.activeThread) loadMessages(state.activeThread);
   else loadThreads();
 });
 els.scheduleToggleBtn.addEventListener('click', toggleScheduleLabel);
@@ -1215,22 +1259,19 @@ els.clearCacheBtn.addEventListener('click', () => {
   els.settingsStatus.className = 'settings-status ok';
 });
 
-// Mode switchers
-els.modeFastBtn.addEventListener('click', () => {
-  state.mode = 'fast';
-  localStorage.setItem(STORAGE_KEYS.mode, 'fast');
+// Mode switchers (Ask / Plan / Agent)
+function setMode(nextMode) {
+  state.mode = nextMode;
+  localStorage.setItem(STORAGE_KEYS.mode, nextMode);
   updateModeUi();
   updatePlaceholder();
-  if (!state.fastKey) {
-    openSettings('Paste a Groq or Gemini API key to enable 1-4s Fast Chat.');
+  if (nextMode === 'ask' && !state.fastKey) {
+    openSettings('Add a Groq or Gemini API key in Settings to use instant Ask replies.');
   }
-});
-els.modeCloudBtn.addEventListener('click', () => {
-  state.mode = 'cloud';
-  localStorage.setItem(STORAGE_KEYS.mode, 'cloud');
-  updateModeUi();
-  updatePlaceholder();
-});
+}
+els.modeAskBtn.addEventListener('click', () => setMode('ask'));
+els.modePlanBtn.addEventListener('click', () => setMode('plan'));
+els.modeAgentBtn.addEventListener('click', () => setMode('agent'));
 
 // Artifacts link navigates to dedicated artifacts.html page
 els.closeArtifactsBtn.addEventListener('click', closeArtifactsModal);
@@ -1293,22 +1334,6 @@ els.repoSelect.addEventListener('change', () => {
   pullSyncedArtifacts();
   startNewChat();
   loadThreads();
-});
-
-els.roleSelect.value = state.role;
-els.roleSelect.addEventListener('change', () => {
-  state.role = els.roleSelect.value;
-  localStorage.setItem(STORAGE_KEYS.role, state.role);
-  const suggested = ROLES[state.role]?.defaultModel;
-  if (suggested) {
-    state.model = suggested;
-    els.modelSelect.value = suggested;
-    localStorage.setItem(STORAGE_KEYS.model, state.model);
-  }
-  updatePlaceholder();
-  if (state.mode === 'cloud' && !state.activeThread) {
-    els.chatSubtitle.textContent = `${state.activeRepo.split('/')[1] || state.activeRepo} · ${ROLES[state.role]?.name || 'Gaeo'}`;
-  }
 });
 
 els.modelSelect.value = state.model;

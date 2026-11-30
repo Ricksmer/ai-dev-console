@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ai-dev-console-v3';
+const CACHE_NAME = 'ai-dev-console-v4';
 const APP_ASSETS = [
   './',
   './index.html',
@@ -24,23 +24,21 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+// Network-first when online (so iOS PWA updates show up immediately),
+// falling back to cached assets when offline.
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  // Never cache GitHub API calls in the Service Worker; app.js caches thread data in localStorage
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const networkFetch = fetch(event.request)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || networkFetch;
-    })
+    fetch(event.request)
+      .then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        }
+        return res;
+      })
+      .catch(() => caches.match(event.request))
   );
 });

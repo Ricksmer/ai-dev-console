@@ -38,7 +38,7 @@ const MODEL_LABELS = {
   'gemini/gemini-2.5-flash': 'Gemini 2.5 Flash'
 };
 
-const GAEO_PERSONA = 'You are GAEO, Ricksmer\'s personal AI assistant and chief of staff with full visibility across every project and floor. You coordinate his project managers, summarize cross-project status, plan work, and speak concisely in plain English.';
+const GAEO_PERSONA = 'You are GAEO, Ricksmer\'s personal AI assistant and chief of staff with full visibility across every project and floor. You coordinate his project managers, summarize cross-project status, plan work, and speak concisely in plain English. If Ricksmer asks to create a brand-new project or GitHub repository, include a single action tag on its own line in this exact format: [create_repo name="short-repo-slug" private="true" description="Short description" task="Initial build prompt"] so he can confirm and create it in one tap.';
 
 function projectDisplayName(repo) {
   const leaf = (repo || '').split('/')[1] || repo || 'Project';
@@ -101,6 +101,7 @@ const els = {
   menuBtn: document.getElementById('menuBtn'),
   closeSidebarBtn: document.getElementById('closeSidebarBtn'),
   leaderList: document.getElementById('leaderList'),
+  openNewRepoBtn: document.getElementById('openNewRepoBtn'),
   newChatBtn: document.getElementById('newChatBtn'),
   refreshThreadsBtn: document.getElementById('refreshThreadsBtn'),
   threadList: document.getElementById('threadList'),
@@ -167,7 +168,17 @@ const els = {
   previewUrlBarInput: document.getElementById('previewUrlBarInput'),
   previewGoBtn: document.getElementById('previewGoBtn'),
   previewStageWrap: document.getElementById('previewStageWrap'),
-  previewFrame: document.getElementById('previewFrame')
+  previewFrame: document.getElementById('previewFrame'),
+  newRepoModal: document.getElementById('newRepoModal'),
+  closeNewRepoBtn: document.getElementById('closeNewRepoBtn'),
+  cancelNewRepoBtn: document.getElementById('cancelNewRepoBtn'),
+  newRepoNameInput: document.getElementById('newRepoNameInput'),
+  newRepoDescInput: document.getElementById('newRepoDescInput'),
+  newRepoVisibilitySelect: document.getElementById('newRepoVisibilitySelect'),
+  newRepoPromptInput: document.getElementById('newRepoPromptInput'),
+  newRepoWorkflowCheck: document.getElementById('newRepoWorkflowCheck'),
+  newRepoStatus: document.getElementById('newRepoStatus'),
+  createRepoSubmitBtn: document.getElementById('createRepoSubmitBtn')
 };
 
 function loadJson(key, fallback) {
@@ -194,6 +205,7 @@ function escapeHtml(str) {
 function stripInternalTags(text) {
   return String(text ?? '')
     .replace(/<context_artifacts>[\s\S]*?<\/context_artifacts>\s*/gi, '')
+    .replace(/\[create_repo\s+[^\]]+\]/gi, '')
     .replace(/\[model:[^\]]+\]/g, '')
     .replace(/\[role:[^\]]+\]/g, '')
     .replace(/^\/(oc|opencode)\s+/i, '')
@@ -201,6 +213,28 @@ function stripInternalTags(text) {
     .replace(/^###\s*Gaeo(?:\s*\([^)]+\))?\s*\(`[^`]+`\)\s*/i, '')
     .replace(/^###\s*[^\n`]+Manager\s*\(`[^`]+`\)\s*/i, '')
     .trim();
+}
+
+function extractCreateRepoActions(text) {
+  const out = [];
+  const re = /\[create_repo\s+([^\]]+)\]/gi;
+  let m;
+  while ((m = re.exec(String(text ?? ''))) !== null) {
+    const attrs = m[1];
+    const getAttr = (k) => {
+      const am = attrs.match(new RegExp(`${k}=(?:"([^"]*)"|'([^']*)'|(\\S+))`, 'i'));
+      return am ? (am[1] ?? am[2] ?? am[3] ?? '').trim() : '';
+    };
+    const name = getAttr('name').replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
+    if (!name) continue;
+    out.push({
+      name,
+      isPrivate: getAttr('private').toLowerCase() !== 'false',
+      description: getAttr('description'),
+      task: getAttr('task')
+    });
+  }
+  return out;
 }
 
 function extractModelFromText(text) {
@@ -241,6 +275,9 @@ function activeContactInfo() {
 }
 
 function fastChatStorageKey() {
+  if (state.activeThread) {
+    return STORAGE_KEYS.fastChatPrefix + `${state.activeRepo}_issue_${state.activeThread.number}`;
+  }
   const c = activeContactInfo();
   return STORAGE_KEYS.fastChatPrefix + c.id;
 }
@@ -617,26 +654,26 @@ function updateModeUi() {
     ? 'Your personal assistant across every project &amp; floor. <strong>Ask</strong> for quick answers, <strong>Plan</strong> before building, or use <strong>Agent</strong> to execute.'
     : `Dedicated manager for <strong>${escapeHtml(projectDisplayName(contact.repo))}</strong>. <strong>Ask</strong> questions, <strong>Plan</strong> tasks, or switch to <strong>Agent</strong> to edit code and open Pull Requests.`;
 
-  if (isAsk || isPlan) {
-    state.activeThread = null;
-    stopPolling();
-    state.fastMessages = loadJson(fastChatStorageKey(), []);
-    els.chatTitle.textContent = `${contact.name} · ${isPlan ? 'Plan' : 'Ask'}`;
-    const engineLabel = state.fastKey
+  // Keep the current open chat intact — never reset activeThread when toggling Ask / Plan / Agent
+  state.fastMessages = loadJson(fastChatStorageKey(), []);
+  const modeLabel = isPlan ? 'Plan' : (isAsk ? 'Ask' : 'Agent');
+  const engineLabel = (isAsk || isPlan)
+    ? (state.fastKey
       ? (state.fastProvider === 'gemini' ? 'Gemini 2.5 Flash' : 'Llama 3.3 70B')
-      : (isPlan ? 'Cloud Planner' : 'Add Ask key in Settings');
-    els.chatSubtitle.textContent = `${contact.subtitle} · ${engineLabel}`;
-    els.scheduleToggleBtn.classList.add('hidden');
-    renderThreads();
-    renderMessages();
+      : (isPlan ? 'Cloud Planner' : 'Add Ask key in Settings'))
+    : (MODEL_LABELS[state.model] || state.model);
+
+  if (state.activeThread) {
+    els.chatTitle.textContent = state.activeThread.title;
+    els.chatSubtitle.textContent = `${state.activeRepo.split('/')[1] || state.activeRepo} · #${state.activeThread.number} · ${modeLabel}`;
   } else {
-    if (!state.activeThread) {
-      els.chatTitle.textContent = `New Chat · ${contact.name}`;
-      els.chatSubtitle.textContent = contact.subtitle;
-    }
-    updateScheduleButton();
-    renderMessages();
+    els.chatTitle.textContent = `${contact.name} · ${modeLabel}`;
+    els.chatSubtitle.textContent = `${contact.subtitle} · ${engineLabel}`;
   }
+
+  updateScheduleButton();
+  renderThreads();
+  renderMessages();
 }
 
 function updateNetworkUi() {
@@ -746,7 +783,7 @@ function renderThreads() {
 
   els.threadList.innerHTML = state.threads
     .map((issue) => {
-      const active = state.mode === 'agent' && state.activeThread?.number === issue.number ? 'active' : '';
+      const active = state.activeThread?.number === issue.number ? 'active' : '';
       const hasAuto = (issue.labels || []).some((l) => (l.name || l) === 'ai-todo');
       const time = formatShortTime(issue.updated_at);
       return `
@@ -768,13 +805,6 @@ function renderThreads() {
       const num = Number(btn.dataset.issue);
       const found = state.threads.find((t) => t.number === num);
       if (found) {
-        state.mode = 'agent';
-        localStorage.setItem(STORAGE_KEYS.mode, 'agent');
-        els.modeAskBtn.classList.remove('active');
-        els.modePlanBtn.classList.remove('active');
-        els.modeAgentBtn.classList.add('active');
-        els.cloudModelPill.classList.remove('hidden');
-        updatePlaceholder();
         selectThread(found);
         closeDrawer();
       }
@@ -813,16 +843,14 @@ async function loadThreads() {
 async function selectThread(issue) {
   stopPolling();
   state.activeThread = issue;
-  els.chatTitle.textContent = issue.title;
-  els.chatSubtitle.textContent = `${state.activeRepo.split('/')[1] || state.activeRepo} · #${issue.number}`;
-  els.emptyState.classList.add('hidden');
-  updateScheduleButton();
-  renderThreads();
+  state.fastMessages = loadJson(fastChatStorageKey(), []);
+  updateModeUi();
+  updatePlaceholder();
   await loadMessages(issue);
 }
 
 function updateScheduleButton() {
-  if (state.mode !== 'agent' || !state.activeThread) {
+  if (!state.activeThread) {
     els.scheduleToggleBtn.classList.add('hidden');
     return;
   }
@@ -834,13 +862,10 @@ function updateScheduleButton() {
 
 function startNewChat() {
   stopPolling();
-  if (isDirectMode()) {
-    state.fastMessages = [];
-    saveJson(fastChatStorageKey(), []);
-  } else {
-    state.activeThread = null;
-    state.messages = [];
-  }
+  state.activeThread = null;
+  state.messages = [];
+  state.fastMessages = [];
+  saveJson(fastChatStorageKey(), []);
   updateModeUi();
   updatePlaceholder();
   closeDrawer();
@@ -884,22 +909,27 @@ async function loadMessages(issue) {
   }
 }
 
+function getUnifiedMessages() {
+  const pendingForThread = state.outbox.filter(
+    (q) => q.repo === state.activeRepo && q.issueNumber === (state.activeThread?.number ?? null)
+  );
+  const queuedMsgs = pendingForThread.map((q) => ({
+    id: q.id,
+    role: 'user',
+    body: `[role:${q.role || 'gaeo'}] [model:${q.model}] ${q.text}`,
+    created_at: q.created_at,
+    queued: true
+  }));
+  const combined = [
+    ...(state.activeThread ? state.messages : []),
+    ...state.fastMessages,
+    ...queuedMsgs
+  ];
+  return combined.sort((a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime());
+}
+
 function renderMessages() {
-  let all = [];
-  if (isDirectMode()) {
-    all = [...state.fastMessages];
-  } else {
-    const pendingForThread = state.outbox.filter(
-      (q) => q.repo === state.activeRepo && q.issueNumber === (state.activeThread?.number ?? null)
-    );
-    all = [...state.messages, ...pendingForThread.map((q) => ({
-      id: q.id,
-      role: 'user',
-      body: `[role:${q.role || 'gaeo'}] [model:${q.model}] ${q.text}`,
-      created_at: q.created_at,
-      queued: true
-    }))];
-  }
+  const all = getUnifiedMessages();
 
   if (!all.length) {
     els.emptyState.classList.remove('hidden');
@@ -931,6 +961,22 @@ function renderMessages() {
         </div>
       `)
       .join('');
+    const repoActions = m.role === 'assistant' ? extractCreateRepoActions(m.body) : [];
+    const repoActionCards = repoActions
+      .map((ra) => `
+        <div class="repo-action-card">
+          <div class="repo-action-top">
+            <span>New Repo: ${escapeHtml(ra.name)}</span>
+            <span class="model-chip">${ra.isPrivate ? 'Private' : 'Public'}</span>
+          </div>
+          ${ra.description ? `<div class="repo-action-meta">${escapeHtml(ra.description)}</div>` : ''}
+          <div class="repo-action-actions">
+            <button type="button" class="primary-btn compact confirm-create-repo-btn" data-repo-payload="${encodeURIComponent(JSON.stringify(ra))}">Create Repo &amp; Start</button>
+            <button type="button" class="secondary-btn compact edit-create-repo-btn" data-repo-payload="${encodeURIComponent(JSON.stringify(ra))}">Customize</button>
+          </div>
+        </div>
+      `)
+      .join('');
 
     const senderName = m.role === 'assistant' ? (roleLabel || 'GAEO') : 'You';
     const showRunPlan = m.role === 'assistant' && m.isPlan;
@@ -940,6 +986,7 @@ function renderMessages() {
         <div class="msg-meta">
           <span>${escapeHtml(senderName)}</span>
           ${m.isPlan ? '<span class="model-chip">Plan</span>' : ''}
+          ${m.isAsk ? '<span class="model-chip">Ask</span>' : ''}
           ${modelLabel ? `<span class="model-chip">${escapeHtml(modelLabel)}</span>` : ''}
           <span>${m.queued ? 'Queued offline' : timeStr}</span>
         </div>
@@ -947,6 +994,7 @@ function renderMessages() {
           ${renderMarkdown(clean)}
           ${prPlaceholders}
           ${previewCards}
+          ${repoActionCards}
           ${showRunPlan ? `<div class="plan-action-bar"><button type="button" class="primary-btn compact run-plan-btn" data-plan-text="${encodeURIComponent(clean)}">Execute in Agent</button></div>` : ''}
           ${m.queued ? `<div class="queued-actions"><button type="button" class="remove-queued-btn" data-qid="${escapeHtml(m.id)}">Remove</button></div>` : ''}
         </div>
@@ -959,11 +1007,37 @@ function renderMessages() {
       const planText = decodeURIComponent(btn.dataset.planText);
       state.mode = 'agent';
       localStorage.setItem(STORAGE_KEYS.mode, 'agent');
-      state.activeThread = null;
-      state.messages = [];
       updateModeUi();
       updatePlaceholder();
       await sendPrompt(`Execute the following approved plan step by step and open a Pull Request:\n\n${planText}`, { forceAgent: true });
+    });
+  });
+
+  els.messagesList.querySelectorAll('.confirm-create-repo-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const ra = JSON.parse(decodeURIComponent(btn.dataset.repoPayload));
+      btn.disabled = true;
+      btn.textContent = 'Creating...';
+      try {
+        await createNewProjectRepo({
+          name: ra.name,
+          description: ra.description,
+          isPrivate: ra.isPrivate,
+          installWorkflow: true,
+          initialTask: ra.task
+        });
+      } catch (err) {
+        alert(`Could not create repo: ${err.message}`);
+        btn.disabled = false;
+        btn.textContent = 'Create Repo & Start';
+      }
+    });
+  });
+
+  els.messagesList.querySelectorAll('.edit-create-repo-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const ra = JSON.parse(decodeURIComponent(btn.dataset.repoPayload));
+      openNewRepoModal(ra);
     });
   });
 
@@ -1115,9 +1189,9 @@ async function sendDirectPrompt(trimmed, modeKind) {
       artifactsBlock ? `Uploaded Context Artifacts:\n${artifactsBlock}` : ''
     ].filter(Boolean).join('\n\n');
 
-    const recent = state.fastMessages.slice(-10).map((m) => ({
+    const recent = getUnifiedMessages().slice(-12).map((m) => ({
       role: m.role === 'assistant' ? 'assistant' : 'user',
-      content: m.body
+      content: stripInternalTags(m.body)
     }));
 
     let replyText = '';
@@ -1172,6 +1246,7 @@ async function sendDirectPrompt(trimmed, modeKind) {
       senderRole: contact.name,
       model: modelTag,
       isPlan,
+      isAsk: !isPlan,
       body: replyText,
       created_at: new Date().toISOString()
     });
@@ -1190,6 +1265,18 @@ async function sendDirectPrompt(trimmed, modeKind) {
 async function sendPrompt(text, opts = {}) {
   const trimmed = text.trim();
   if (!trimmed) return;
+
+  // Quick slash command: /newrepo <name> [optional task]
+  const newRepoCmd = trimmed.match(/^\/newrepo\s+([a-zA-Z0-9._-]+)(?:\s+([\s\S]+))?$/i);
+  if (newRepoCmd) {
+    openNewRepoModal({
+      name: newRepoCmd[1],
+      description: '',
+      isPrivate: true,
+      task: (newRepoCmd[2] || '').trim()
+    });
+    return;
+  }
 
   if (isDirectMode() && !opts.forceAgent) {
     await sendDirectPrompt(trimmed, state.mode);
@@ -1244,6 +1331,8 @@ async function sendPrompt(text, opts = {}) {
     let sentCommentId = null;
 
     if (!issueNumber) {
+      const prevDraftKey = fastChatStorageKey();
+      const carriedDraft = [...state.fastMessages];
       const title = trimmed.length > 64 ? trimmed.slice(0, 61) + '...' : trimmed;
       const created = await ghFetch(`/repos/${repo}/issues`, {
         method: 'POST',
@@ -1252,9 +1341,15 @@ async function sendPrompt(text, opts = {}) {
       targetIssue = created;
       state.activeThread = created;
       state.threads = [created, ...state.threads.filter((t) => t.number !== created.number)];
+      // Preserve any Ask/Plan conversation from this same chat inside the newly created thread
+      if (carriedDraft.length) {
+        saveJson(fastChatStorageKey(), carriedDraft);
+        saveJson(prevDraftKey, []);
+        state.fastMessages = carriedDraft;
+      }
       renderThreads();
       els.chatTitle.textContent = created.title;
-      els.chatSubtitle.textContent = `${repo.split('/')[1] || repo} · #${created.number}`;
+      els.chatSubtitle.textContent = `${repo.split('/')[1] || repo} · #${created.number} · Agent`;
       updateScheduleButton();
       state.messages = [{ id: `issue-${created.number}`, role: 'user', body: payloadBody, created_at: created.created_at }];
       renderMessages();
@@ -1633,6 +1728,284 @@ window.addEventListener('online', () => {
   if (state.outbox.length) flushOutbox();
 });
 window.addEventListener('offline', updateNetworkUi);
+
+// ---------- Create New Project Repository ----------
+
+function buildBootstrapWorkflowYaml(repoName, ownerLogin) {
+  const proj = projectDisplayName(`x/${repoName}`);
+  return `name: GAEO Cloud Agent (${proj})
+
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: 'Task for GAEO'
+        required: true
+        type: string
+        default: 'Inspect this repository and summarize its current state.'
+      model:
+        description: 'OpenCode model'
+        required: true
+        type: choice
+        options:
+          - opencode/deepseek-v4.1-flash-free
+          - opencode/nemotron-3.5-super-vl-free
+          - opencode/mimo-v2.6-flash-free
+          - opencode/flint-40b-free
+        default: opencode/deepseek-v4.1-flash-free
+
+concurrency:
+  group: gaeo-\${{ github.event.issue.number || github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  opencode:
+    if: |
+      (github.event_name == 'workflow_dispatch' && github.actor == '${ownerLogin}') ||
+      (github.event_name == 'issues' && github.actor == '${ownerLogin}' && (contains(github.event.issue.body, '/oc') || contains(github.event.issue.body, '/opencode'))) ||
+      (github.event_name == 'issue_comment' && github.actor == '${ownerLogin}' && (contains(github.event.comment.body, '/oc') || contains(github.event.comment.body, '/opencode')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          token: \${{ secrets.GITHUB_TOKEN }}
+      - name: Resolve task
+        id: task
+        env:
+          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: \${{ github.event_name }}
+          ISSUE_NUMBER: \${{ github.event.issue.number }}
+          ISSUE_TITLE: \${{ github.event.issue.title }}
+          ISSUE_BODY: \${{ github.event.issue.body }}
+          COMMENT_BODY: \${{ github.event.comment.body }}
+          MANUAL_PROMPT: \${{ inputs.prompt }}
+          MANUAL_MODEL: \${{ inputs.model }}
+          RUN_ID: \${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          DEFAULT_MODEL="opencode/deepseek-v4.1-flash-free"
+          MODEL="\${MANUAL_MODEL:-\$DEFAULT_MODEL}"
+          ROLE="manager"
+          TARGET_ISSUE="\${ISSUE_NUMBER:-}"
+          BRANCH="ai/task-\${ISSUE_NUMBER:-\$RUN_ID}-\${RUN_ID}"
+          TEXT="\${COMMENT_BODY:-\$ISSUE_BODY}"
+          PICKED_MODEL=\$(printf '%s' "\$TEXT" | sed -nE 's/.*\\[model:(opencode\\/[a-zA-Z0-9._-]+-free)\\].*/\\1/p' | head -n 1 || true)
+          if [ -n "\$PICKED_MODEL" ]; then MODEL="\$PICKED_MODEL"; fi
+          PICKED_ROLE=\$(printf '%s' "\$TEXT" | sed -nE 's/.*\\[role:(gaeo|manager)\\].*/\\1/p' | head -n 1 || true)
+          if [ -n "\$PICKED_ROLE" ]; then ROLE="\$PICKED_ROLE"; fi
+          CLEAN=\$(printf '%s' "\${TEXT:-\$MANUAL_PROMPT}" | sed -E 's/\\[model:[^]]+\\]//g; s/\\[role:[^]]+\\]//g; s/(^|[[:space:]])\\/(oc|opencode)([[:space:]]|\$)/\\1/g')
+          if [ "\$ROLE" = "gaeo" ]; then
+            PERSONA="You are GAEO, Ricksmer's personal AI assistant."
+          else
+            PERSONA="You are the ${proj} Manager, the dedicated floor boss for ${repoName}."
+          fi
+          PROMPT="\${PERSONA}
+
+          Task:
+          \${CLEAN}
+
+          Instructions: Inspect files, make clean edits (never commit .env or secrets), and reply concisely in plain English."
+          echo "model=\${MODEL}" >> "\$GITHUB_OUTPUT"
+          echo "role=\${ROLE}" >> "\$GITHUB_OUTPUT"
+          echo "issue=\${TARGET_ISSUE}" >> "\$GITHUB_OUTPUT"
+          echo "branch=\${BRANCH}" >> "\$GITHUB_OUTPUT"
+          { echo "prompt<<__EOF__"; echo "\$PROMPT"; echo "__EOF__"; } >> "\$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.opencode
+          key: opencode-bin-\${{ runner.os }}-v1
+      - name: Install OpenCode
+        run: |
+          if [ ! -x "\$HOME/.opencode/bin/opencode" ]; then curl -fsSL https://opencode.ai/install | bash; fi
+          echo "\$HOME/.opencode/bin" >> "\$GITHUB_PATH"
+      - name: Run OpenCode
+        env:
+          OPENCODE_CONFIG_CONTENT: '{"autoupdate":false,"permission":{"edit":"allow","bash":"allow","webfetch":"allow","external_directory":"allow","doom_loop":"allow"}}'
+          MODEL: \${{ steps.task.outputs.model }}
+          PROMPT: \${{ steps.task.outputs.prompt }}
+          BRANCH: \${{ steps.task.outputs.branch }}
+        run: |
+          set -euo pipefail
+          git checkout -b "\$BRANCH"
+          opencode run --model "\$MODEL" --format json --auto "\$PROMPT" > /tmp/oc.jsonl 2>/tmp/oc.err
+          jq -Rr 'fromjson? | select(.type == "text") | (.part.text // .text // empty)' /tmp/oc.jsonl > /tmp/oc.txt || true
+          if [ ! -s /tmp/oc.txt ]; then cat /tmp/oc.err > /tmp/oc.txt; fi
+      - name: Commit, open PR, and reply
+        env:
+          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUM: \${{ steps.task.outputs.issue }}
+          BRANCH: \${{ steps.task.outputs.branch }}
+          MODEL: \${{ steps.task.outputs.model }}
+          ROLE: \${{ steps.task.outputs.role }}
+        run: |
+          set -euo pipefail
+          git config user.name "gaeo-agent[bot]"
+          git config user.email "gaeo-agent[bot]@users.noreply.github.com"
+          PR_URL=""
+          if [ -n "\$(git status --porcelain)" ]; then
+            git add -A
+            git reset -- .env '**/.env' 2>/dev/null || true
+            if [ -n "\$(git diff --cached --name-only)" ]; then
+              git commit -m "feat(ai): update from GAEO\${ISSUE_NUM:+ (#\${ISSUE_NUM})}"
+              git push -u origin "\$BRANCH"
+              PR_URL=\$(gh pr create --base main --head "\$BRANCH" --title "GAEO: \${ISSUE_NUM:+Resolve #\${ISSUE_NUM}}" --body "Generated by GAEO (\`\${MODEL}\`).")
+            fi
+          fi
+          REPLY=\$(sed -E 's/\\x1B\\[[0-9;]*[[:alpha:]]//g' /tmp/oc.txt | tail -c 12000 || true)
+          TITLE="GAEO"
+          if [ "\$ROLE" = "manager" ]; then TITLE="${proj} Manager"; fi
+          SUMMARY="[role:\${ROLE}]
+          ### \${TITLE} (\`\${MODEL}\`)
+          "
+          if [ -n "\$PR_URL" ]; then SUMMARY="\${SUMMARY}
+          **Pull Request created:** \${PR_URL}
+          "; fi
+          SUMMARY="\${SUMMARY}
+          \${REPLY}"
+          if [ -n "\$ISSUE_NUM" ]; then gh issue comment "\$ISSUE_NUM" --body "\$SUMMARY"; fi
+`;
+}
+
+function openNewRepoModal(prefill = {}) {
+  if (!state.token) {
+    openSettings('Enter your GitHub token (with repo + workflow scopes) to create new repositories.');
+    return;
+  }
+  els.newRepoNameInput.value = prefill.name || '';
+  els.newRepoDescInput.value = prefill.description || '';
+  els.newRepoVisibilitySelect.value = prefill.isPrivate === false ? 'public' : 'private';
+  els.newRepoPromptInput.value = prefill.task || '';
+  els.newRepoWorkflowCheck.checked = true;
+  els.newRepoStatus.textContent = '';
+  els.newRepoStatus.className = 'settings-status';
+  els.newRepoModal.classList.remove('hidden');
+  els.newRepoNameInput.focus();
+}
+
+function closeNewRepoModal() {
+  els.newRepoModal.classList.add('hidden');
+}
+
+async function createNewProjectRepo({ name, description = '', isPrivate = true, installWorkflow = true, initialTask = '' }) {
+  if (!state.token) {
+    openSettings('Enter your GitHub token to create repositories.');
+    throw new Error('Missing GitHub token');
+  }
+  const cleanName = String(name || '').trim().replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
+  if (!cleanName) throw new Error('Enter a valid repository name.');
+
+  const created = await ghFetch('/user/repos', {
+    method: 'POST',
+    body: JSON.stringify({
+      name: cleanName,
+      description: description || `Created by GAEO`,
+      private: isPrivate,
+      auto_init: true
+    })
+  });
+
+  const fullName = created.full_name;
+  const ownerLogin = created.owner?.login || fullName.split('/')[0];
+
+  let workflowInstalled = false;
+  let workflowWarning = '';
+  if (installWorkflow) {
+    await new Promise((r) => setTimeout(r, 1100));
+    try {
+      const yamlContent = buildBootstrapWorkflowYaml(cleanName, ownerLogin);
+      const b64 = btoa(unescape(encodeURIComponent(yamlContent)));
+      await ghFetch(`/repos/${fullName}/contents/.github/workflows/opencode.yml`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          message: 'ci: bootstrap GAEO cloud agent workflow',
+          content: b64
+        })
+      });
+      workflowInstalled = true;
+    } catch (err) {
+      workflowWarning = 'Repo created, but adding .github/workflows/opencode.yml needs the "workflow" scope checked on your GitHub token in Settings.';
+    }
+  }
+
+  if (!state.repos.includes(fullName)) {
+    state.repos = [...state.repos, fullName];
+    saveJson(STORAGE_KEYS.repos, state.repos);
+  }
+  state.repoVisibility[fullName] = isPrivate;
+  state.activeRepo = fullName;
+  state.activeContact = `manager:${fullName}`;
+  localStorage.setItem(STORAGE_KEYS.activeRepo, fullName);
+  localStorage.setItem(STORAGE_KEYS.activeContact, state.activeContact);
+  state.activeThread = null;
+  state.messages = [];
+  state.fastMessages = [];
+  state.threads = [];
+
+  renderRepoSelect();
+  updatePreviewButton();
+  loadArtifacts();
+  updateModeUi();
+  updatePlaceholder();
+  await loadThreads();
+
+  if (initialTask && initialTask.trim() && workflowInstalled) {
+    state.mode = 'agent';
+    localStorage.setItem(STORAGE_KEYS.mode, 'agent');
+    updateModeUi();
+    updatePlaceholder();
+    await sendPrompt(initialTask.trim(), { repo: fullName, forceAgent: true });
+  }
+
+  return { fullName, htmlUrl: created.html_url, workflowInstalled, workflowWarning };
+}
+
+els.openNewRepoBtn.addEventListener('click', () => { closeDrawer(); openNewRepoModal(); });
+els.closeNewRepoBtn.addEventListener('click', closeNewRepoModal);
+els.cancelNewRepoBtn.addEventListener('click', closeNewRepoModal);
+els.createRepoSubmitBtn.addEventListener('click', async () => {
+  const name = els.newRepoNameInput.value.trim();
+  const description = els.newRepoDescInput.value.trim();
+  const isPrivate = els.newRepoVisibilitySelect.value !== 'public';
+  const initialTask = els.newRepoPromptInput.value.trim();
+  const installWorkflow = els.newRepoWorkflowCheck.checked;
+
+  if (!name) {
+    els.newRepoStatus.textContent = 'Enter a repository name (e.g. study-timer).';
+    els.newRepoStatus.className = 'settings-status err';
+    return;
+  }
+
+  els.createRepoSubmitBtn.disabled = true;
+  els.newRepoStatus.textContent = 'Creating repository on GitHub...';
+  els.newRepoStatus.className = 'settings-status';
+  try {
+    const res = await createNewProjectRepo({ name, description, isPrivate, installWorkflow, initialTask });
+    if (res.workflowWarning) {
+      els.newRepoStatus.textContent = res.workflowWarning;
+      els.newRepoStatus.className = 'settings-status ok';
+      setTimeout(closeNewRepoModal, 3200);
+    } else {
+      els.newRepoStatus.textContent = `Created ${res.fullName} and wired up ${projectDisplayName(res.fullName)} Manager.`;
+      els.newRepoStatus.className = 'settings-status ok';
+      setTimeout(closeNewRepoModal, 900);
+    }
+  } catch (err) {
+    els.newRepoStatus.textContent = `Error: ${err.message}`;
+    els.newRepoStatus.className = 'settings-status err';
+  } finally {
+    els.createRepoSubmitBtn.disabled = false;
+  }
+});
 
 els.openPreviewBtn.addEventListener('click', () => {
   const contact = activeContactInfo();

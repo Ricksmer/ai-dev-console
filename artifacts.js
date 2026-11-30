@@ -1,4 +1,11 @@
-import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js';
+import {
+  encryptVaultPayload,
+  decryptVaultPayload,
+  encryptBinaryBytes,
+  decryptBinaryBytes,
+  bytesToBase64,
+  base64ToBytes
+} from './vaultCrypto.js';
 import {
   ALLOWED_ARTIFACT_EXTS,
   fileExt,
@@ -6,6 +13,7 @@ import {
   buildArtifactFromFile
 } from './mediaHelper.js';
 import { saveFileBlob, getFileBlob, deleteFileBlob, clearFileBlobs } from './fileStore.js';
+import { renderActualFile } from './fileViewer.js';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
@@ -42,7 +50,11 @@ const ICONS = {
   link: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>',
   check: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>',
   chevron: '<svg class="folder-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>',
-  plus: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>'
+  plus: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>',
+  eye: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>',
+  editLg: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>',
+  selectBox: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>',
+  trashLg: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>'
 };
 
 const state = {
@@ -109,6 +121,7 @@ const els = {
   autoLayoutBtn: document.getElementById('autoLayoutBtn'),
   toggleFilterBtn: document.getElementById('toggleFilterBtn'),
   filterBtnLabel: document.getElementById('filterBtnLabel'),
+  filterCountBadge: document.getElementById('filterCountBadge'),
   graphFilterBar: document.getElementById('graphFilterBar'),
   filterSearchInput: document.getElementById('filterSearchInput'),
   filterCategorySelect: document.getElementById('filterCategorySelect'),
@@ -401,6 +414,8 @@ function enterSelectMode() {
   hideHoverCard(true);
   state.selectMode = true;
   els.selectModeBtn.classList.add('active');
+  els.selectModeBtn.querySelector('.select-icon-on')?.classList.add('hidden');
+  els.selectModeBtn.querySelector('.select-icon-cancel')?.classList.remove('hidden');
   updateBulkBar();
   const n = state.checkedIds.size;
   updateCanvasHint(
@@ -418,6 +433,8 @@ function exitSelectMode({ clearSelection = true } = {}) {
     if (state.sidePanelId === null) state.selectedId = null;
   }
   els.selectModeBtn.classList.remove('active');
+  els.selectModeBtn.querySelector('.select-icon-on')?.classList.remove('hidden');
+  els.selectModeBtn.querySelector('.select-icon-cancel')?.classList.add('hidden');
   els.selectModeLabel.textContent = 'Select';
   if (!state.connectMode) updateCanvasHint('');
   for (const id of prevChecked) syncNodeSelectionVisual(id);
@@ -614,9 +631,7 @@ function renderFolderTree() {
   els.folderTree.querySelectorAll('[data-open-id]').forEach((el) => {
     el.addEventListener('click', () => {
       const id = el.dataset.openId;
-      state.selectedId = id;
-      renderAll();
-      openInspector(id);
+      openFileViewer(id);
     });
   });
 
@@ -778,8 +793,13 @@ function renderGraph() {
       : `${state.artifacts.length} nodes`;
   }
   if (els.toggleFilterBtn) {
-    els.toggleFilterBtn.classList.toggle('active', hasActiveFilters() || !els.graphFilterBar.classList.contains('hidden'));
-    els.filterBtnLabel.textContent = hasActiveFilters() ? `Filter (${visible.length})` : 'Filter';
+    const active = hasActiveFilters();
+    els.toggleFilterBtn.classList.toggle('active', active || !els.graphFilterBar.classList.contains('hidden'));
+    els.filterBtnLabel.textContent = active ? `Filter (${visible.length})` : 'Filter';
+    if (els.filterCountBadge) {
+      els.filterCountBadge.textContent = String(visible.length);
+      els.filterCountBadge.classList.toggle('hidden', !active);
+    }
   }
   renderEdges(visibleIds);
 
@@ -914,6 +934,8 @@ function renderEdges(visibleIds = null) {
 let hoverHideTimer = null;
 let activeViewerObjectUrl = null;
 let activeViewerId = null;
+let activeViewerAbort = null;
+let activeViewerCleanups = [];
 
 function isTouchDevice() {
   return window.matchMedia('(hover: none)').matches || window.innerWidth <= 820;
@@ -932,8 +954,8 @@ function renderNodeDetailHtml(item) {
   return `
     <div class="detail-head">
       <span class="detail-orb-dot" style="background:${cat.color};box-shadow:0 0 10px ${cat.color};"></span>
-      <div style="min-width:0;flex:1;">
-        <div class="detail-title">${escapeHtml(item.name)}</div>
+      <div class="detail-head-text">
+        <div class="detail-title" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</div>
         <div class="detail-badges">
           <span class="detail-pill">${escapeHtml(cat.label)}</span>
           <span class="detail-pill">${escapeHtml(item.folder || 'General')}</span>
@@ -942,12 +964,11 @@ function renderNodeDetailHtml(item) {
       </div>
     </div>
     ${thumb}
-    <div class="detail-snippet">${escapeHtml(snippet)}</div>
-    <div class="detail-actions">
-      <button type="button" class="primary-btn compact detail-view-btn" data-did="${escapeHtml(item.id)}">View File</button>
-      <button type="button" class="secondary-btn compact detail-edit-btn" data-did="${escapeHtml(item.id)}">Edit</button>
-      <button type="button" class="secondary-btn compact detail-select-btn" data-did="${escapeHtml(item.id)}">${isChecked ? 'Deselect' : 'Select'}</button>
-      <button type="button" class="secondary-btn compact danger-btn detail-del-btn" data-did="${escapeHtml(item.id)}">Delete</button>
+    <div class="detail-actions detail-icon-bar">
+      <button type="button" class="primary-btn detail-icon-btn detail-view-btn" data-did="${escapeHtml(item.id)}" title="View actual file" aria-label="View actual file">${ICONS.eye}</button>
+      <button type="button" class="secondary-btn detail-icon-btn detail-edit-btn" data-did="${escapeHtml(item.id)}" title="Edit notes" aria-label="Edit notes">${ICONS.editLg}</button>
+      <button type="button" class="secondary-btn detail-icon-btn detail-select-btn ${isChecked ? 'active-select' : ''}" data-did="${escapeHtml(item.id)}" title="${isChecked ? 'Deselect' : 'Select'}" aria-label="${isChecked ? 'Deselect' : 'Select'}">${ICONS.selectBox}</button>
+      <button type="button" class="secondary-btn detail-icon-btn danger-btn detail-del-btn" data-did="${escapeHtml(item.id)}" title="Delete" aria-label="Delete">${ICONS.trashLg}</button>
     </div>
   `;
 }
@@ -1088,15 +1109,143 @@ els.nodeSheetBackdrop.addEventListener('click', (e) => {
   if (e.target === els.nodeSheetBackdrop) closeBottomSheet();
 });
 
-function renderCsvHtml(text, delimiter = ',') {
-  const rows = String(text || '').trim().split(/\r?\n/).slice(0, 120).map((line) => line.split(delimiter));
-  if (!rows.length) return '<pre class="viewer-text-pre">Empty spreadsheet.</pre>';
-  const head = rows[0].map((c) => `<th>${escapeHtml(c.trim())}</th>`).join('');
-  const body = rows.slice(1).map((r) => `<tr>${r.map((c) => `<td>${escapeHtml(c.trim())}</td>`).join('')}</tr>`).join('');
-  return `<div class="viewer-table-wrap"><table class="viewer-csv-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+function mimeForExt(ext, fallback = 'application/octet-stream') {
+  const map = {
+    pdf: 'application/pdf',
+    pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    ppt: 'application/vnd.ms-powerpoint',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    doc: 'application/msword',
+    xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    xls: 'application/vnd.ms-excel',
+    csv: 'text/csv',
+    tsv: 'text/tab-separated-values',
+    txt: 'text/plain',
+    png: 'image/png',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    webp: 'image/webp',
+    gif: 'image/gif',
+    svg: 'image/svg+xml',
+    mp4: 'video/mp4',
+    webm: 'video/webm',
+    mov: 'video/quicktime'
+  };
+  return map[ext] || fallback;
+}
+
+function remoteFilePathForArtifact(a, encrypted) {
+  const safeId = String(a.id || 'file').replace(/[^a-zA-Z0-9._-]/g, '_');
+  return `.gaeo-vault/files/${safeId}.${encrypted ? 'enc' : 'bin'}`;
+}
+
+async function fetchGitHubFileBytes(repo, path, headers) {
+  const res = await fetch(`https://api.github.com/repos/${repo}/contents/${path}`, { headers });
+  if (!res.ok) return null;
+  const meta = await res.json();
+  if (meta.content) {
+    return base64ToBytes(meta.content);
+  }
+  // Files > 1MB return empty content in Contents API — fetch via Git Blobs API
+  if (meta.sha) {
+    const blobRes = await fetch(`https://api.github.com/repos/${repo}/git/blobs/${meta.sha}`, { headers });
+    if (blobRes.ok) {
+      const bJson = await blobRes.json();
+      if (bJson.content) return base64ToBytes(bJson.content);
+    }
+  }
+  return null;
+}
+
+async function uploadArtifactBlobToVault(a, blob, headers) {
+  if (!blob || blob.size > 15 * 1024 * 1024) return false; // 15 MB GitHub safety cap
+  const encrypted = !!state.vaultPass;
+  const path = remoteFilePathForArtifact(a, encrypted);
+  const apiUrl = `https://api.github.com/repos/${state.syncRepo}/contents/${path}`;
+
+  // Check if already uploaded so we get sha (or skip re-uploading unchanged binary)
+  let sha = null;
+  const headRes = await fetch(apiUrl, { headers });
+  if (headRes.ok) {
+    const existing = await headRes.json();
+    sha = existing.sha;
+    if (a.remoteFilePath === path && existing.size > 0) return true;
+  }
+
+  const rawBytes = new Uint8Array(await blob.arrayBuffer());
+  let contentB64 = '';
+  if (encrypted) {
+    const env = await encryptBinaryBytes(rawBytes, state.vaultPass);
+    contentB64 = encodeBase64Utf8(JSON.stringify(env));
+  } else {
+    contentB64 = bytesToBase64(rawBytes);
+  }
+
+  const putRes = await fetch(apiUrl, {
+    method: 'PUT',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      message: `chore(vault): sync file ${a.name}`,
+      content: contentB64,
+      ...(sha ? { sha } : {})
+    })
+  });
+  if (!putRes.ok) return false;
+  a.remoteFilePath = path;
+  a.fileMime = blob.type || mimeForExt(fileExt(a.name));
+  return true;
+}
+
+async function ensureArtifactBlob(item) {
+  const stored = await getFileBlob(item.id);
+  if (stored?.blob) return stored.blob;
+
+  if (!navigator.onLine || !state.token || !state.syncRepo) return null;
+
+  const headers = {
+    Accept: 'application/vnd.github+json',
+    Authorization: `Bearer ${state.token}`,
+    'X-GitHub-Api-Version': '2022-11-28'
+  };
+
+  const candidates = [];
+  if (item.remoteFilePath) candidates.push(item.remoteFilePath);
+  const encPath = remoteFilePathForArtifact(item, true);
+  const binPath = remoteFilePathForArtifact(item, false);
+  if (!candidates.includes(encPath)) candidates.push(encPath);
+  if (!candidates.includes(binPath)) candidates.push(binPath);
+
+  for (const path of candidates) {
+    const bytes = await fetchGitHubFileBytes(state.syncRepo, path, headers).catch(() => null);
+    if (!bytes) continue;
+    let finalBytes = bytes;
+    if (path.endsWith('.enc')) {
+      const env = JSON.parse(new TextDecoder().decode(bytes));
+      finalBytes = await decryptBinaryBytes(env, state.vaultPass);
+      if (!finalBytes) continue;
+    }
+    const mime = item.fileMime || mimeForExt(fileExt(item.name));
+    const blob = new Blob([finalBytes], { type: mime });
+    try {
+      const f = new File([blob], item.name, { type: mime });
+      await saveFileBlob(item.id, f);
+    } catch {
+      await saveFileBlob(item.id, blob);
+    }
+    return blob;
+  }
+  return null;
 }
 
 function closeFileViewer() {
+  if (activeViewerAbort) {
+    activeViewerAbort.abort();
+    activeViewerAbort = null;
+  }
+  for (const fn of activeViewerCleanups) {
+    try { fn(); } catch { /* noop */ }
+  }
+  activeViewerCleanups = [];
   els.fileViewerModal.classList.add('hidden');
   els.fileViewerBody.innerHTML = '';
   if (activeViewerObjectUrl) {
@@ -1109,21 +1258,40 @@ function closeFileViewer() {
 async function openFileViewer(id) {
   const item = state.artifacts.find((a) => a.id === id);
   if (!item) return;
+
+  if (activeViewerAbort) activeViewerAbort.abort();
+  for (const fn of activeViewerCleanups) {
+    try { fn(); } catch { /* noop */ }
+  }
+  activeViewerCleanups = [];
   if (activeViewerObjectUrl) {
     URL.revokeObjectURL(activeViewerObjectUrl);
     activeViewerObjectUrl = null;
   }
+
+  const abortCtrl = new AbortController();
+  activeViewerAbort = abortCtrl;
   activeViewerId = id;
-  const ext = fileExt(item.name);
+
   const cat = nodeCategory(item);
   els.fileViewerTitle.textContent = item.name;
+  els.fileViewerTitle.title = item.name;
   els.fileViewerMeta.textContent = `${cat.label} · ${item.folder || 'General'}`;
-  els.fileViewerBody.innerHTML = '<div class="viewer-notice">Loading file...</div>';
+  els.fileViewerBody.innerHTML = '<div class="viewer-loading">Loading file...</div>';
   els.fileViewerDownloadBtn.classList.add('hidden');
   els.fileViewerModal.classList.remove('hidden');
 
-  const stored = await getFileBlob(id);
-  const blob = stored?.blob || null;
+  let blob = null;
+  try {
+    blob = await ensureArtifactBlob(item);
+  } catch (err) {
+    if (!abortCtrl.signal.aborted) {
+      els.fileViewerBody.innerHTML = `<div class="viewer-empty-msg">${escapeHtml(err.message)}</div>`;
+    }
+    return;
+  }
+  if (abortCtrl.signal.aborted) return;
+
   if (blob) {
     activeViewerObjectUrl = URL.createObjectURL(blob);
     els.fileViewerDownloadBtn.href = activeViewerObjectUrl;
@@ -1131,76 +1299,34 @@ async function openFileViewer(id) {
     els.fileViewerDownloadBtn.classList.remove('hidden');
   }
 
-  if (ext === 'pdf') {
-    if (activeViewerObjectUrl) {
-      els.fileViewerBody.innerHTML = `
-        <iframe class="viewer-pdf-frame" src="${escapeHtml(activeViewerObjectUrl)}" title="${escapeHtml(item.name)}"></iframe>
-        <div class="viewer-notice">On mobile browsers that don't embed PDFs inline, tap <strong>Download</strong> above to view the full PDF natively.</div>
-      `;
-    } else {
-      els.fileViewerBody.innerHTML = `
-        <div class="viewer-notice">The raw PDF file was uploaded on another device (or before local file caching). Re-upload on this device to open the live PDF inline.</div>
-        <pre class="viewer-text-pre">${escapeHtml(item.content || '')}</pre>
-      `;
+  await renderActualFile({
+    item,
+    blob,
+    objectUrl: activeViewerObjectUrl,
+    container: els.fileViewerBody,
+    signal: abortCtrl.signal,
+    registerCleanup: (fn) => activeViewerCleanups.push(fn),
+    onAttachFile: async (file) => {
+      await saveFileBlob(item.id, file);
+      item.fileMime = file.type || mimeForExt(fileExt(item.name));
+      saveAll();
+      openFileViewer(item.id);
+      // Also upload to private sync repo in background if connected
+      if (navigator.onLine && state.token && state.syncRepo) {
+        const headers = {
+          Accept: 'application/vnd.github+json',
+          Authorization: `Bearer ${state.token}`,
+          'X-GitHub-Api-Version': '2022-11-28'
+        };
+        const repoCheck = await fetch(`https://api.github.com/repos/${state.syncRepo}`, { headers }).catch(() => null);
+        const meta = repoCheck?.ok ? await repoCheck.json().catch(() => null) : null;
+        if (meta?.private === true) {
+          const ok = await uploadArtifactBlobToVault(item, file, headers).catch(() => false);
+          if (ok) saveAll();
+        }
+      }
     }
-    return;
-  }
-
-  if (item.mediaType === 'image' || ['png','jpg','jpeg','webp','gif','bmp','avif','heic'].includes(ext)) {
-    const src = activeViewerObjectUrl || item.mediaDataUrl;
-    els.fileViewerBody.innerHTML = src
-      ? `<img class="viewer-image" src="${escapeHtml(src)}" alt="${escapeHtml(item.name)}" /><pre class="viewer-text-pre">${escapeHtml(item.content || '')}</pre>`
-      : `<div class="viewer-notice">Image preview not cached on this device.</div><pre class="viewer-text-pre">${escapeHtml(item.content || '')}</pre>`;
-    return;
-  }
-
-  if (ext === 'svg' || item.mediaType === 'svg') {
-    const src = activeViewerObjectUrl || item.mediaDataUrl;
-    els.fileViewerBody.innerHTML = `
-      ${src ? `<img class="viewer-image" src="${escapeHtml(src)}" alt="${escapeHtml(item.name)}" style="padding:16px;" />` : ''}
-      <pre class="viewer-text-pre">${escapeHtml(item.content || '')}</pre>
-    `;
-    return;
-  }
-
-  if (item.mediaType === 'video' || ['mp4','webm','mov','m4v'].includes(ext)) {
-    if (activeViewerObjectUrl) {
-      els.fileViewerBody.innerHTML = `
-        <video class="viewer-video" src="${escapeHtml(activeViewerObjectUrl)}" controls playsinline></video>
-        <pre class="viewer-text-pre">${escapeHtml(item.content || '')}</pre>
-      `;
-    } else {
-      els.fileViewerBody.innerHTML = `
-        ${item.mediaDataUrl ? `<img class="viewer-image" src="${escapeHtml(item.mediaDataUrl)}" alt="${escapeHtml(item.name)}" />` : ''}
-        <div class="viewer-notice">Showing video poster frame. Original video playback is available on the device where the video was uploaded.</div>
-        <pre class="viewer-text-pre">${escapeHtml(item.content || '')}</pre>
-      `;
-    }
-    return;
-  }
-
-  if (ext === 'csv' || ext === 'tsv') {
-    const rawText = blob ? await blob.text() : (item.content || '');
-    els.fileViewerBody.innerHTML = renderCsvHtml(rawText, ext === 'tsv' ? '\t' : ',');
-    return;
-  }
-
-  if (ext === 'txt' || ext === 'note' || !item.name.includes('.')) {
-    const rawText = blob ? await blob.text() : (item.content || '');
-    els.fileViewerBody.innerHTML = `<pre class="viewer-text-pre">${escapeHtml(rawText || 'Empty note.')}</pre>`;
-    return;
-  }
-
-  // Office documents (.doc/.docx/.xls/.xlsx/.ppt/.pptx/.rtf)
-  els.fileViewerBody.innerHTML = `
-    <div class="viewer-notice">
-      <strong>${escapeHtml(item.name)}</strong> (${escapeHtml(ext.toUpperCase())})<br/>
-      ${activeViewerObjectUrl
-        ? 'Tap <strong>Download</strong> in the top bar to open the original file directly on your device.'
-        : 'Original binary file is stored on the device where it was uploaded. Your linked notes are shown below.'}
-    </div>
-    <pre class="viewer-text-pre">${escapeHtml(item.content || '')}</pre>
-  `;
+  });
 }
 
 els.closeFileViewerBtn.addEventListener('click', closeFileViewer);
@@ -2470,6 +2596,23 @@ async function syncVaultWithGitHub(mode = 'push') {
       return;
     }
 
+    // Sync raw binary files (PDFs, PPTX, DOCX, XLSX, images, videos) to private repo so mobile can render actual files
+    let syncedBinaries = 0;
+    const targetExt = state.vaultPass ? '.enc' : '.bin';
+    const pendingUploads = [];
+    for (const a of state.artifacts) {
+      if (a.remoteFilePath && a.remoteFilePath.endsWith(targetExt)) continue;
+      const stored = await getFileBlob(a.id);
+      if (stored?.blob) pendingUploads.push({ artifact: a, blob: stored.blob });
+    }
+    for (let i = 0; i < pendingUploads.length; i++) {
+      const { artifact, blob } = pendingUploads[i];
+      showStatus(`Syncing file ${i + 1}/${pendingUploads.length}: ${artifact.name}`, 0);
+      const ok = await uploadArtifactBlobToVault(artifact, blob, headers).catch(() => false);
+      if (ok) syncedBinaries++;
+    }
+    if (syncedBinaries > 0) saveAll();
+
     // Push local vault (end-to-end AES-256-GCM encrypted when Vault Passphrase is set)
     const now = Date.now();
     const rawPayload = {
@@ -2498,10 +2641,11 @@ async function syncVaultWithGitHub(mode = 'push') {
       throw new Error(err.message || `GitHub ${putRes.status}`);
     }
     localStorage.setItem('devconsole_vault_ts_' + state.activeRepo, String(now));
+    const fileNote = syncedBinaries > 0 ? ` (+ ${syncedBinaries} raw file${syncedBinaries === 1 ? '' : 's'})` : '';
     showStatus(
       state.vaultPass
-        ? `Encrypted (AES-256-GCM) and synced ${state.artifacts.length} artifact(s) to private repo.`
-        : `Synced ${state.artifacts.length} artifact(s) to private repo. Tip: add a Vault Passphrase in Settings for end-to-end encryption.`
+        ? `Encrypted and synced ${state.artifacts.length} artifact(s)${fileNote} to private repo.`
+        : `Synced ${state.artifacts.length} artifact(s)${fileNote} to private repo.`
     );
   } catch (err) {
     if (mode !== 'pull' || /passphrase|Blocked/i.test(err.message)) {

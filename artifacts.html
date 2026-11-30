@@ -40,29 +40,39 @@
 
       <div class="art-topbar-actions">
         <div class="view-switch mobile-only-flex" role="group" aria-label="Switch panel">
-          <button id="tabFilesBtn" type="button" class="mode-btn">Files</button>
-          <button id="tabGraphBtn" type="button" class="mode-btn active">Graph</button>
+          <button id="tabFilesBtn" type="button" class="mode-btn" title="Files" aria-label="Files">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+            </svg>
+            <span class="hide-mobile-label">Files</span>
+          </button>
+          <button id="tabGraphBtn" type="button" class="mode-btn active" title="Graph" aria-label="Graph">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="18" cy="5" r="3"></circle>
+              <circle cx="6" cy="12" r="3"></circle>
+              <circle cx="18" cy="19" r="3"></circle>
+              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+              <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+            </svg>
+            <span class="hide-mobile-label">Graph</span>
+          </button>
         </div>
 
-        <button id="syncVaultBtn" type="button" class="pill-btn" title="Sync artifacts between Desktop and Phone via GitHub">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <button id="syncVaultBtn" type="button" class="pill-btn art-icon-pill" title="Sync artifacts between Desktop and Phone via GitHub" aria-label="Sync">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21.5 2v6h-6"></path>
             <path d="M2.5 22v-6h6"></path>
             <path d="M2 11.5a10 10 0 0 1 18.8-4.3L21.5 8"></path>
             <path d="M22 12.5a10 10 0 0 1-18.8 4.2L2.5 16"></path>
           </svg>
-          <span id="syncVaultLabel">Sync</span>
+          <span id="syncVaultLabel" class="hide-mobile-label">Sync</span>
         </button>
 
-        <button id="aiConnectBtn" type="button" class="pill-btn accent-pill" title="Analyze artifacts and auto-create connections">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="18" cy="5" r="3"></circle>
-            <circle cx="6" cy="12" r="3"></circle>
-            <circle cx="18" cy="19" r="3"></circle>
-            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
-            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+        <button id="aiConnectBtn" type="button" class="pill-btn accent-pill art-icon-pill" title="Analyze artifacts and auto-create connections" aria-label="Auto-Link">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z"></path>
           </svg>
-          <span id="aiConnectLabel">Auto-Link</span>
+          <span id="aiConnectLabel" class="hide-mobile-label">Auto-Link</span>
         </button>
       </div>
     </header>
@@ -152,43 +162,49 @@
       <section id="graphPane" class="art-canvas-wrap active-mobile" aria-label="Node graph canvas">
         <div class="canvas-toolbar">
           <div class="canvas-toolbar-left">
-            <button id="selectModeBtn" type="button" class="pill-btn" title="Select one or multiple nodes on the graph">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <button id="selectModeBtn" type="button" class="pill-btn tool-icon-pill" title="Select nodes (tap again to cancel)" aria-label="Select nodes">
+              <svg class="select-icon-on" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="9 11 12 14 22 4"></polyline>
                 <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
               </svg>
-              <span id="selectModeLabel">Select</span>
+              <svg class="select-icon-cancel hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+              <span id="selectModeLabel" class="hide-mobile-label">Select</span>
             </button>
 
-            <button id="canvasDeleteBtn" type="button" class="pill-btn danger-pill hidden" title="Delete selected nodes">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <button id="canvasDeleteBtn" type="button" class="pill-btn danger-pill tool-icon-pill hidden" title="Delete selected nodes" aria-label="Delete selected nodes">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="3 6 5 6 21 6"></polyline>
                 <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
               </svg>
-              <span>Delete (<span id="canvasSelectedCount">0</span>)</span>
+              <span class="hide-mobile-label">Delete</span>
+              <span id="canvasSelectedCount" class="pill-count-badge">0</span>
             </button>
 
-            <button id="connectModeBtn" type="button" class="pill-btn" title="Tap two nodes to link them">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <button id="connectModeBtn" type="button" class="pill-btn tool-icon-pill" title="Tap two nodes to link them" aria-label="Connect nodes">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
                 <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
               </svg>
-              <span id="connectModeLabel">Connect</span>
+              <span id="connectModeLabel" class="hide-mobile-label">Connect</span>
             </button>
 
-            <button id="autoLayoutBtn" type="button" class="pill-btn" title="Arrange nodes in relevance sphere">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <button id="autoLayoutBtn" type="button" class="pill-btn tool-icon-pill" title="Arrange nodes in relevance sphere" aria-label="Arrange nodes">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="9"></circle>
                 <circle cx="12" cy="12" r="3"></circle>
               </svg>
-              <span>Arrange</span>
+              <span class="hide-mobile-label">Arrange</span>
             </button>
 
-            <button id="toggleFilterBtn" type="button" class="pill-btn" title="Filter nodes by type, folder, or relevance">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <button id="toggleFilterBtn" type="button" class="pill-btn tool-icon-pill" title="Filter nodes by type, folder, or relevance" aria-label="Filter nodes">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
               </svg>
-              <span id="filterBtnLabel">Filter</span>
+              <span id="filterBtnLabel" class="hide-mobile-label">Filter</span>
+              <span id="filterCountBadge" class="pill-count-badge hidden">0</span>
             </button>
           </div>
 
@@ -312,16 +328,27 @@
   <!-- Actual File Viewer Modal -->
   <div id="fileViewerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="fileViewerTitle">
     <div class="modal-card modal-file-viewer">
-      <div class="modal-header">
-        <div style="min-width:0;">
-          <h2 id="fileViewerTitle">View File</h2>
-          <div id="fileViewerMeta" class="modal-sub">Artifact preview</div>
+      <div class="modal-header viewer-modal-header">
+        <div class="viewer-title-wrap">
+          <h2 id="fileViewerTitle" class="viewer-title-ellipsis">View File</h2>
+          <div id="fileViewerMeta" class="modal-sub viewer-meta-ellipsis">Artifact preview</div>
         </div>
         <div class="file-viewer-head-actions">
-          <a id="fileViewerDownloadBtn" href="#" download class="pill-btn small hidden">Download</a>
-          <button id="fileViewerEditBtn" type="button" class="pill-btn small">Edit Notes</button>
-          <button id="closeFileViewerBtn" type="button" class="icon-btn" aria-label="Close file viewer">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <a id="fileViewerDownloadBtn" href="#" download class="icon-btn viewer-head-btn hidden" title="Download file" aria-label="Download file">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+          </a>
+          <button id="fileViewerEditBtn" type="button" class="icon-btn viewer-head-btn" title="Edit notes" aria-label="Edit notes">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+            </svg>
+          </button>
+          <button id="closeFileViewerBtn" type="button" class="icon-btn viewer-head-btn" title="Close" aria-label="Close file viewer">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <line x1="18" y1="6" x2="6" y2="18"></line>
               <line x1="6" y1="6" x2="18" y2="18"></line>
             </svg>

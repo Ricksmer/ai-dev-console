@@ -3,15 +3,30 @@
 
 const PBKDF2_ITERATIONS = 200000;
 
-function toBase64(bytes) {
+export function bytesToBase64(bytes) {
+  const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   let bin = '';
-  for (const b of bytes) bin += String.fromCharCode(b);
+  const CHUNK = 0x8000;
+  for (let i = 0; i < arr.length; i += CHUNK) {
+    bin += String.fromCharCode.apply(null, arr.subarray(i, i + CHUNK));
+  }
   return btoa(bin);
 }
 
+export function base64ToBytes(b64) {
+  const clean = String(b64 || '').replace(/\s+/g, '');
+  const bin = atob(clean);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function toBase64(bytes) {
+  return bytesToBase64(bytes);
+}
+
 function fromBase64(b64) {
-  const bin = atob(b64);
-  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return base64ToBytes(b64);
 }
 
 async function deriveKey(passphrase, salt) {
@@ -62,5 +77,38 @@ export async function decryptVaultPayload(envelope, passphrase) {
     return JSON.parse(new TextDecoder().decode(plainBuf));
   } catch {
     throw new Error('Incorrect vault passphrase — could not decrypt synced artifacts.');
+  }
+}
+
+export async function encryptBinaryBytes(bytes, passphrase) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveKey(passphrase, salt);
+  const plain = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const cipherBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plain);
+  return {
+    encrypted: true,
+    binary: true,
+    alg: 'AES-256-GCM',
+    kdf: 'PBKDF2-SHA256',
+    iterations: PBKDF2_ITERATIONS,
+    salt: bytesToBase64(salt),
+    iv: bytesToBase64(iv),
+    ciphertext: bytesToBase64(new Uint8Array(cipherBuf))
+  };
+}
+
+export async function decryptBinaryBytes(envelope, passphrase) {
+  if (!envelope || !envelope.encrypted) return null;
+  if (!passphrase) throw new Error('Vault passphrase required to decrypt this file.');
+  const salt = base64ToBytes(envelope.salt);
+  const iv = base64ToBytes(envelope.iv);
+  const ciphertext = base64ToBytes(envelope.ciphertext);
+  const key = await deriveKey(passphrase, salt);
+  try {
+    const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext);
+    return new Uint8Array(plainBuf);
+  } catch {
+    throw new Error('Incorrect vault passphrase — could not decrypt file.');
   }
 }

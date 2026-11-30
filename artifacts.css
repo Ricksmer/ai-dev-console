@@ -1429,6 +1429,9 @@
 }
 
 @media (max-width: 820px) {
+  .art-topbar .brand-mark {
+    display: none;
+  }
   .node-side-panel {
     position: fixed;
     top: 0;

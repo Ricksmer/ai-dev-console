@@ -40,7 +40,9 @@ const ICONS = {
   edit: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>',
   trash: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg>',
   link: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>',
-  check: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>'
+  check: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>',
+  chevron: '<svg class="folder-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>',
+  plus: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>'
 };
 
 const state = {
@@ -55,6 +57,7 @@ const state = {
   artifacts: [],
   edges: [],
   selectedId: null,
+  sidePanelId: null,
   checkedIds: new Set(),
   selectMode: false,
   explorerMode: 'recent',
@@ -62,6 +65,7 @@ const state = {
   confirmAction: null,
   connectSourceId: null,
   editingId: null,
+  filters: { search: '', category: 'all', relevance: 'all', folder: 'all' },
   panX: 40,
   panY: 64,
   zoom: 1,
@@ -103,6 +107,15 @@ const els = {
   connectModeBtn: document.getElementById('connectModeBtn'),
   connectModeLabel: document.getElementById('connectModeLabel'),
   autoLayoutBtn: document.getElementById('autoLayoutBtn'),
+  toggleFilterBtn: document.getElementById('toggleFilterBtn'),
+  filterBtnLabel: document.getElementById('filterBtnLabel'),
+  graphFilterBar: document.getElementById('graphFilterBar'),
+  filterSearchInput: document.getElementById('filterSearchInput'),
+  filterCategorySelect: document.getElementById('filterCategorySelect'),
+  filterRelevanceSelect: document.getElementById('filterRelevanceSelect'),
+  filterFolderSelect: document.getElementById('filterFolderSelect'),
+  filterCountLabel: document.getElementById('filterCountLabel'),
+  filterResetBtn: document.getElementById('filterResetBtn'),
   zoomOutBtn: document.getElementById('zoomOutBtn'),
   zoomInBtn: document.getElementById('zoomInBtn'),
   zoomReadout: document.getElementById('zoomReadout'),
@@ -145,7 +158,10 @@ const els = {
   fileViewerDownloadBtn: document.getElementById('fileViewerDownloadBtn'),
   fileViewerEditBtn: document.getElementById('fileViewerEditBtn'),
   closeFileViewerBtn: document.getElementById('closeFileViewerBtn'),
-  fileViewerBody: document.getElementById('fileViewerBody')
+  fileViewerBody: document.getElementById('fileViewerBody'),
+  nodeSidePanel: document.getElementById('nodeSidePanel'),
+  nodeSidePanelBody: document.getElementById('nodeSidePanelBody'),
+  closeSidePanelBtn: document.getElementById('closeSidePanelBtn')
 };
 
 function loadJson(key, fallback) {
@@ -244,10 +260,47 @@ function renderRepoSelect() {
   els.artRepoSelect.value = state.activeRepo;
 }
 
+function normalizeFolderPath(raw) {
+  return String(raw || 'General')
+    .replace(/\\/g, '/')
+    .split('/')
+    .map((s) => s.trim().slice(0, 32))
+    .filter(Boolean)
+    .join('/') || 'General';
+}
+
+function ensureFolderWithAncestors(folderPath) {
+  const norm = normalizeFolderPath(folderPath);
+  const parts = norm.split('/');
+  let acc = '';
+  for (const p of parts) {
+    acc = acc ? `${acc}/${p}` : p;
+    if (!state.folders.includes(acc)) state.folders.push(acc);
+  }
+  return norm;
+}
+
+function syncFolderFilterOptions() {
+  if (!els.filterFolderSelect) return;
+  const cur = state.filters.folder;
+  const sorted = [...new Set(state.folders)].sort((a, b) => a.localeCompare(b));
+  els.filterFolderSelect.innerHTML = `<option value="all">All Folders</option>` +
+    sorted.map((f) => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join('');
+  els.filterFolderSelect.value = sorted.includes(cur) ? cur : 'all';
+}
+
 function renderAll() {
+  syncFolderFilterOptions();
   renderFolderTree();
   renderGraph();
   applyTransform();
+  if (state.sidePanelId) {
+    if (state.artifacts.some((a) => a.id === state.sidePanelId)) {
+      openSidePanel(state.sidePanelId);
+    } else {
+      closeSidePanel();
+    }
+  }
 }
 
 function isAllowedDoc(name) {
@@ -343,41 +396,85 @@ function renderFolderTree() {
 
     els.folderTree.innerHTML = sorted.map(renderFileRow).join('') + extraNote;
   } else {
-    const grouped = new Map();
-    for (const f of state.folders) grouped.set(f, []);
+    // Build hierarchical nested folder tree (supports branching folders like CSIT327/PD2/Docs)
+    const allFolders = new Set();
+    const addPath = (fp) => {
+      const parts = normalizeFolderPath(fp).split('/');
+      let acc = '';
+      for (const p of parts) {
+        acc = acc ? `${acc}/${p}` : p;
+        allFolders.add(acc);
+      }
+    };
+    state.folders.forEach(addPath);
+    state.artifacts.forEach((a) => addPath(a.folder || 'General'));
+
+    const filesByFolder = new Map();
+    for (const f of allFolders) filesByFolder.set(f, []);
     for (const a of state.artifacts) {
-      const f = a.folder || 'General';
-      if (!grouped.has(f)) grouped.set(f, []);
-      grouped.get(f).push(a);
+      const f = normalizeFolderPath(a.folder || 'General');
+      if (!filesByFolder.has(f)) filesByFolder.set(f, []);
+      filesByFolder.get(f).push(a);
     }
 
-    els.folderTree.innerHTML = [...grouped.entries()].map(([folder, items]) => {
-      const collapsed = state.collapsedFolders.has(folder);
-      const canDelete = folder !== 'General';
+    const childrenOf = (parentPath) => {
+      const kids = [];
+      for (const f of allFolders) {
+        if (!parentPath) {
+          if (!f.includes('/')) kids.push(f);
+        } else if (f.startsWith(parentPath + '/') && !f.slice(parentPath.length + 1).includes('/')) {
+          kids.push(f);
+        }
+      }
+      return kids.sort((a, b) => (a === 'General' ? -1 : b === 'General' ? 1 : a.localeCompare(b)));
+    };
+
+    const totalCountUnder = (folderPath) => {
+      let c = (filesByFolder.get(folderPath) || []).length;
+      for (const f of allFolders) {
+        if (f.startsWith(folderPath + '/')) c += (filesByFolder.get(f) || []).length;
+      }
+      return c;
+    };
+
+    const renderBranch = (folderPath) => {
+      const items = filesByFolder.get(folderPath) || [];
+      const subFolders = childrenOf(folderPath);
+      const collapsed = state.collapsedFolders.has(folderPath);
+      const canDelete = folderPath !== 'General';
+      const leafName = folderPath.split('/').pop();
+      const total = totalCountUnder(folderPath);
       return `
-        <div class="folder-group" data-folder="${escapeHtml(folder)}">
-          <div class="folder-header" data-toggle-folder="${escapeHtml(folder)}">
+        <div class="folder-group" data-folder="${escapeHtml(folderPath)}">
+          <div class="folder-header" data-toggle-folder="${escapeHtml(folderPath)}">
             <div class="folder-header-left">
+              <span class="folder-chevron ${collapsed ? '' : 'open'}">${ICONS.chevron}</span>
               ${ICONS.folder}
-              <span class="folder-name">${escapeHtml(folder)}</span>
-              <span class="folder-count">${items.length}</span>
+              <span class="folder-name">${escapeHtml(leafName)}</span>
+              <span class="folder-count">${total}</span>
             </div>
-            ${canDelete ? `<button type="button" class="icon-btn small del-folder-btn" data-del-folder="${escapeHtml(folder)}" title="Delete folder">${ICONS.trash}</button>` : ''}
+            <div class="folder-header-actions">
+              <button type="button" class="icon-btn small add-subfolder-btn" data-parent-folder="${escapeHtml(folderPath)}" title="Add subfolder inside ${escapeHtml(leafName)}">${ICONS.plus}</button>
+              ${canDelete ? `<button type="button" class="icon-btn small del-folder-btn" data-del-folder="${escapeHtml(folderPath)}" title="Delete folder">${ICONS.trash}</button>` : ''}
+            </div>
           </div>
           ${collapsed ? '' : `
             <div class="folder-files">
-              ${items.length ? items.map(renderFileRow).join('') : `<div style="padding:6px 8px;font-size:11.5px;color:var(--muted);">Empty folder</div>`}
+              ${subFolders.length ? `<div class="folder-children">${subFolders.map(renderBranch).join('')}</div>` : ''}
+              ${items.length ? items.map(renderFileRow).join('') : (!subFolders.length ? `<div style="padding:5px 8px;font-size:11.5px;color:var(--muted);">Empty folder</div>` : '')}
             </div>
           `}
         </div>
       `;
-    }).join('');
+    };
+
+    els.folderTree.innerHTML = childrenOf('').map(renderBranch).join('');
   }
 
-  // Bind folder expand/collapse & delete
+  // Bind folder expand/collapse, add subfolder, & delete
   els.folderTree.querySelectorAll('[data-toggle-folder]').forEach((el) => {
     el.addEventListener('click', (e) => {
-      if (e.target.closest('.del-folder-btn')) return;
+      if (e.target.closest('.del-folder-btn') || e.target.closest('.add-subfolder-btn')) return;
       const f = el.dataset.toggleFolder;
       if (state.collapsedFolders.has(f)) state.collapsedFolders.delete(f);
       else state.collapsedFolders.add(f);
@@ -385,13 +482,30 @@ function renderFolderTree() {
     });
   });
 
+  els.folderTree.querySelectorAll('.add-subfolder-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const parent = btn.dataset.parentFolder;
+      const child = prompt(`New subfolder inside "${parent}":`);
+      if (!child || !child.trim()) return;
+      const fullPath = ensureFolderWithAncestors(`${parent}/${child.trim()}`);
+      state.collapsedFolders.delete(parent);
+      saveAll();
+      renderAll();
+      showStatus(`Created subfolder "${fullPath}"`);
+    });
+  });
+
   els.folderTree.querySelectorAll('.del-folder-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const f = btn.dataset.delFolder;
-      if (!confirm(`Delete folder "${f}"? Files inside will move to General.`)) return;
-      state.artifacts.forEach((a) => { if (a.folder === f) a.folder = 'General'; });
-      state.folders = state.folders.filter((x) => x !== f);
+      if (!confirm(`Delete folder "${f}" and any subfolders? Files inside will move to General.`)) return;
+      state.artifacts.forEach((a) => {
+        const af = normalizeFolderPath(a.folder || 'General');
+        if (af === f || af.startsWith(f + '/')) a.folder = 'General';
+      });
+      state.folders = state.folders.filter((x) => x !== f && !x.startsWith(f + '/'));
       saveAll();
       renderAll();
     });
@@ -539,13 +653,52 @@ function setGraphHoverFocus(nodeId) {
   });
 }
 
-function renderGraph() {
-  els.graphEmpty.classList.toggle('hidden', state.artifacts.length > 0);
-  renderEdges();
+function getVisibleArtifacts() {
+  const { search, category, relevance, folder } = state.filters;
+  const q = search.trim().toLowerCase();
+  return state.artifacts.filter((a) => {
+    if (category !== 'all' && nodeCategory(a).key !== category) return false;
+    if (folder !== 'all') {
+      const af = normalizeFolderPath(a.folder || 'General');
+      if (af !== folder && !af.startsWith(folder + '/')) return false;
+    }
+    if (relevance !== 'all') {
+      const links = nodeLinkCount(a.id);
+      if (relevance === 'hub' && links < 3) return false;
+      if (relevance === 'linked' && links < 1) return false;
+      if (relevance === 'standalone' && links !== 0) return false;
+    }
+    if (q) {
+      const hay = `${a.name} ${a.folder || ''} ${a.content || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
 
-  els.nodesLayer.innerHTML = state.artifacts.map((a) => {
+function hasActiveFilters() {
+  const f = state.filters;
+  return !!(f.search.trim() || f.category !== 'all' || f.relevance !== 'all' || f.folder !== 'all');
+}
+
+function renderGraph() {
+  const visible = getVisibleArtifacts();
+  const visibleIds = new Set(visible.map((a) => a.id));
+  els.graphEmpty.classList.toggle('hidden', state.artifacts.length > 0);
+  if (els.filterCountLabel) {
+    els.filterCountLabel.textContent = hasActiveFilters()
+      ? `Showing ${visible.length} of ${state.artifacts.length}`
+      : `${state.artifacts.length} nodes`;
+  }
+  if (els.toggleFilterBtn) {
+    els.toggleFilterBtn.classList.toggle('active', hasActiveFilters() || !els.graphFilterBar.classList.contains('hidden'));
+    els.filterBtnLabel.textContent = hasActiveFilters() ? `Filter (${visible.length})` : 'Filter';
+  }
+  renderEdges(visibleIds);
+
+  els.nodesLayer.innerHTML = visible.map((a) => {
     const isChecked = state.checkedIds.has(a.id);
-    const sel = isChecked || state.selectedId === a.id ? 'selected' : '';
+    const sel = isChecked || state.selectedId === a.id || state.sidePanelId === a.id ? 'selected' : '';
     const src = state.connectSourceId === a.id ? 'connect-source' : '';
     const dis = !a.enabled ? 'disabled-node' : '';
     const connCount = nodeLinkCount(a.id);
@@ -567,7 +720,6 @@ function renderGraph() {
           ${isChecked ? `<button type="button" class="orb-check-badge" data-toggle-select="${escapeHtml(a.id)}" title="Deselect">${ICONS.check}</button>` : ''}
           <span class="orb-mini-badge" title="${connCount > 0 ? `${connCount} link(s)` : ext}">${escapeHtml(badgeText)}</span>
         </div>
-        <div class="orb-label">${escapeHtml(a.name)}</div>
       </div>
     `;
   }).join('');
@@ -587,36 +739,36 @@ function renderGraph() {
   });
 }
 
-function renderEdges() {
+function renderEdges(visibleIds = null) {
   const byId = new Map(state.artifacts.map((a) => [a.id, a]));
   const defs = [];
   const parts = [];
 
   for (let i = 0; i < state.edges.length; i++) {
     const edge = state.edges[i];
+    if (visibleIds && (!visibleIds.has(edge.from) || !visibleIds.has(edge.to))) continue;
     const a = byId.get(edge.from);
     const b = byId.get(edge.to);
     if (!a || !b) continue;
 
     const rA = nodeOrbSize(a) / 2;
     const rB = nodeOrbSize(b) / 2;
-    // .graph-node.orb-node has width 136px, orb-shell centered horizontally at x + 68
-    const x1 = a.x + 68;
+    // Pure circular medallion: center is exact (x + r, y + r)
+    const x1 = a.x + rA;
     const y1 = a.y + rA;
-    const x2 = b.x + 68;
+    const x2 = b.x + rB;
     const y2 = b.y + rB;
 
     const dx = x2 - x1;
     const dy = y2 - y1;
     const dist = Math.hypot(dx, dy) || 1;
-    const padStart = Math.min(rA + 4, dist / 3);
-    const padEnd = Math.min(rB + 4, dist / 3);
+    const padStart = Math.min(rA + 5, dist / 3);
+    const padEnd = Math.min(rB + 5, dist / 3);
     const sx = x1 + (dx / dist) * padStart;
     const sy = y1 + (dy / dist) * padStart;
     const ex = x2 - (dx / dist) * padEnd;
     const ey = y2 - (dy / dist) * padEnd;
 
-    // Weight connection thickness & prominence by combined node relevance (like hub-to-hub highways vs delicate strands)
     const combinedLinks = nodeLinkCount(a.id) + nodeLinkCount(b.id);
     const isStrong = combinedLinks >= 5 || /references|depends|core/i.test(edge.label || '');
     const strokeW = Math.min(4.2, 1.15 + Math.max(0, combinedLinks - 2) * 0.42);
@@ -786,12 +938,50 @@ function hideHoverCard(immediate = false) {
 els.nodeHoverCard.addEventListener('pointerenter', () => clearTimeout(hoverHideTimer));
 els.nodeHoverCard.addEventListener('pointerleave', () => hideHoverCard(false));
 
-function openBottomSheet(id) {
+function openSidePanel(id) {
   const item = state.artifacts.find((a) => a.id === id);
   if (!item) return;
-  els.nodeBottomSheetBody.innerHTML = renderNodeDetailHtml(item);
-  wireDetailActions(els.nodeBottomSheetBody);
-  els.nodeSheetBackdrop.classList.remove('hidden');
+  state.sidePanelId = id;
+  state.selectedId = id;
+  const byId = new Map(state.artifacts.map((a) => [a.id, a]));
+  const relatedEdges = state.edges.filter((e) => e.from === id || e.to === id);
+  const connChips = relatedEdges.map((e) => {
+    const otherId = e.from === id ? e.to : e.from;
+    const other = byId.get(otherId);
+    if (!other) return '';
+    const oCat = nodeCategory(other);
+    return `<button type="button" class="side-conn-chip" data-jump-id="${escapeHtml(other.id)}"><span class="side-conn-dot" style="background:${oCat.color};"></span><span>${escapeHtml(other.name)}</span></button>`;
+  }).filter(Boolean).join('');
+
+  els.nodeSidePanelBody.innerHTML = `
+    ${renderNodeDetailHtml(item)}
+    <div>
+      <div class="side-section-label">Connected Nodes (${relatedEdges.length})</div>
+      ${connChips ? `<div class="side-conn-list">${connChips}</div>` : '<div style="font-size:12px;color:var(--muted);">No links yet — tap Connect or Auto-Link.</div>'}
+    </div>
+    <div>
+      <div class="side-section-label">Notes &amp; Content</div>
+      <div class="side-notes-box">${escapeHtml(item.content || 'Empty note.')}</div>
+    </div>
+  `;
+  wireDetailActions(els.nodeSidePanelBody);
+  els.nodeSidePanelBody.querySelectorAll('.side-conn-chip').forEach((btn) => {
+    btn.addEventListener('click', () => openSidePanel(btn.dataset.jumpId));
+  });
+  els.nodeSidePanel.classList.remove('hidden');
+  setGraphHoverFocus(id);
+}
+
+function closeSidePanel() {
+  state.sidePanelId = null;
+  els.nodeSidePanel.classList.add('hidden');
+  setGraphHoverFocus(null);
+}
+
+els.closeSidePanelBtn.addEventListener('click', closeSidePanel);
+
+function openBottomSheet(id) {
+  openSidePanel(id);
 }
 
 function closeBottomSheet() {
@@ -942,7 +1132,7 @@ function bindNodeInteraction(nodeEl) {
   });
   nodeEl.addEventListener('pointerleave', (e) => {
     if (e.pointerType !== 'mouse' || isTouchDevice()) return;
-    setGraphHoverFocus(null);
+    setGraphHoverFocus(state.sidePanelId || null);
     hideHoverCard(false);
   });
 
@@ -986,8 +1176,8 @@ function bindNodeInteraction(nodeEl) {
     }
     const item = state.artifacts.find((a) => a.id === id);
     if (!item) return;
-    item.x = Math.max(40, Math.min(2620, origX + dx));
-    item.y = Math.max(40, Math.min(1860, origY + dy));
+    item.x = Math.max(80, Math.min(4680, origX + dx));
+    item.y = Math.max(80, Math.min(3480, origY + dy));
     const vel = physics.vel.get(id);
     if (vel) { vel.vx = 0; vel.vy = 0; }
     wakePhysics(0.85);
@@ -1003,13 +1193,8 @@ function bindNodeInteraction(nodeEl) {
       wakePhysics(0.75);
       saveAll();
     } else {
-      state.selectedId = id;
-      if (e.pointerType === 'touch' || isTouchDevice()) {
-        openBottomSheet(id);
-      } else {
-        const sphere = nodeEl.querySelector('.orb-shell') || nodeEl;
-        showHoverCard(id, sphere);
-      }
+      hideHoverCard(true);
+      openSidePanel(id);
     }
   });
 }
@@ -1118,7 +1303,7 @@ els.graphViewport.addEventListener('pointermove', (e) => {
   if (activePointers.size === 2 && pinchStartDist > 0) {
     const rect = els.graphViewport.getBoundingClientRect();
     const { dist, midX, midY } = getPinchMetrics();
-    const nextZoom = Math.min(2.6, Math.max(0.25, Number((pinchStartZoom * (dist / pinchStartDist)).toFixed(3))));
+    const nextZoom = Math.min(2.6, Math.max(0.15, Number((pinchStartZoom * (dist / pinchStartDist)).toFixed(3))));
     state.zoom = nextZoom;
     state.panX = (midX - rect.left) - pinchStageAnchorX * nextZoom;
     state.panY = (midY - rect.top) - pinchStageAnchorY * nextZoom;
@@ -1152,17 +1337,17 @@ els.graphViewport.addEventListener('wheel', (e) => {
   const stageX = (mx - state.panX) / state.zoom;
   const stageY = (my - state.panY) / state.zoom;
   const factor = e.deltaY < 0 ? 1.1 : 0.91;
-  const nextZoom = Math.min(2.6, Math.max(0.25, Number((state.zoom * factor).toFixed(3))));
+  const nextZoom = Math.min(2.6, Math.max(0.15, Number((state.zoom * factor).toFixed(3))));
   state.zoom = nextZoom;
   state.panX = mx - stageX * nextZoom;
   state.panY = my - stageY * nextZoom;
   applyTransform();
 }, { passive: false });
 
-// ---------- Force-Directed Spherical Layout & Sticky Elastic Physics ----------
+// ---------- Force-Directed Spherical Layout (~3x Wider Spacing) & Sticky Elastic Physics ----------
 
-const GRAPH_CX = 1400;
-const GRAPH_CY = 1000;
+const GRAPH_CX = 2400;
+const GRAPH_CY = 1800;
 
 const physics = {
   vel: new Map(),
@@ -1184,7 +1369,7 @@ function buildAdjacency() {
   return adj;
 }
 
-// Compute relevance-based target distance: more shared connections = closer together
+// Compute relevance-based target distance (~3x wider & airy): more shared connections = closer together
 function edgeTargetDistance(a, b, adj) {
   const setA = adj.get(a.id) || new Set();
   const setB = adj.get(b.id) || new Set();
@@ -1192,9 +1377,9 @@ function edgeTargetDistance(a, b, adj) {
   for (const n of setA) if (setB.has(n)) mutual++;
   const degScore = Math.min(3, (setA.size + setB.size) / 3);
   const relevance = 1 + mutual * 1.4 + degScore; // ~1 (weak) to ~7+ (core cluster)
-  const minClearance = (nodeOrbSize(a) + nodeOrbSize(b)) / 2 + 52;
-  const target = Math.max(minClearance, 245 - relevance * 24);
-  const stiffness = Math.min(0.11, 0.032 + relevance * 0.012);
+  const minClearance = (nodeOrbSize(a) + nodeOrbSize(b)) / 2 + 170;
+  const target = Math.max(minClearance, 720 - relevance * 72);
+  const stiffness = Math.min(0.085, 0.026 + relevance * 0.009);
   return { target, stiffness };
 }
 
@@ -1203,8 +1388,8 @@ function centerViewportOnSphere() {
   const vh = els.graphViewport.clientHeight || 620;
   const n = Math.max(1, state.artifacts.length);
   const fitZoom = vw < 600
-    ? Math.max(0.42, Math.min(0.85, 1.02 - n * 0.018))
-    : Math.max(0.55, Math.min(1.0, 1.05 - n * 0.012));
+    ? Math.max(0.24, Math.min(0.58, 0.62 - n * 0.01))
+    : Math.max(0.32, Math.min(0.75, 0.78 - n * 0.008));
   state.zoom = Number(fitZoom.toFixed(2));
   state.panX = Math.round(vw / 2 - GRAPH_CX * state.zoom);
   state.panY = Math.round(vh / 2 - GRAPH_CY * state.zoom);
@@ -1216,21 +1401,21 @@ function seedSpherePositions(forceReset = false) {
   const sorted = [...state.artifacts].sort((a, b) => nodeLinkCount(b.id) - nodeLinkCount(a.id));
   const n = sorted.length;
   const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-  const maxR = Math.min(480, 115 + Math.sqrt(n) * 78);
+  const maxR = Math.min(1320, 340 + Math.sqrt(n) * 215);
 
   sorted.forEach((a, i) => {
-    const outOfSphere = Math.hypot((a.x + 68) - GRAPH_CX, (a.y + 30) - GRAPH_CY) > 780;
+    const rNode = nodeOrbSize(a) / 2;
+    const outOfSphere = Math.hypot((a.x + rNode) - GRAPH_CX, (a.y + rNode) - GRAPH_CY) > 1650;
     if (!forceReset && !outOfSphere) return;
     if (n === 1) {
-      a.x = GRAPH_CX - 68;
-      a.y = GRAPH_CY - 30;
+      a.x = GRAPH_CX - rNode;
+      a.y = GRAPH_CY - rNode;
     } else {
-      // Hubs sit closer to the core; lower-relevance nodes form a balanced outer ring/sphere
       const frac = Math.sqrt((i + 0.5) / n);
-      const r = 68 + frac * maxR;
+      const r = 190 + frac * maxR;
       const theta = i * goldenAngle;
-      a.x = Math.round(GRAPH_CX + Math.cos(theta) * r - 68);
-      a.y = Math.round(GRAPH_CY + Math.sin(theta) * r - 30);
+      a.x = Math.round(GRAPH_CX + Math.cos(theta) * r - rNode);
+      a.y = Math.round(GRAPH_CY + Math.sin(theta) * r - rNode);
     }
     physics.vel.set(a.id, { vx: 0, vy: 0 });
   });
@@ -1238,9 +1423,9 @@ function seedSpherePositions(forceReset = false) {
 
 function seedSpherePositionsIfNeeded() {
   if (!state.artifacts.length) return;
-  // If nodes are still in the old top-left grid coordinates, migrate smoothly into the centered sphere
-  const avgDistFromOrigin = state.artifacts.reduce((acc, a) => acc + Math.hypot(a.x, a.y), 0) / state.artifacts.length;
-  if (avgDistFromOrigin < 650) {
+  // Migrate nodes that are still clustered around the old 1400x1000 or top-left origin into the wider 2400x1800 sphere
+  const avgDistFromCenter = state.artifacts.reduce((acc, a) => acc + Math.hypot(a.x - GRAPH_CX, a.y - GRAPH_CY), 0) / state.artifacts.length;
+  if (avgDistFromCenter > 900 || avgDistFromCenter < 120) {
     seedSpherePositions(true);
     saveAll();
     renderGraph();
@@ -1250,7 +1435,6 @@ function seedSpherePositionsIfNeeded() {
 function updateGraphPositionsInPlace() {
   const byId = new Map(state.artifacts.map((a) => [a.id, a]));
 
-  // Move orb DOM nodes without rebuilding DOM
   els.nodesLayer.querySelectorAll('.graph-node').forEach((el) => {
     const item = byId.get(el.dataset.nodeId);
     if (!item) return;
@@ -1258,22 +1442,21 @@ function updateGraphPositionsInPlace() {
     el.style.top = `${item.y.toFixed(1)}px`;
   });
 
-  // Update SVG edges & gradients smoothly in place
   els.edgesGroup.querySelectorAll('.edge-group').forEach((g) => {
     const a = byId.get(g.dataset.from);
     const b = byId.get(g.dataset.to);
-    if (!a || !b) return;
+    if (!a || !b) continue;
     const rA = nodeOrbSize(a) / 2;
     const rB = nodeOrbSize(b) / 2;
-    const x1 = a.x + 68;
+    const x1 = a.x + rA;
     const y1 = a.y + rA;
-    const x2 = b.x + 68;
+    const x2 = b.x + rB;
     const y2 = b.y + rB;
     const dx = x2 - x1;
     const dy = y2 - y1;
     const dist = Math.hypot(dx, dy) || 1;
-    const padStart = Math.min(rA + 4, dist / 3);
-    const padEnd = Math.min(rB + 4, dist / 3);
+    const padStart = Math.min(rA + 5, dist / 3);
+    const padEnd = Math.min(rB + 5, dist / 3);
     const sx = x1 + (dx / dist) * padStart;
     const sy = y1 + (dy / dist) * padStart;
     const ex = x2 - (dx / dist) * padEnd;
@@ -1327,21 +1510,22 @@ function stepPhysics() {
     if (!physics.vel.has(a.id)) physics.vel.set(a.id, { vx: 0, vy: 0 });
   }
 
-  // 1. Repulsion & non-overlap collision between all node pairs
+  // 1. Repulsion & spacious non-overlap (~3x wider separation)
   for (let i = 0; i < nodes.length; i++) {
     for (let j = i + 1; j < nodes.length; j++) {
       const a = nodes[i];
       const b = nodes[j];
-      const dx = (b.x + 68) - (a.x + 68);
-      const dy = (b.y + 30) - (a.y + 30);
+      const rA = nodeOrbSize(a) / 2;
+      const rB = nodeOrbSize(b) / 2;
+      const dx = (b.x + rB) - (a.x + rA);
+      const dy = (b.y + rB) - (a.y + rA);
       const dist = Math.hypot(dx, dy) || 0.5;
       const nx = dx / dist;
       const ny = dy / dist;
 
-      // Soft Coulomb repulsion (stronger at short range, fades smoothly)
-      const repulse = Math.min(26, 22000 / (dist * dist + 1400));
-      const minGap = (nodeOrbSize(a) + nodeOrbSize(b)) / 2 + 64;
-      const overlapPush = dist < minGap ? (minGap - dist) * 0.22 : 0;
+      const repulse = Math.min(48, 175000 / (dist * dist + 3400));
+      const minGap = rA + rB + 170;
+      const overlapPush = dist < minGap ? (minGap - dist) * 0.2 : 0;
       const totalPush = repulse + overlapPush;
 
       forces.get(a.id).fx -= nx * totalPush;
@@ -1351,13 +1535,15 @@ function stepPhysics() {
     }
   }
 
-  // 2. Sticky elastic spring forces along edges (distance inversely proportional to relevance!)
+  // 2. Sticky elastic spring forces along edges (distance = inverse relevance)
   for (const e of state.edges) {
     const a = byId.get(e.from);
     const b = byId.get(e.to);
     if (!a || !b) continue;
-    const dx = (b.x + 68) - (a.x + 68);
-    const dy = (b.y + 30) - (a.y + 30);
+    const rA = nodeOrbSize(a) / 2;
+    const rB = nodeOrbSize(b) / 2;
+    const dx = (b.x + rB) - (a.x + rA);
+    const dy = (b.y + rB) - (a.y + rA);
     const dist = Math.hypot(dx, dy) || 1;
     const { target, stiffness } = edgeTargetDistance(a, b, adj);
     const pull = (dist - target) * stiffness;
@@ -1370,31 +1556,30 @@ function stepPhysics() {
     forces.get(b.id).fy -= fy;
   }
 
-  // 3. Spherical / ring centering gravity (hubs drift inward, isolated nodes float in a neat outer ring)
-  const ringRadius = Math.min(420, 145 + Math.sqrt(nodes.length) * 68);
+  // 3. Wide spherical / ring centering gravity
+  const ringRadius = Math.min(1150, 440 + Math.sqrt(nodes.length) * 185);
   for (const a of nodes) {
     const deg = adj.get(a.id)?.size || 0;
-    const dx = (a.x + 68) - GRAPH_CX;
-    const dy = (a.y + 30) - GRAPH_CY;
+    const rNode = nodeOrbSize(a) / 2;
+    const dx = (a.x + rNode) - GRAPH_CX;
+    const dy = (a.y + rNode) - GRAPH_CY;
     const dist = Math.hypot(dx, dy) || 1;
     const f = forces.get(a.id);
 
     if (deg === 0) {
-      // Float standalone nodes gracefully onto a clean outer ring around the sphere
       const ringErr = dist - ringRadius;
-      f.fx -= (dx / dist) * ringErr * 0.025;
-      f.fy -= (dy / dist) * ringErr * 0.025;
+      f.fx -= (dx / dist) * ringErr * 0.022;
+      f.fy -= (dy / dist) * ringErr * 0.022;
     } else {
-      // Pull connected nodes softly toward the sphere core proportional to connectivity
-      const gravity = 0.011 + Math.min(0.022, deg * 0.004);
+      const gravity = 0.008 + Math.min(0.018, deg * 0.003);
       f.fx -= dx * gravity;
       f.fy -= dy * gravity;
     }
   }
 
-  // 4. Integrate velocities with silky floating damping
+  // 4. Integrate velocities with smooth floating damping
   let totalMotion = 0;
-  const damping = physics.dragId ? 0.8 : 0.84;
+  const damping = physics.dragId ? 0.8 : 0.85;
   for (const a of nodes) {
     if (a.id === physics.dragId) continue;
     const v = physics.vel.get(a.id);
@@ -1402,12 +1587,12 @@ function stepPhysics() {
     v.vx = (v.vx + f.fx * 0.55) * damping;
     v.vy = (v.vy + f.fy * 0.55) * damping;
     const speed = Math.hypot(v.vx, v.vy);
-    if (speed > 26) {
-      v.vx = (v.vx / speed) * 26;
-      v.vy = (v.vy / speed) * 26;
+    if (speed > 38) {
+      v.vx = (v.vx / speed) * 38;
+      v.vy = (v.vy / speed) * 38;
     }
-    a.x = Math.max(40, Math.min(2620, a.x + v.vx));
-    a.y = Math.max(40, Math.min(1860, a.y + v.vy));
+    a.x = Math.max(80, Math.min(4680, a.x + v.vx));
+    a.y = Math.max(80, Math.min(3480, a.y + v.vy));
     totalMotion += speed;
   }
 
@@ -1415,7 +1600,7 @@ function stepPhysics() {
   physics.energy = Math.max(0, physics.energy * 0.985);
 
   const avgSpeed = totalMotion / Math.max(1, nodes.length);
-  if (physics.dragId || avgSpeed > 0.14 || physics.energy > 0.08) {
+  if (physics.dragId || avgSpeed > 0.16 || physics.energy > 0.08) {
     physics.rafId = requestAnimationFrame(stepPhysics);
   } else {
     physics.rafId = null;
@@ -1779,15 +1964,12 @@ els.tabGraphBtn.addEventListener('click', () => {
 });
 
 els.addFolderBtn.addEventListener('click', () => {
-  const name = prompt('New folder name (e.g. Backend, Specs, UI):');
+  const name = prompt('New folder or nested path (e.g. CSIT327 or CSIT327/PD2):');
   if (!name || !name.trim()) return;
-  const clean = name.trim().slice(0, 32);
-  if (!state.folders.includes(clean)) {
-    state.folders.push(clean);
-    saveAll();
-    renderFolderTree();
-    showStatus(`Created folder "${clean}"`);
-  }
+  const fullPath = ensureFolderWithAncestors(name);
+  saveAll();
+  renderAll();
+  showStatus(`Created folder "${fullPath}"`);
 });
 
 els.addNodeBtn.addEventListener('click', () => openInspector(null));
@@ -1851,9 +2033,9 @@ els.uploadFolderInput.addEventListener('change', async () => {
     if (parts.some((p) => SKIP_DIRS.has(p))) { skipped++; continue; }
     if (!isAllowedDoc(file.name)) { skipped++; continue; }
 
-    // Keep folder depth clean (top folder or immediate parent) so sidebar stays tidy
-    const folderPath = parts.length > 2 ? parts[parts.length - 2].slice(0, 32) : (parts.length === 2 ? parts[0].slice(0, 32) : 'General');
-    if (!state.folders.includes(folderPath)) state.folders.push(folderPath);
+    // Preserve nested subfolder hierarchy from the imported directory (up to 4 levels deep)
+    const dirParts = parts.slice(0, -1).slice(0, 4);
+    const folderPath = ensureFolderWithAncestors(dirParts.length ? dirParts.join('/') : 'General');
 
     try {
       const built = await buildArtifactFromFile(file, folderPath, rel);
@@ -2196,12 +2378,42 @@ els.connectModeBtn.addEventListener('click', () => {
 els.autoLayoutBtn.addEventListener('click', autoArrangeLayout);
 els.aiConnectBtn.addEventListener('click', runAutoConnect);
 
+els.toggleFilterBtn.addEventListener('click', () => {
+  els.graphFilterBar.classList.toggle('hidden');
+  els.toggleFilterBtn.classList.toggle('active', hasActiveFilters() || !els.graphFilterBar.classList.contains('hidden'));
+  if (!els.graphFilterBar.classList.contains('hidden')) els.filterSearchInput.focus();
+});
+els.filterSearchInput.addEventListener('input', () => {
+  state.filters.search = els.filterSearchInput.value;
+  renderGraph();
+});
+els.filterCategorySelect.addEventListener('change', () => {
+  state.filters.category = els.filterCategorySelect.value;
+  renderGraph();
+});
+els.filterRelevanceSelect.addEventListener('change', () => {
+  state.filters.relevance = els.filterRelevanceSelect.value;
+  renderGraph();
+});
+els.filterFolderSelect.addEventListener('change', () => {
+  state.filters.folder = els.filterFolderSelect.value;
+  renderGraph();
+});
+els.filterResetBtn.addEventListener('click', () => {
+  state.filters = { search: '', category: 'all', relevance: 'all', folder: 'all' };
+  els.filterSearchInput.value = '';
+  els.filterCategorySelect.value = 'all';
+  els.filterRelevanceSelect.value = 'all';
+  els.filterFolderSelect.value = 'all';
+  renderGraph();
+});
+
 els.zoomInBtn.addEventListener('click', () => {
-  state.zoom = Math.min(2.6, Number((state.zoom + 0.15).toFixed(2)));
+  state.zoom = Math.min(2.6, Number((state.zoom + 0.12).toFixed(2)));
   applyTransform();
 });
 els.zoomOutBtn.addEventListener('click', () => {
-  state.zoom = Math.max(0.25, Number((state.zoom - 0.15).toFixed(2)));
+  state.zoom = Math.max(0.15, Number((state.zoom - 0.12).toFixed(2)));
   applyTransform();
 });
 els.resetViewBtn.addEventListener('click', () => {

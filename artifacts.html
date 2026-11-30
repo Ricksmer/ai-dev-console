@@ -176,14 +176,19 @@
               <span id="connectModeLabel">Connect</span>
             </button>
 
-            <button id="autoLayoutBtn" type="button" class="pill-btn" title="Arrange nodes cleanly by folder">
+            <button id="autoLayoutBtn" type="button" class="pill-btn" title="Arrange nodes in relevance sphere">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="3" width="7" height="7"></rect>
-                <rect x="14" y="3" width="7" height="7"></rect>
-                <rect x="14" y="14" width="7" height="7"></rect>
-                <rect x="3" y="14" width="7" height="7"></rect>
+                <circle cx="12" cy="12" r="9"></circle>
+                <circle cx="12" cy="12" r="3"></circle>
               </svg>
               <span>Arrange</span>
+            </button>
+
+            <button id="toggleFilterBtn" type="button" class="pill-btn" title="Filter nodes by type, folder, or relevance">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+              </svg>
+              <span id="filterBtnLabel">Filter</span>
             </button>
           </div>
 
@@ -211,11 +216,35 @@
           </div>
         </div>
 
+        <!-- Graph Filter Bar -->
+        <div id="graphFilterBar" class="graph-filter-bar hidden">
+          <input id="filterSearchInput" type="search" class="filter-input" placeholder="Search name, folder, or topic..." />
+          <select id="filterCategorySelect" class="filter-select" aria-label="Filter by type">
+            <option value="all">All Types</option>
+            <option value="doc">Docs &amp; PDFs</option>
+            <option value="sheet">Sheets</option>
+            <option value="slide">Slides</option>
+            <option value="media">Media</option>
+            <option value="note">Notes</option>
+          </select>
+          <select id="filterRelevanceSelect" class="filter-select" aria-label="Filter by relevance">
+            <option value="all">All Relevance</option>
+            <option value="hub">Core Hubs (3+ links)</option>
+            <option value="linked">Linked (1+ links)</option>
+            <option value="standalone">Standalone (0 links)</option>
+          </select>
+          <select id="filterFolderSelect" class="filter-select" aria-label="Filter by folder">
+            <option value="all">All Folders</option>
+          </select>
+          <span id="filterCountLabel" class="filter-count"></span>
+          <button id="filterResetBtn" type="button" class="micro-action-btn">Reset</button>
+        </div>
+
         <div id="canvasHint" class="canvas-hint hidden"></div>
 
         <div id="graphViewport" class="graph-viewport">
           <div id="graphStage" class="graph-stage">
-            <svg id="edgesLayer" class="edges-layer" width="2800" height="2000">
+            <svg id="edgesLayer" class="edges-layer" width="4800" height="3600">
               <defs>
                 <marker id="arrowHead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                   <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#38bdf8" />
@@ -253,6 +282,20 @@
           <div id="nodeHoverCard" class="node-hover-card hidden" role="dialog" aria-label="Node details"></div>
         </div>
       </section>
+
+      <!-- Right: Node Details Side Panel (opens when clicking a node) -->
+      <aside id="nodeSidePanel" class="node-side-panel hidden" aria-label="Selected node details">
+        <div class="side-panel-head">
+          <h3>Node Details</h3>
+          <button id="closeSidePanelBtn" type="button" class="icon-btn small" aria-label="Close panel">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+        <div id="nodeSidePanelBody" class="side-panel-body"></div>
+      </aside>
     </div>
   </div>
 

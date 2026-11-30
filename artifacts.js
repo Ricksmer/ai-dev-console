@@ -15,17 +15,22 @@ const STORAGE_KEYS = {
 
 const DEFAULT_REPOS = ['Ricksmer/Klaro-Cabatingan-Ricksmer-G1'];
 const DEFAULT_SYNC_REPO = 'Ricksmer/gitutor-agent';
-const DEFAULT_FOLDERS = ['General', 'Specs', 'Architecture', 'Code'];
-const TEXT_EXTS = new Set(['md','txt','json','py','js','ts','tsx','jsx','html','css','sql','csv','yml','yaml','xml','java','properties','env','example','toml','ini','sh','ps1']);
+const DEFAULT_FOLDERS = ['General', 'Specs', 'Architecture', 'Notes'];
+// Strictly documents, spreadsheets, slides, and PDFs — NO code files
+const ALLOWED_DOC_EXTS = new Set(['pdf', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'tsv', 'ppt', 'pptx', 'md', 'txt', 'rtf']);
+const PLAIN_TEXT_EXTS = new Set(['md', 'txt', 'csv', 'tsv']);
 const SKIP_DIRS = new Set(['node_modules','.git','venv','.venv','__pycache__','dist','build','target','.next','.idea','.vscode']);
+const RECENT_LIMIT = 10;
 const NODE_W = 210;
 const NODE_H = 112;
 
 const ICONS = {
   folder: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>',
   file: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>',
+  edit: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>',
   trash: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg>',
-  link: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>'
+  link: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>',
+  check: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>'
 };
 
 const state = {
@@ -40,7 +45,11 @@ const state = {
   artifacts: [],
   edges: [],
   selectedId: null,
+  checkedIds: new Set(),
+  selectMode: false,
+  explorerMode: 'recent',
   connectMode: false,
+  confirmAction: null,
   connectSourceId: null,
   editingId: null,
   panX: 40,
@@ -66,7 +75,21 @@ const els = {
   addNodeBtn: document.getElementById('addNodeBtn'),
   uploadFileInput: document.getElementById('uploadFileInput'),
   uploadFolderInput: document.getElementById('uploadFolderInput'),
+  expRecentBtn: document.getElementById('expRecentBtn'),
+  expFoldersBtn: document.getElementById('expFoldersBtn'),
+  artifactCountLabel: document.getElementById('artifactCountLabel'),
+  selectAllBtn: document.getElementById('selectAllBtn'),
+  deselectAllBtn: document.getElementById('deselectAllBtn'),
+  deleteSelectedBtn: document.getElementById('deleteSelectedBtn'),
+  selectedCountSpan: document.getElementById('selectedCountSpan'),
+  purgeCodeBtn: document.getElementById('purgeCodeBtn'),
+  codeCountSpan: document.getElementById('codeCountSpan'),
+  clearAllNodesBtn: document.getElementById('clearAllNodesBtn'),
   folderTree: document.getElementById('folderTree'),
+  selectModeBtn: document.getElementById('selectModeBtn'),
+  selectModeLabel: document.getElementById('selectModeLabel'),
+  canvasDeleteBtn: document.getElementById('canvasDeleteBtn'),
+  canvasSelectedCount: document.getElementById('canvasSelectedCount'),
   connectModeBtn: document.getElementById('connectModeBtn'),
   connectModeLabel: document.getElementById('connectModeLabel'),
   autoLayoutBtn: document.getElementById('autoLayoutBtn'),
@@ -92,7 +115,13 @@ const els = {
   nodeConnectionsList: document.getElementById('nodeConnectionsList'),
   deleteNodeBtn: document.getElementById('deleteNodeBtn'),
   cancelInspectorBtn: document.getElementById('cancelInspectorBtn'),
-  saveInspectorBtn: document.getElementById('saveInspectorBtn')
+  saveInspectorBtn: document.getElementById('saveInspectorBtn'),
+  confirmModal: document.getElementById('confirmModal'),
+  confirmTitle: document.getElementById('confirmTitle'),
+  confirmMessage: document.getElementById('confirmMessage'),
+  closeConfirmBtn: document.getElementById('closeConfirmBtn'),
+  confirmCancelBtn: document.getElementById('confirmCancelBtn'),
+  confirmAcceptBtn: document.getElementById('confirmAcceptBtn')
 };
 
 function loadJson(key, fallback) {
@@ -180,53 +209,131 @@ function renderAll() {
   applyTransform();
 }
 
-// ---------- Left Panel: Folders & Files ----------
+function fileExt(name) {
+  return name && name.includes('.') ? name.split('.').pop().toLowerCase() : 'note';
+}
+
+function isAllowedDoc(name) {
+  if (!name || !name.includes('.')) return false;
+  return ALLOWED_DOC_EXTS.has(fileExt(name));
+}
+
+function openConfirm({ title, message, confirmText = 'Delete', onConfirm }) {
+  els.confirmTitle.textContent = title;
+  els.confirmMessage.textContent = message;
+  els.confirmAcceptBtn.textContent = confirmText;
+  state.confirmAction = onConfirm;
+  els.confirmModal.classList.remove('hidden');
+}
+
+function closeConfirm() {
+  els.confirmModal.classList.add('hidden');
+  state.confirmAction = null;
+}
+
+function updateBulkBar() {
+  const validIds = new Set(state.artifacts.map((a) => a.id));
+  for (const id of [...state.checkedIds]) {
+    if (!validIds.has(id)) state.checkedIds.delete(id);
+  }
+  const n = state.checkedIds.size;
+  els.selectedCountSpan.textContent = String(n);
+  els.deleteSelectedBtn.classList.toggle('hidden', n === 0);
+  els.canvasSelectedCount.textContent = String(n);
+  els.canvasDeleteBtn.classList.toggle('hidden', n === 0);
+  const codeCount = state.artifacts.filter((a) => a.name.includes('.') && !isAllowedDoc(a.name)).length;
+  els.codeCountSpan.textContent = String(codeCount);
+  els.purgeCodeBtn.classList.toggle('hidden', codeCount === 0);
+  els.clearAllNodesBtn.classList.toggle('hidden', state.artifacts.length === 0);
+  els.artifactCountLabel.textContent = `${state.artifacts.length} file${state.artifacts.length === 1 ? '' : 's'}`;
+}
+
+function deleteArtifactById(id) {
+  state.artifacts = state.artifacts.filter((a) => a.id !== id);
+  state.edges = state.edges.filter((e) => e.from !== id && e.to !== id);
+  state.checkedIds.delete(id);
+  if (state.selectedId === id) state.selectedId = null;
+  saveAll();
+  renderAll();
+}
+
+// ---------- Left Panel: Recent & Folders ----------
+
+function renderFileRow(a) {
+  const ext = fileExt(a.name).toUpperCase();
+  const checked = state.checkedIds.has(a.id);
+  const sel = checked || state.selectedId === a.id ? 'selected-row' : '';
+  return `
+    <div class="recent-card ${sel}" draggable="true" data-file-id="${escapeHtml(a.id)}">
+      <input type="checkbox" class="artifact-toggle row-select-cb" data-select-id="${escapeHtml(a.id)}" ${checked ? 'checked' : ''} aria-label="Select ${escapeHtml(a.name)}" />
+      <div class="recent-main" data-open-id="${escapeHtml(a.id)}">
+        <div class="recent-text">
+          <div class="recent-name">${escapeHtml(a.name)}</div>
+          <div class="recent-sub">
+            <span class="type-badge">${escapeHtml(ext)}</span>
+            <span>${escapeHtml(a.folder || 'General')}</span>
+          </div>
+        </div>
+      </div>
+      <div class="row-actions">
+        <button type="button" class="row-icon-btn row-edit-btn" data-edit-id="${escapeHtml(a.id)}" title="Edit artifact">${ICONS.edit}</button>
+        <button type="button" class="row-icon-btn danger row-del-btn" data-del-id="${escapeHtml(a.id)}" title="Delete artifact">${ICONS.trash}</button>
+      </div>
+    </div>
+  `;
+}
 
 function renderFolderTree() {
-  const grouped = new Map();
-  for (const f of state.folders) grouped.set(f, []);
-  for (const a of state.artifacts) {
-    const f = a.folder || 'General';
-    if (!grouped.has(f)) grouped.set(f, []);
-    grouped.get(f).push(a);
+  updateBulkBar();
+
+  if (!state.artifacts.length) {
+    els.folderTree.innerHTML = `<div style="padding:14px 8px;font-size:12.5px;color:var(--muted);">No documents yet. Add a note or upload PDF, Word, or spreadsheet files.</div>`;
+    return;
   }
 
-  els.folderTree.innerHTML = [...grouped.entries()].map(([folder, items]) => {
-    const collapsed = state.collapsedFolders.has(folder);
-    const canDelete = folder !== 'General';
-    return `
-      <div class="folder-group" data-folder="${escapeHtml(folder)}">
-        <div class="folder-header" data-toggle-folder="${escapeHtml(folder)}">
-          <div class="folder-header-left">
-            ${ICONS.folder}
-            <span class="folder-name">${escapeHtml(folder)}</span>
-            <span class="folder-count">${items.length}</span>
-          </div>
-          ${canDelete ? `<button type="button" class="icon-btn small del-folder-btn" data-del-folder="${escapeHtml(folder)}" title="Delete folder">${ICONS.trash}</button>` : ''}
-        </div>
-        ${collapsed ? '' : `
-          <div class="folder-files">
-            ${items.length ? items.map((a) => {
-              const kb = (new Blob([a.content || '']).size / 1024).toFixed(1);
-              const sel = state.selectedId === a.id ? 'selected' : '';
-              return `
-                <div class="tree-file ${sel}" draggable="true" data-file-id="${escapeHtml(a.id)}">
-                  <div class="tree-file-left">
-                    <input type="checkbox" class="artifact-toggle tree-check" data-check-id="${escapeHtml(a.id)}" ${a.enabled ? 'checked' : ''} />
-                    ${ICONS.file}
-                    <span class="tree-file-name">${escapeHtml(a.name)}</span>
-                  </div>
-                  <span class="tree-file-kb">${kb} KB</span>
-                </div>
-              `;
-            }).join('') : `<div style="padding:6px 8px;font-size:11.5px;color:var(--muted);">Empty folder — drop files here</div>`}
-          </div>
-        `}
-      </div>
-    `;
-  }).join('');
+  if (state.explorerMode === 'recent') {
+    const sorted = [...state.artifacts]
+      .sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0))
+      .slice(0, RECENT_LIMIT);
 
-  // Toggle collapse
+    const extraNote = state.artifacts.length > RECENT_LIMIT
+      ? `<div style="padding:6px 4px;font-size:11.5px;color:var(--muted);text-align:center;">Showing ${RECENT_LIMIT} most recent of ${state.artifacts.length} — switch to Folders to browse all.</div>`
+      : '';
+
+    els.folderTree.innerHTML = sorted.map(renderFileRow).join('') + extraNote;
+  } else {
+    const grouped = new Map();
+    for (const f of state.folders) grouped.set(f, []);
+    for (const a of state.artifacts) {
+      const f = a.folder || 'General';
+      if (!grouped.has(f)) grouped.set(f, []);
+      grouped.get(f).push(a);
+    }
+
+    els.folderTree.innerHTML = [...grouped.entries()].map(([folder, items]) => {
+      const collapsed = state.collapsedFolders.has(folder);
+      const canDelete = folder !== 'General';
+      return `
+        <div class="folder-group" data-folder="${escapeHtml(folder)}">
+          <div class="folder-header" data-toggle-folder="${escapeHtml(folder)}">
+            <div class="folder-header-left">
+              ${ICONS.folder}
+              <span class="folder-name">${escapeHtml(folder)}</span>
+              <span class="folder-count">${items.length}</span>
+            </div>
+            ${canDelete ? `<button type="button" class="icon-btn small del-folder-btn" data-del-folder="${escapeHtml(folder)}" title="Delete folder">${ICONS.trash}</button>` : ''}
+          </div>
+          ${collapsed ? '' : `
+            <div class="folder-files">
+              ${items.length ? items.map(renderFileRow).join('') : `<div style="padding:6px 8px;font-size:11.5px;color:var(--muted);">Empty folder</div>`}
+            </div>
+          `}
+        </div>
+      `;
+    }).join('');
+  }
+
+  // Bind folder expand/collapse & delete
   els.folderTree.querySelectorAll('[data-toggle-folder]').forEach((el) => {
     el.addEventListener('click', (e) => {
       if (e.target.closest('.del-folder-btn')) return;
@@ -237,7 +344,6 @@ function renderFolderTree() {
     });
   });
 
-  // Delete folder (moves files to General)
   els.folderTree.querySelectorAll('.del-folder-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -250,33 +356,53 @@ function renderFolderTree() {
     });
   });
 
-  // File checkboxes
-  els.folderTree.querySelectorAll('.tree-check').forEach((cb) => {
+  // Bind row select checkboxes
+  els.folderTree.querySelectorAll('.row-select-cb').forEach((cb) => {
     cb.addEventListener('click', (e) => e.stopPropagation());
     cb.addEventListener('change', () => {
-      const a = state.artifacts.find((x) => x.id === cb.dataset.checkId);
-      if (a) {
-        a.enabled = cb.checked;
-        saveAll();
-        renderGraph();
-      }
+      const id = cb.dataset.selectId;
+      if (cb.checked) state.checkedIds.add(id);
+      else state.checkedIds.delete(id);
+      updateBulkBar();
+      cb.closest('.recent-card')?.classList.toggle('selected-row', cb.checked);
     });
   });
 
-  // Click file -> select & open inspector
-  els.folderTree.querySelectorAll('.tree-file').forEach((row) => {
-    row.addEventListener('click', () => {
-      const id = row.dataset.fileId;
+  // Bind row open / edit / delete
+  els.folderTree.querySelectorAll('[data-open-id]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const id = el.dataset.openId;
       state.selectedId = id;
       renderAll();
       openInspector(id);
     });
+  });
+
+  els.folderTree.querySelectorAll('.row-edit-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openInspector(btn.dataset.editId);
+    });
+  });
+
+  els.folderTree.querySelectorAll('.row-del-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const item = state.artifacts.find((a) => a.id === btn.dataset.delId);
+      if (!item) return;
+      if (!confirm(`Delete "${item.name}"?`)) return;
+      deleteArtifactById(item.id);
+      showStatus(`Deleted "${item.name}"`);
+    });
+  });
+
+  // Drag & drop files onto folders
+  els.folderTree.querySelectorAll('[data-file-id]').forEach((row) => {
     row.addEventListener('dragstart', (e) => {
       e.dataTransfer.setData('text/plain', row.dataset.fileId);
     });
   });
 
-  // Drag & drop files onto folders
   els.folderTree.querySelectorAll('.folder-group').forEach((grp) => {
     grp.addEventListener('dragover', (e) => {
       e.preventDefault();
@@ -311,7 +437,8 @@ function renderGraph() {
   renderEdges();
 
   els.nodesLayer.innerHTML = state.artifacts.map((a) => {
-    const sel = state.selectedId === a.id ? 'selected' : '';
+    const isChecked = state.checkedIds.has(a.id);
+    const sel = isChecked || state.selectedId === a.id ? 'selected' : '';
     const src = state.connectSourceId === a.id ? 'connect-source' : '';
     const dis = !a.enabled ? 'disabled-node' : '';
     const connCount = state.edges.filter((e) => e.from === a.id || e.to === a.id).length;
@@ -320,7 +447,10 @@ function renderGraph() {
     return `
       <div class="graph-node ${sel} ${src} ${dis}" data-node-id="${escapeHtml(a.id)}" style="left:${a.x}px;top:${a.y}px;">
         <div class="node-top">
-          <span class="node-folder-pill">${escapeHtml(a.folder || 'General')}</span>
+          <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+            <button type="button" class="node-check-badge" data-toggle-select="${escapeHtml(a.id)}" title="Select node">${isChecked ? ICONS.check : ''}</button>
+            <span class="node-folder-pill">${escapeHtml(a.folder || 'General')}</span>
+          </div>
           <span class="node-active-dot" title="${a.enabled ? 'Active in prompts' : 'Paused'}"></span>
         </div>
         <div class="node-title">${escapeHtml(a.name)}</div>
@@ -335,6 +465,17 @@ function renderGraph() {
 
   els.nodesLayer.querySelectorAll('.graph-node').forEach((nodeEl) => {
     bindNodeInteraction(nodeEl);
+  });
+
+  els.nodesLayer.querySelectorAll('.node-check-badge').forEach((btn) => {
+    btn.addEventListener('pointerdown', (e) => e.stopPropagation());
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const nid = btn.dataset.toggleSelect;
+      if (state.checkedIds.has(nid)) state.checkedIds.delete(nid);
+      else state.checkedIds.add(nid);
+      renderAll();
+    });
   });
 
   els.nodesLayer.querySelectorAll('.node-edit-btn').forEach((btn) => {
@@ -428,6 +569,13 @@ function bindNodeInteraction(nodeEl) {
       return;
     }
 
+    if (state.selectMode || e.shiftKey) {
+      if (state.checkedIds.has(id)) state.checkedIds.delete(id);
+      else state.checkedIds.add(id);
+      renderAll();
+      return;
+    }
+
     dragging = true;
     moved = false;
     startX = e.clientX;
@@ -459,6 +607,9 @@ function bindNodeInteraction(nodeEl) {
       saveAll();
     } else {
       state.selectedId = id;
+      // Single-click selects this node so Delete (1) is immediately available
+      state.checkedIds.clear();
+      state.checkedIds.add(id);
       renderAll();
     }
   });
@@ -852,61 +1003,84 @@ els.addFolderBtn.addEventListener('click', () => {
 
 els.addNodeBtn.addEventListener('click', () => openInspector(null));
 
+async function createDocArtifactNote(file, folderPath, relPath) {
+  const ext = fileExt(file.name);
+  const sizeKb = (file.size / 1024).toFixed(1);
+  let content = '';
+  if (PLAIN_TEXT_EXTS.has(ext) && file.size <= 150 * 1024) {
+    content = (await file.text()).slice(0, 80000);
+  } else {
+    content = `Document: ${file.name}\nType: ${ext.toUpperCase()}\nSource path: ${relPath}\nSize: ${sizeKb} KB\n\nNotes:\n- Add summary or key details from this document here.`;
+  }
+  return content;
+}
+
 els.uploadFileInput.addEventListener('change', async () => {
   const files = [...(els.uploadFileInput.files || [])];
   if (!files.length) return;
-  const baseIdx = state.artifacts.length;
+  let added = 0;
+  let skipped = 0;
+  const now = Date.now();
+
   for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+    if (!isAllowedDoc(file.name)) { skipped++; continue; }
     try {
-      const content = await files[i].text();
+      const content = await createDocArtifactNote(file, 'General', file.name);
+      const idx = state.artifacts.length;
       state.artifacts.unshift({
-        id: 'art-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-        name: files[i].name,
+        id: 'art-' + (now + i) + '-' + Math.random().toString(36).slice(2, 6),
+        name: file.name,
         folder: 'General',
-        content: content.slice(0, 80000),
+        content,
         enabled: true,
-        x: 60 + ((baseIdx + i) % 3) * 260,
-        y: 80 + Math.floor((baseIdx + i) / 3) * 160
+        addedAt: now + i,
+        x: 60 + (idx % 3) * 260,
+        y: 80 + Math.floor(idx / 3) * 160
       });
-    } catch { /* skip unreadable */ }
+      added++;
+    } catch { skipped++; }
   }
   els.uploadFileInput.value = '';
   saveAll();
   renderAll();
-  showStatus(`Uploaded ${files.length} file(s)`);
+  showStatus(added ? `Added ${added} document(s)${skipped ? ` (ignored ${skipped} non-doc file(s))` : ''}` : 'Only PDF, Word, spreadsheet, slide, and note files are allowed.');
 });
 
-// Import entire local directory (including OneDrive / Teams synced folders on laptop)
+// Link a directory: ONLY creates artifact notes for PDFs, Word docs, spreadsheets, slides, and markdown/text notes.
+// Strictly ignores all code files (HTML, CSS, JS, Python, Java, etc.).
 els.uploadFolderInput.addEventListener('change', async () => {
   const files = [...(els.uploadFolderInput.files || [])];
   if (!files.length) return;
   let imported = 0;
   let skipped = 0;
+  const now = Date.now();
 
-  for (const file of files) {
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
     const rel = (file.webkitRelativePath || file.name).replace(/\\/g, '/');
     const parts = rel.split('/');
     if (parts.some((p) => SKIP_DIRS.has(p))) { skipped++; continue; }
+    if (!isAllowedDoc(file.name)) { skipped++; continue; }
 
-    const ext = file.name.includes('.') ? file.name.split('.').pop().toLowerCase() : '';
-    if (!TEXT_EXTS.has(ext) || file.size > 150 * 1024) { skipped++; continue; }
-
-    const folderPath = parts.length > 2 ? parts.slice(1, -1).join('/').slice(0, 40) : (parts.length === 2 ? parts[0].slice(0, 40) : 'General');
+    // Keep folder depth clean (top folder or immediate parent) so sidebar stays tidy
+    const folderPath = parts.length > 2 ? parts[parts.length - 2].slice(0, 32) : (parts.length === 2 ? parts[0].slice(0, 32) : 'General');
     if (!state.folders.includes(folderPath)) state.folders.push(folderPath);
 
     try {
-      const content = await file.text();
+      const content = await createDocArtifactNote(file, folderPath, rel);
       const existing = state.artifacts.find((a) => a.name === file.name && (a.folder || 'General') === folderPath);
       if (existing) {
-        existing.content = content.slice(0, 80000);
+        existing.addedAt = now + i;
       } else {
         const idx = state.artifacts.length;
-        state.artifacts.push({
-          id: 'art-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        state.artifacts.unshift({
+          id: 'art-' + (now + i) + '-' + Math.random().toString(36).slice(2, 6),
           name: file.name,
           folder: folderPath,
-          content: content.slice(0, 80000),
+          content,
           enabled: true,
+          addedAt: now + i,
           x: 60 + (idx % 3) * 260,
           y: 80 + Math.floor(idx / 3) * 160
         });
@@ -918,10 +1092,128 @@ els.uploadFolderInput.addEventListener('change', async () => {
   els.uploadFolderInput.value = '';
   if (imported > 0) {
     autoArrangeLayout();
-    showStatus(`Imported ${imported} file(s)${skipped ? ` (skipped ${skipped} binary/large/ignored)` : ''}. Tap Sync to share to phone.`);
+    showStatus(`Linked ${imported} document/PDF/sheet note(s) (ignored ${skipped} code/other files).`);
   } else {
-    showStatus('No supported text/code files found in that folder.');
+    showStatus('No PDF, Word, spreadsheet, or note files found in that folder (code files are ignored).');
   }
+});
+
+// Explorer tab & bulk select/delete bindings
+els.expRecentBtn.addEventListener('click', () => {
+  state.explorerMode = 'recent';
+  els.expRecentBtn.classList.add('active');
+  els.expFoldersBtn.classList.remove('active');
+  renderFolderTree();
+});
+
+els.expFoldersBtn.addEventListener('click', () => {
+  state.explorerMode = 'folders';
+  els.expFoldersBtn.classList.add('active');
+  els.expRecentBtn.classList.remove('active');
+  renderFolderTree();
+});
+
+els.selectAllBtn.addEventListener('click', () => {
+  const list = state.explorerMode === 'recent'
+    ? [...state.artifacts].sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0)).slice(0, RECENT_LIMIT)
+    : state.artifacts;
+  list.forEach((a) => state.checkedIds.add(a.id));
+  renderFolderTree();
+});
+
+els.deselectAllBtn.addEventListener('click', () => {
+  state.checkedIds.clear();
+  renderFolderTree();
+});
+
+function deleteCheckedArtifacts() {
+  const n = state.checkedIds.size;
+  if (!n) return;
+  openConfirm({
+    title: `Delete ${n} selected node${n === 1 ? '' : 's'}?`,
+    message: `This will permanently remove ${n} selected artifact${n === 1 ? '' : 's'} and any connections linked to ${n === 1 ? 'it' : 'them'}.`,
+    confirmText: `Delete (${n})`,
+    onConfirm: () => {
+      const toDrop = new Set(state.checkedIds);
+      state.artifacts = state.artifacts.filter((a) => !toDrop.has(a.id));
+      state.edges = state.edges.filter((e) => !toDrop.has(e.from) && !toDrop.has(e.to));
+      if (toDrop.has(state.selectedId)) state.selectedId = null;
+      state.checkedIds.clear();
+      const usedFolders = new Set(state.artifacts.map((a) => a.folder || 'General'));
+      state.folders = state.folders.filter((f) => DEFAULT_FOLDERS.includes(f) || usedFolders.has(f));
+      saveAll();
+      renderAll();
+      showStatus(`Deleted ${n} artifact(s)`);
+    }
+  });
+}
+
+els.deleteSelectedBtn.addEventListener('click', deleteCheckedArtifacts);
+els.canvasDeleteBtn.addEventListener('click', deleteCheckedArtifacts);
+
+els.purgeCodeBtn.addEventListener('click', () => {
+  const codeIds = new Set(state.artifacts.filter((a) => a.name.includes('.') && !isAllowedDoc(a.name)).map((a) => a.id));
+  if (!codeIds.size) return;
+  openConfirm({
+    title: `Remove ${codeIds.size} code file${codeIds.size === 1 ? '' : 's'}?`,
+    message: 'Only code/non-document files will be removed. Your PDFs, Word docs, spreadsheets, slides, and notes will stay untouched.',
+    confirmText: `Remove (${codeIds.size})`,
+    onConfirm: () => {
+      state.artifacts = state.artifacts.filter((a) => !codeIds.has(a.id));
+      state.edges = state.edges.filter((e) => !codeIds.has(e.from) && !codeIds.has(e.to));
+      for (const id of codeIds) state.checkedIds.delete(id);
+      if (codeIds.has(state.selectedId)) state.selectedId = null;
+      const usedFolders = new Set(state.artifacts.map((a) => a.folder || 'General'));
+      state.folders = state.folders.filter((f) => DEFAULT_FOLDERS.includes(f) || usedFolders.has(f));
+      saveAll();
+      renderAll();
+      showStatus(`Removed ${codeIds.size} code file(s)`);
+    }
+  });
+});
+
+els.clearAllNodesBtn.addEventListener('click', () => {
+  if (!state.artifacts.length) return;
+  const total = state.artifacts.length;
+  const linkTotal = state.edges.length;
+  openConfirm({
+    title: 'Clear all nodes?',
+    message: `Are you sure you want to delete all ${total} artifact node${total === 1 ? '' : 's'}${linkTotal ? ` and ${linkTotal} connection${linkTotal === 1 ? '' : 's'}` : ''} in this workspace? You can re-import your directory cleanly afterwards.`,
+    confirmText: 'Yes, clear all',
+    onConfirm: () => {
+      state.artifacts = [];
+      state.edges = [];
+      state.folders = [...DEFAULT_FOLDERS];
+      state.checkedIds.clear();
+      state.selectedId = null;
+      state.connectSourceId = null;
+      saveAll();
+      renderAll();
+      showStatus('Cleared all nodes — ready to re-import.');
+    }
+  });
+});
+
+els.selectModeBtn.addEventListener('click', () => {
+  state.selectMode = !state.selectMode;
+  if (state.selectMode && state.connectMode) {
+    state.connectMode = false;
+    state.connectSourceId = null;
+    els.connectModeBtn.classList.remove('active');
+    els.connectModeLabel.textContent = 'Connect';
+  }
+  els.selectModeBtn.classList.toggle('active', state.selectMode);
+  els.selectModeLabel.textContent = state.selectMode ? 'Selecting...' : 'Select';
+  updateCanvasHint(state.selectMode ? 'Multi-select active — tap nodes to select or deselect, then tap Delete' : '');
+  renderGraph();
+});
+
+els.closeConfirmBtn.addEventListener('click', closeConfirm);
+els.confirmCancelBtn.addEventListener('click', closeConfirm);
+els.confirmAcceptBtn.addEventListener('click', () => {
+  const fn = state.confirmAction;
+  closeConfirm();
+  if (fn) fn();
 });
 
 // ---------- Desktop <-> Phone Cloud Sync via private GitHub repo ----------
@@ -1055,6 +1347,11 @@ els.syncVaultBtn.addEventListener('click', () => syncVaultWithGitHub('push'));
 els.connectModeBtn.addEventListener('click', () => {
   state.connectMode = !state.connectMode;
   state.connectSourceId = null;
+  if (state.connectMode && state.selectMode) {
+    state.selectMode = false;
+    els.selectModeBtn.classList.remove('active');
+    els.selectModeLabel.textContent = 'Select';
+  }
   els.connectModeBtn.classList.toggle('active', state.connectMode);
   els.connectModeLabel.textContent = state.connectMode ? 'Connecting...' : 'Connect';
   updateCanvasHint(state.connectMode ? 'Connect mode active — tap two nodes to link them' : '');
@@ -1108,6 +1405,7 @@ els.saveInspectorBtn.addEventListener('click', () => {
       folder,
       enabled,
       content,
+      addedAt: Date.now(),
       x: 60 + (idx % 3) * 260,
       y: 80 + Math.floor(idx / 3) * 160
     });

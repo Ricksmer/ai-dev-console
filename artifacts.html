@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#090b10" />
+  <meta name="theme-color" content="#08090c" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Gaeo Artifacts" />
-  <title>Artifacts · Gaeo Dev Console</title>
+  <meta name="apple-mobile-web-app-title" content="GAEO" />
+  <title>GAEO · Artifacts</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
@@ -25,8 +25,15 @@
             <polyline points="12 19 5 12 12 5"></polyline>
           </svg>
         </a>
+        <div class="brand-mark small-mark" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 64 64" fill="none">
+            <path d="M 46 21 A 18 18 0 1 0 50 32 L 34 32" stroke="currentColor" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="46" cy="21" r="3.5" fill="currentColor"/>
+            <circle cx="32" cy="32" r="3" fill="#38bdf8"/>
+          </svg>
+        </div>
         <div class="art-title-wrap">
-          <h1 class="topbar-title">Artifacts</h1>
+          <h1 class="topbar-title">GAEO · Artifacts</h1>
           <div id="artWorkspaceName" class="topbar-sub">Workspace</div>
         </div>
       </div>
@@ -101,17 +108,17 @@
             <span>Note</span>
           </button>
 
-          <label class="secondary-btn compact file-upload-label" title="Upload files">
+          <label class="secondary-btn compact file-upload-label" title="Upload documents, sheets, or PDFs">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
               <polyline points="17 8 12 3 7 8"></polyline>
               <line x1="12" y1="3" x2="12" y2="15"></line>
             </svg>
             <span>Files</span>
-            <input id="uploadFileInput" type="file" multiple accept=".md,.txt,.json,.py,.js,.ts,.tsx,.jsx,.html,.css,.sql,.csv,.yml,.yaml,.xml,.env.example" class="hidden" />
+            <input id="uploadFileInput" type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.tsv,.ppt,.pptx,.md,.txt,.rtf" class="hidden" />
           </label>
 
-          <label class="secondary-btn compact file-upload-label" title="Import entire local or OneDrive/Teams folder">
+          <label class="secondary-btn compact file-upload-label" title="Link a folder (imports only PDFs, Word docs, sheets, and notes)">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
               <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
               <polyline points="12 11 12 17"></polyline>
@@ -122,29 +129,63 @@
           </label>
         </div>
 
+        <div class="explorer-tabs-row">
+          <div class="explorer-tabs" role="tablist">
+            <button id="expRecentBtn" type="button" class="exp-tab active">Recent</button>
+            <button id="expFoldersBtn" type="button" class="exp-tab">Folders</button>
+          </div>
+          <span id="artifactCountLabel" class="explorer-count">0 docs</span>
+        </div>
+
+        <div class="explorer-bulk-bar">
+          <button id="selectAllBtn" type="button" class="micro-action-btn">Select all</button>
+          <button id="deselectAllBtn" type="button" class="micro-action-btn">Deselect</button>
+          <button id="deleteSelectedBtn" type="button" class="micro-action-btn danger hidden">Delete (<span id="selectedCountSpan">0</span>)</button>
+          <button id="purgeCodeBtn" type="button" class="micro-action-btn danger hidden">Remove code (<span id="codeCountSpan">0</span>)</button>
+          <button id="clearAllNodesBtn" type="button" class="micro-action-btn danger hidden">Clear all</button>
+        </div>
+
         <div id="folderTree" class="folder-tree"></div>
       </aside>
 
       <!-- Center: Interactive Node Graph Canvas -->
       <section id="graphPane" class="art-canvas-wrap active-mobile" aria-label="Node graph canvas">
         <div class="canvas-toolbar">
-          <button id="connectModeBtn" type="button" class="pill-btn" title="Tap two nodes to link them">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
-              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
-            </svg>
-            <span id="connectModeLabel">Connect</span>
-          </button>
+          <div class="canvas-toolbar-left">
+            <button id="selectModeBtn" type="button" class="pill-btn" title="Select one or multiple nodes on the graph">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 11 12 14 22 4"></polyline>
+                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+              </svg>
+              <span id="selectModeLabel">Select</span>
+            </button>
 
-          <button id="autoLayoutBtn" type="button" class="pill-btn" title="Arrange nodes cleanly by folder">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="3" width="7" height="7"></rect>
-              <rect x="14" y="3" width="7" height="7"></rect>
-              <rect x="14" y="14" width="7" height="7"></rect>
-              <rect x="3" y="14" width="7" height="7"></rect>
-            </svg>
-            <span>Arrange</span>
-          </button>
+            <button id="canvasDeleteBtn" type="button" class="pill-btn danger-pill hidden" title="Delete selected nodes">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+              </svg>
+              <span>Delete (<span id="canvasSelectedCount">0</span>)</span>
+            </button>
+
+            <button id="connectModeBtn" type="button" class="pill-btn" title="Tap two nodes to link them">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+              </svg>
+              <span id="connectModeLabel">Connect</span>
+            </button>
+
+            <button id="autoLayoutBtn" type="button" class="pill-btn" title="Arrange nodes cleanly by folder">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7" height="7"></rect>
+                <rect x="14" y="3" width="7" height="7"></rect>
+                <rect x="14" y="14" width="7" height="7"></rect>
+                <rect x="3" y="14" width="7" height="7"></rect>
+              </svg>
+              <span>Arrange</span>
+            </button>
+          </div>
 
           <div class="zoom-controls">
             <button id="zoomOutBtn" type="button" class="icon-btn small" title="Zoom out" aria-label="Zoom out">
@@ -177,7 +218,7 @@
             <svg id="edgesLayer" class="edges-layer" width="2800" height="2000">
               <defs>
                 <marker id="arrowHead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                  <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#818cf8" />
+                  <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#38bdf8" />
                 </marker>
               </defs>
               <g id="edgesGroup"></g>
@@ -247,6 +288,28 @@
           <button id="cancelInspectorBtn" type="button" class="secondary-btn">Cancel</button>
           <button id="saveInspectorBtn" type="button" class="primary-btn">Save</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal-card confirm-card">
+      <div class="modal-header">
+        <h2 id="confirmTitle">Confirm action</h2>
+        <button id="closeConfirmBtn" type="button" class="icon-btn" aria-label="Cancel">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmMessage" class="help-text"></p>
+      </div>
+      <div class="modal-footer">
+        <button id="confirmCancelBtn" type="button" class="secondary-btn">Cancel</button>
+        <button id="confirmAcceptBtn" type="button" class="primary-btn danger-solid-btn">Delete</button>
       </div>
     </div>
   </div>

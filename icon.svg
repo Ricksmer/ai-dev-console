@@ -1,17 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#111827"/>
-      <stop offset="100%" stop-color="#0d1117"/>
+    <linearGradient id="gaeoBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#141821"/>
+      <stop offset="100%" stop-color="#08090c"/>
     </linearGradient>
-    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#10b981"/>
-      <stop offset="100%" stop-color="#6366f1"/>
+    <linearGradient id="gaeoStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#c8ff4d"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <rect x="44" y="44" width="424" height="424" rx="84" fill="none" stroke="url(#accent)" stroke-width="18" opacity="0.9"/>
-  <path d="M160 192 L232 256 L160 320" fill="none" stroke="#10b981" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
-  <line x1="264" y1="320" x2="352" y2="320" stroke="#e5e7eb" stroke-width="32" stroke-linecap="round"/>
-  <circle cx="348" cy="184" r="24" fill="#6366f1"/>
+  <rect width="512" height="512" rx="116" fill="url(#gaeoBg)"/>
+  <rect x="26" y="26" width="460" height="460" rx="94" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="4"/>
+  <!-- Geometric GAEO monogram G with integrated node bar -->
+  <path
+    d="M 356 174 A 128 128 0 1 0 384 256 L 266 256"
+    fill="none"
+    stroke="url(#gaeoStroke)"
+    stroke-width="42"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Terminal / node accent dot -->
+  <circle cx="356" cy="174" r="22" fill="#c8ff4d"/>
+  <circle cx="256" cy="256" r="18" fill="#38bdf8"/>
 </svg>

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ai-dev-console-v7';
+const CACHE_NAME = 'gaeo-v11';
 const APP_ASSETS = [
   './',
   './index.html',

@@ -1,11 +1,11 @@
 {
-  "name": "Gaeo Dev Console",
-  "short_name": "Gaeo",
-  "description": "Mobile workspace for talking to Gaeo and your cloud dev team.",
+  "name": "GAEO",
+  "short_name": "GAEO",
+  "description": "GAEO — Cloud dev workspace and artifacts graph.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#090b10",
-  "theme_color": "#090b10",
+  "background_color": "#08090c",
+  "theme_color": "#08090c",
   "orientation": "portrait-primary",
   "icons": [
     {

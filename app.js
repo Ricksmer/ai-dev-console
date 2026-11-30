@@ -2,6 +2,13 @@ import { decryptVaultPayload } from './vaultCrypto.js';
 import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js';
 import { saveFileBlob } from './fileStore.js';
 import { initGaeoBuddy } from './gaeoBuddy.js';
+import {
+  enforceOwnerGate,
+  verifyOwnerGitHubToken,
+  hasAppPasscode,
+  setAppPasscode,
+  lockSessionNow
+} from './authGate.js';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
@@ -60,7 +67,7 @@ function managerPersonaFor(repo) {
 }
 
 const ICONS = {
-  gaeo: '<svg width="17" height="17" viewBox="0 0 64 64" fill="none"><path d="M 23 15 Q 32 10 41 15" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" opacity="0.7"/><rect x="6" y="24" width="7" height="17" rx="3.5" fill="#0d1419" stroke="currentColor" stroke-width="2.4"/><rect x="51" y="24" width="7" height="17" rx="3.5" fill="#0d1419" stroke="currentColor" stroke-width="2.4"/><rect x="13" y="16" width="38" height="33" rx="11" fill="#0b1116" stroke="currentColor" stroke-width="2.8"/><rect x="17" y="20" width="30" height="25" rx="8" fill="#030507"/><rect x="21" y="26" width="8.5" height="9" rx="3.5" fill="currentColor"/><rect x="34.5" y="26" width="8.5" height="9" rx="3.5" fill="currentColor"/><circle cx="28" cy="40.5" r="1.4" fill="#38bdf8" opacity="0.65"/><circle cx="32" cy="40.5" r="1.6" fill="currentColor"/><circle cx="36" cy="40.5" r="1.4" fill="#38bdf8" opacity="0.65"/></svg>',
+  gaeo: '<svg width="17" height="17" viewBox="0 0 64 64" fill="none"><path d="M 23 15 Q 32 10 41 15" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" opacity="0.7"/><rect x="6" y="24" width="7" height="17" rx="3.5" fill="#0d1419" stroke="currentColor" stroke-width="2.4"/><rect x="51" y="24" width="7" height="17" rx="3.5" fill="#0d1419" stroke="currentColor" stroke-width="2.4"/><rect x="13" y="16" width="38" height="33" rx="11" fill="#0b1116" stroke="currentColor" stroke-width="2.8"/><rect x="17" y="20" width="30" height="25" rx="8" fill="#030507"/><rect x="21" y="27.5" width="8.5" height="10" rx="3.8" fill="currentColor"/><rect x="34.5" y="27.5" width="8.5" height="10" rx="3.8" fill="currentColor"/></svg>',
   manager: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>',
   copy: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>',
   check: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>',
@@ -125,6 +132,7 @@ const els = {
   artifactsCountDot: document.getElementById('artifactsCountDot'),
   scheduleToggleBtn: document.getElementById('scheduleToggleBtn'),
   scheduleToggleText: document.getElementById('scheduleToggleText'),
+  lockAppBtn: document.getElementById('lockAppBtn'),
   refreshChatBtn: document.getElementById('refreshChatBtn'),
   outboxBanner: document.getElementById('outboxBanner'),
   outboxText: document.getElementById('outboxText'),
@@ -165,6 +173,8 @@ const els = {
   vaultPassInput: document.getElementById('vaultPassInput'),
   fastProviderSelect: document.getElementById('fastProviderSelect'),
   fastKeyInput: document.getElementById('fastKeyInput'),
+  appPasscodeInput: document.getElementById('appPasscodeInput'),
+  savePasscodeBtn: document.getElementById('savePasscodeBtn'),
   settingsStatus: document.getElementById('settingsStatus'),
   clearCacheBtn: document.getElementById('clearCacheBtn'),
   saveSettingsBtn: document.getElementById('saveSettingsBtn'),
@@ -177,6 +187,7 @@ const els = {
   previewUrlBarInput: document.getElementById('previewUrlBarInput'),
   previewGoBtn: document.getElementById('previewGoBtn'),
   previewStageWrap: document.getElementById('previewStageWrap'),
+  previewScaleBox: document.getElementById('previewScaleBox'),
   previewFrame: document.getElementById('previewFrame'),
   newRepoModal: document.getElementById('newRepoModal'),
   closeNewRepoBtn: document.getElementById('closeNewRepoBtn'),
@@ -349,54 +360,79 @@ function updatePreviewButton() {
   els.openPreviewBtn.title = url ? `Desktop Preview: ${url}` : `Set & open Desktop Preview for ${projectDisplayName(contact.repo)}`;
 }
 
+let previewCheckToken = 0;
+
 function applyPreviewScale() {
   if (els.previewModal.classList.contains('hidden')) return;
   const wrap = els.previewStageWrap;
+  const box = els.previewScaleBox;
   const frame = els.previewFrame;
   const availW = Math.max(260, wrap.clientWidth - 24);
   const availH = Math.max(240, wrap.clientHeight - 24);
 
-  if (state.previewMode === 'mobile') {
-    const targetW = 390;
-    const targetH = 844;
-    const scale = Math.min(1, availW / targetW);
-    frame.style.width = `${targetW}px`;
-    frame.style.height = `${targetH}px`;
-    frame.style.transform = `scale(${scale})`;
-    frame.style.marginBottom = `${Math.round(targetH * (scale - 1))}px`;
-    frame.style.marginRight = `${Math.round(targetW * (scale - 1))}px`;
-  } else {
-    const targetW = 1440;
-    const targetH = Math.max(900, Math.round((availH / Math.min(1, availW / 1440))));
-    const scale = Math.min(1, availW / targetW);
-    frame.style.width = `${targetW}px`;
-    frame.style.height = `${targetH}px`;
-    frame.style.transform = `scale(${scale})`;
-    frame.style.marginBottom = `${Math.round(targetH * (scale - 1))}px`;
-    frame.style.marginRight = `${Math.round(targetW * (scale - 1))}px`;
+  const isMobile = state.previewMode === 'mobile';
+  const targetW = isMobile ? 390 : 1440;
+  const scale = Math.min(1, availW / targetW);
+  const targetH = isMobile ? 844 : Math.max(900, Math.round(availH / scale));
+
+  frame.style.width = `${targetW}px`;
+  frame.style.height = `${targetH}px`;
+  frame.style.transform = `scale(${scale})`;
+  if (box) {
+    box.style.width = `${Math.round(targetW * scale)}px`;
+    box.style.height = `${Math.round(targetH * scale)}px`;
   }
-  els.previewModeDesktopBtn.classList.toggle('active', state.previewMode === 'desktop');
-  els.previewModeMobileBtn.classList.toggle('active', state.previewMode === 'mobile');
+  els.previewModeDesktopBtn.classList.toggle('active', !isMobile);
+  els.previewModeMobileBtn.classList.toggle('active', isMobile);
+}
+
+function showPreviewFallback(heading, bodyHtml) {
+  els.previewFrame.src = 'about:blank';
+  els.previewFrame.srcdoc = `<html><body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#08090c;color:#cbd5e1;font-family:-apple-system,BlinkMacSystemFont,Inter,sans-serif;text-align:center;padding:40px;box-sizing:border-box;"><div style="max-width:560px;"><h2 style="margin:0 0 12px;color:#b8ff3b;font-size:28px;">${escapeHtml(heading)}</h2><p style="margin:0;color:#94a3b8;font-size:18px;line-height:1.55;">${bodyHtml}</p></div></body></html>`;
+}
+
+function loadPreviewUrl(cleanUrl) {
+  const token = ++previewCheckToken;
+  if (!/^https?:\/\//i.test(cleanUrl)) {
+    els.previewOpenExtBtn.href = '#';
+    els.previewOpenExtBtn.classList.add('hidden');
+    showPreviewFallback(
+      'No Live Preview URL Set Yet',
+      'Paste a Cloudflare Pages, Vercel, Render, or GitHub Pages URL in the bar above and tap <strong>Go &amp; Save</strong>.'
+    );
+    return;
+  }
+
+  els.previewOpenExtBtn.href = cleanUrl;
+  els.previewOpenExtBtn.classList.remove('hidden');
+  els.previewFrame.removeAttribute('srcdoc');
+  els.previewFrame.src = cleanUrl;
+
+  // Detect undeployed / unreachable *.pages.dev URLs so users aren't left with a blank screen
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 7000);
+  fetch(cleanUrl, { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal })
+    .catch(() => {
+      if (token !== previewCheckToken || els.previewModal.classList.contains('hidden')) return;
+      showPreviewFallback(
+        'Preview Not Deployed Yet',
+        `Could not reach <code style="color:#e2e8f0;">${escapeHtml(cleanUrl)}</code>.<br/><br/>For Cloudflare Pages previews, run an <strong>Agent</strong> task in this project so GitHub Actions builds and deploys your first preview, or paste an active URL above and tap <strong>Go &amp; Save</strong>.`
+      );
+    })
+    .finally(() => clearTimeout(timer));
 }
 
 function openPreviewModal(url, title = 'Desktop Preview') {
   const cleanUrl = String(url || '').trim();
   els.previewHeading.textContent = title;
   els.previewUrlBarInput.value = cleanUrl;
-  if (/^https?:\/\//i.test(cleanUrl)) {
-    els.previewOpenExtBtn.href = cleanUrl;
-    els.previewOpenExtBtn.classList.remove('hidden');
-    els.previewFrame.src = cleanUrl;
-  } else {
-    els.previewOpenExtBtn.href = '#';
-    els.previewOpenExtBtn.classList.add('hidden');
-    els.previewFrame.srcdoc = '<html><body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#0b0d12;color:#cbd5e1;font-family:system-ui,sans-serif;text-align:center;padding:32px;"><div><h2 style="margin:0 0 8px;color:#f8fafc;">No Live Preview URL Set Yet</h2><p style="margin:0;color:#94a3b8;font-size:14px;">Paste a Cloudflare Pages, Vercel, Render, or GitHub Pages URL in the bar above and tap <strong>Go &amp; Save</strong>.<br/>Or run an Agent UI task with Cloudflare secrets configured to generate one automatically.</p></div></body></html>';
-  }
   els.previewModal.classList.remove('hidden');
   requestAnimationFrame(applyPreviewScale);
+  loadPreviewUrl(cleanUrl);
 }
 
 function closePreviewModal() {
+  previewCheckToken++;
   els.previewModal.classList.add('hidden');
   els.previewFrame.removeAttribute('srcdoc');
   els.previewFrame.src = 'about:blank';
@@ -1781,18 +1817,18 @@ async function saveSettings() {
   updateModeUi();
 
   if (token && navigator.onLine) {
-    els.settingsStatus.textContent = 'Connecting...';
+    els.settingsStatus.textContent = 'Verifying @Ricksmer...';
     els.settingsStatus.className = 'settings-status';
-    try {
-      const me = await ghFetch('/user');
-      els.settingsStatus.textContent = `Connected as @${me.login}`;
-      els.settingsStatus.className = 'settings-status ok';
-      await loadThreads();
-      setTimeout(closeSettings, 600);
-    } catch (err) {
-      els.settingsStatus.textContent = `Token error: ${err.message}`;
+    const check = await verifyOwnerGitHubToken(token);
+    if (!check.ok) {
+      els.settingsStatus.textContent = check.error;
       els.settingsStatus.className = 'settings-status err';
+      return;
     }
+    els.settingsStatus.textContent = `Verified owner @${check.login}`;
+    els.settingsStatus.className = 'settings-status ok';
+    await loadThreads();
+    setTimeout(closeSettings, 600);
   } else {
     closeSettings();
     await loadThreads();
@@ -1812,6 +1848,17 @@ els.refreshChatBtn.addEventListener('click', () => {
 els.scheduleToggleBtn.addEventListener('click', toggleScheduleLabel);
 els.flushOutboxBtn.addEventListener('click', flushOutbox);
 els.openSettingsBtn.addEventListener('click', () => { closeDrawer(); openSettings(); });
+els.lockAppBtn?.addEventListener('click', lockSessionNow);
+els.savePasscodeBtn?.addEventListener('click', async () => {
+  const val = (els.appPasscodeInput?.value || '').trim();
+  const enabled = await setAppPasscode(val);
+  if (els.appPasscodeInput) els.appPasscodeInput.value = '';
+  els.settingsStatus.textContent = enabled
+    ? 'Owner app lock passcode saved. Tap the lock icon anytime to lock.'
+    : 'Extra app passcode cleared (@Ricksmer GitHub lock stays active).';
+  els.settingsStatus.className = 'settings-status ok';
+  if (els.savePasscodeBtn) els.savePasscodeBtn.textContent = enabled ? 'Update Lock' : 'Set Lock';
+});
 els.closeSettingsBtn.addEventListener('click', closeSettings);
 els.saveSettingsBtn.addEventListener('click', saveSettings);
 els.clearCacheBtn.addEventListener('click', () => {
@@ -2283,10 +2330,7 @@ els.previewGoBtn.addEventListener('click', () => {
     const repo = activeContactInfo().repo || state.activeRepo;
     state.previewUrls = { ...(state.previewUrls || {}), [repo]: u };
     saveJson(STORAGE_KEYS.previewUrls, state.previewUrls);
-    els.previewFrame.removeAttribute('srcdoc');
-    els.previewOpenExtBtn.href = u;
-    els.previewOpenExtBtn.classList.remove('hidden');
-    els.previewFrame.src = u;
+    loadPreviewUrl(u);
     updatePreviewButton();
   }
 });
@@ -2309,6 +2353,10 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 
+if (els.savePasscodeBtn) {
+  els.savePasscodeBtn.textContent = hasAppPasscode() ? 'Update Lock' : 'Set Lock';
+}
+enforceOwnerGate();
 renderRepoSelect();
 updatePreviewButton();
 loadArtifacts();

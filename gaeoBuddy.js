@@ -35,7 +35,6 @@ export function initGaeoBuddy() {
   let activeMood = 'idle';
   let moodTimer = null;
   let blinkTimer = null;
-  let gazeTimer = null;
   let petCount = 0;
 
   const ALL_MOODS = ['mood-pet', 'mood-dance', 'mood-wink', 'mood-snack', 'mood-sleep', 'mood-wake', 'mood-blink', 'mood-thinking'];
@@ -94,6 +93,7 @@ export function initGaeoBuddy() {
     activeMood = mood;
 
     if (target === 'mini') {
+      setEyesOffset(miniBot, 0, 0);
       applyMoodClass(miniBot, mood);
       spawnParticles(miniParticles, particleType || 'heart', 2);
       moodTimer = setTimeout(() => {
@@ -103,6 +103,7 @@ export function initGaeoBuddy() {
       return;
     }
 
+    setEyesOffset(heroBot, 0, 0);
     applyMoodClass(heroBot, mood);
     if (statusText) setStatus(statusText);
     if (particleType) spawnParticles(heroParticles, particleType, mood === 'dance' ? 4 : 3);
@@ -175,36 +176,35 @@ export function initGaeoBuddy() {
   }
   scheduleBlink();
 
-  // Gentle curious eye wandering (idle only)
-  function scheduleGaze() {
-    clearTimeout(gazeTimer);
-    gazeTimer = setTimeout(() => {
-      if (activeMood === 'idle' && !sleeping) {
-        const dx = (Math.random() - 0.5) * 10;
-        const dy = (Math.random() - 0.5) * 5;
-        setEyesOffset(heroBot, dx, dy);
-        setEyesOffset(miniBot, dx * 0.35, dy * 0.35);
-      } else {
-        setEyesOffset(heroBot, 0, 0);
-        setEyesOffset(miniBot, 0, 0);
-      }
-      scheduleGaze();
-    }, 2200 + Math.random() * 2400);
-  }
-  scheduleGaze();
-
-  // Subtle desktop cursor eye-tracking on blank chat
+  // Smooth full-visor mouse eye tracking (returns cleanly to dead-center by default)
   window.addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse' || sleeping || activeMood !== 'idle') return;
-    if (!heroBot || heroWrap?.closest('.hidden')) return;
-    const rect = heroBot.getBoundingClientRect();
-    if (!rect.width) return;
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const dx = Math.max(-8, Math.min(8, (e.clientX - cx) / 28));
-    const dy = Math.max(-5, Math.min(5, (e.clientY - cy) / 28));
-    setEyesOffset(heroBot, dx, dy);
+    if (sleeping || activeMood !== 'idle') return;
+    if (heroBot && !heroWrap?.closest('.hidden')) {
+      const rect = heroBot.getBoundingClientRect();
+      if (rect.width) {
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const dx = Math.max(-22, Math.min(22, (e.clientX - cx) / 14));
+        const dy = Math.max(-14, Math.min(14, (e.clientY - cy) / 16));
+        setEyesOffset(heroBot, dx, dy);
+      }
+    }
+    if (miniBot && !miniWrap?.classList.contains('hidden')) {
+      const rect = miniBot.getBoundingClientRect();
+      if (rect.width) {
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const dx = Math.max(-6, Math.min(6, (e.clientX - cx) / 45));
+        const dy = Math.max(-4, Math.min(4, (e.clientY - cy) / 45));
+        setEyesOffset(miniBot, dx, dy);
+      }
+    }
   }, { passive: true });
+
+  document.addEventListener('pointerleave', () => {
+    setEyesOffset(heroBot, 0, 0);
+    setEyesOffset(miniBot, 0, 0);
+  });
 
   return {
     setChatActive(hasMessages) {

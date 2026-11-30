@@ -1,0 +1,316 @@
+// Owner-Only Security Gate for GAEO (index.html & artifacts.html)
+// 1. Verifies GitHub identity via GET https://api.github.com/user === OWNER_LOGIN ('Ricksmer')
+// 2. Supports an optional salted PBKDF2-SHA256 local App Passcode + instant Lock button
+// 3. Keeps the entire UI hidden until verified so unauthorized visitors see nothing
+
+const OWNER_LOGIN = 'ricksmer';
+const TOKEN_KEY = 'devconsole_gh_token';
+const VERIFIED_HASH_KEY = 'devconsole_owner_verified_hash';
+const PASSCODE_META_KEY = 'devconsole_owner_passcode_v1';
+const SESSION_UNLOCK_KEY = 'gaeo_session_unlocked_v1';
+const PBKDF2_ITERS = 150000;
+
+const ROBOT_LOGO_SVG = `
+<svg width="46" height="46" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+  <path d="M 23 15 Q 32 10 41 15" stroke="#b8ff3b" stroke-width="2.6" stroke-linecap="round" opacity="0.72"/>
+  <rect x="6" y="24" width="7" height="17" rx="3.5" fill="#0d1419" stroke="#b8ff3b" stroke-width="2.2"/>
+  <rect x="51" y="24" width="7" height="17" rx="3.5" fill="#0d1419" stroke="#b8ff3b" stroke-width="2.2"/>
+  <rect x="13" y="16" width="38" height="33" rx="11" fill="#0b1116" stroke="#b8ff3b" stroke-width="2.5"/>
+  <rect x="17" y="20" width="30" height="25" rx="8" fill="#030507"/>
+  <rect x="21" y="27.5" width="8.5" height="10" rx="3.8" fill="#b8ff3b"/>
+  <rect x="34.5" y="27.5" width="8.5" height="10" rx="3.8" fill="#b8ff3b"/>
+</svg>`;
+
+function toHex(buf) {
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function fromHex(hex) {
+  const arr = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < arr.length; i++) arr[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  return arr;
+}
+
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(text || '')));
+  return toHex(buf);
+}
+
+async function derivePasscodeHash(passcode, saltBytes) {
+  const baseKey = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(String(passcode || '')),
+    'PBKDF2',
+    false,
+    ['deriveBits']
+  );
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt: saltBytes, iterations: PBKDF2_ITERS, hash: 'SHA-256' },
+    baseKey,
+    256
+  );
+  return toHex(bits);
+}
+
+export function hasAppPasscode() {
+  try {
+    const raw = localStorage.getItem(PASSCODE_META_KEY);
+    return !!(raw && JSON.parse(raw)?.hash);
+  } catch {
+    return false;
+  }
+}
+
+export async function setAppPasscode(newPasscode) {
+  const clean = String(newPasscode || '').trim();
+  if (!clean) {
+    localStorage.removeItem(PASSCODE_META_KEY);
+    return false;
+  }
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const hash = await derivePasscodeHash(clean, salt);
+  localStorage.setItem(PASSCODE_META_KEY, JSON.stringify({
+    alg: 'PBKDF2-SHA256',
+    iterations: PBKDF2_ITERS,
+    salt: toHex(salt),
+    hash
+  }));
+  sessionStorage.setItem(SESSION_UNLOCK_KEY, '1');
+  return true;
+}
+
+export async function verifyAppPasscode(candidate) {
+  try {
+    const meta = JSON.parse(localStorage.getItem(PASSCODE_META_KEY) || 'null');
+    if (!meta?.salt || !meta?.hash) return true;
+    const hash = await derivePasscodeHash(String(candidate || '').trim(), fromHex(meta.salt));
+    return hash === meta.hash;
+  } catch {
+    return false;
+  }
+}
+
+export async function verifyOwnerGitHubToken(token) {
+  const clean = String(token || '').trim();
+  if (!clean) return { ok: false, error: 'Enter your GitHub Personal Access Token.' };
+
+  const tokenHash = await sha256Hex(`${OWNER_LOGIN}:${clean}`);
+  if (!navigator.onLine) {
+    if (localStorage.getItem(VERIFIED_HASH_KEY) === tokenHash) {
+      return { ok: true, login: OWNER_LOGIN, offline: true };
+    }
+    return { ok: false, error: 'Connect to the internet once to verify @Ricksmer.' };
+  }
+
+  try {
+    const res = await fetch('https://api.github.com/user', {
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${clean}`,
+        'X-GitHub-Api-Version': '2022-11-28'
+      }
+    });
+    if (!res.ok) {
+      return { ok: false, error: res.status === 401 ? 'Invalid or expired GitHub token.' : `GitHub verification failed (${res.status}).` };
+    }
+    const user = await res.json();
+    const login = String(user?.login || '').toLowerCase();
+    if (login !== OWNER_LOGIN) {
+      return { ok: false, error: `Access denied — locked exclusively to @${OWNER_LOGIN}.` };
+    }
+    localStorage.setItem(TOKEN_KEY, clean);
+    localStorage.setItem(VERIFIED_HASH_KEY, tokenHash);
+    return { ok: true, login: user.login };
+  } catch {
+    if (localStorage.getItem(VERIFIED_HASH_KEY) === tokenHash) {
+      return { ok: true, login: OWNER_LOGIN, offline: true };
+    }
+    return { ok: false, error: 'Network error while verifying owner identity.' };
+  }
+}
+
+export function lockSessionNow() {
+  sessionStorage.removeItem(SESSION_UNLOCK_KEY);
+  document.body.classList.add('auth-locked');
+  ensureGateOverlay();
+  renderGateStep(hasAppPasscode() ? 'passcode' : 'token');
+}
+
+export function signOutAndWipeLocal() {
+  sessionStorage.clear();
+  localStorage.clear();
+  if (typeof indexedDB !== 'undefined') {
+    try { indexedDB.deleteDatabase('gaeo_artifact_files_v1'); } catch { /* noop */ }
+  }
+  window.location.reload();
+}
+
+let overlayEl = null;
+
+function ensureGateOverlay() {
+  if (overlayEl) {
+    overlayEl.classList.remove('hidden');
+    return overlayEl;
+  }
+  overlayEl = document.createElement('div');
+  overlayEl.id = 'ownerAuthGate';
+  overlayEl.className = 'owner-auth-gate';
+  overlayEl.setAttribute('role', 'dialog');
+  overlayEl.setAttribute('aria-modal', 'true');
+  overlayEl.setAttribute('aria-label', 'GAEO Owner Verification');
+  document.body.appendChild(overlayEl);
+  return overlayEl;
+}
+
+function unlockUi() {
+  sessionStorage.setItem(SESSION_UNLOCK_KEY, '1');
+  document.body.classList.remove('auth-locked');
+  if (overlayEl) overlayEl.classList.add('hidden');
+}
+
+function renderGateStep(mode, message = '') {
+  const gate = ensureGateOverlay();
+  if (mode === 'checking') {
+    gate.innerHTML = `
+      <div class="auth-card">
+        <div class="auth-logo">${ROBOT_LOGO_SVG}</div>
+        <h1 class="auth-title">GAEO</h1>
+        <p class="auth-sub">Verifying @Ricksmer...</p>
+      </div>
+    `;
+    return;
+  }
+
+  if (mode === 'passcode') {
+    gate.innerHTML = `
+      <form id="authPassForm" class="auth-card">
+        <div class="auth-logo">${ROBOT_LOGO_SVG}</div>
+        <h1 class="auth-title">GAEO Locked</h1>
+        <p class="auth-sub">Private console for <strong>@Ricksmer</strong></p>
+        <input id="authPassInput" type="password" autocomplete="current-password" class="auth-input" placeholder="Enter your passcode" required />
+        <div id="authErr" class="auth-err">${message}</div>
+        <button type="submit" class="auth-btn">Unlock</button>
+        <button id="authSwitchTokenBtn" type="button" class="auth-link-btn">Verify with GitHub Token instead</button>
+      </form>
+    `;
+    const form = gate.querySelector('#authPassForm');
+    const inp = gate.querySelector('#authPassInput');
+    const errEl = gate.querySelector('#authErr');
+    inp?.focus();
+    form?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errEl.textContent = '';
+      const ok = await verifyAppPasscode(inp.value);
+      if (ok) {
+        unlockUi();
+      } else {
+        errEl.textContent = 'Incorrect passcode.';
+        inp.value = '';
+        inp.focus();
+      }
+    });
+    gate.querySelector('#authSwitchTokenBtn')?.addEventListener('click', () => renderGateStep('token'));
+    return;
+  }
+
+  // Default: GitHub Owner Token verification
+  gate.innerHTML = `
+    <form id="authTokenForm" class="auth-card">
+      <div class="auth-logo">${ROBOT_LOGO_SVG}</div>
+      <h1 class="auth-title">GAEO Private Access</h1>
+      <p class="auth-sub">Restricted exclusively to <strong>@Ricksmer</strong>. Sign in with your GitHub token to continue.</p>
+      <input id="authTokenInput" type="password" autocomplete="off" class="auth-input" placeholder="ghp_... or github_pat_..." required />
+      <div id="authErr" class="auth-err">${message}</div>
+      <button id="authSubmitBtn" type="submit" class="auth-btn">Verify Owner</button>
+    </form>
+  `;
+  const form = gate.querySelector('#authTokenForm');
+  const inp = gate.querySelector('#authTokenInput');
+  const errEl = gate.querySelector('#authErr');
+  const btn = gate.querySelector('#authSubmitBtn');
+  inp?.focus();
+
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errEl.textContent = '';
+    btn.disabled = true;
+    btn.textContent = 'Verifying...';
+    const res = await verifyOwnerGitHubToken(inp.value);
+    if (res.ok) {
+      unlockUi();
+      window.location.reload();
+    } else {
+      errEl.textContent = res.error;
+      btn.disabled = false;
+      btn.textContent = 'Verify Owner';
+      inp.focus();
+    }
+  });
+}
+
+export async function enforceOwnerGate() {
+  const existingToken = (localStorage.getItem(TOKEN_KEY) || '').trim();
+  const passcodeEnabled = hasAppPasscode();
+  const sessionUnlocked = sessionStorage.getItem(SESSION_UNLOCK_KEY) === '1';
+
+  if (!existingToken) {
+    document.body.classList.add('auth-locked');
+    renderGateStep('token');
+    return false;
+  }
+
+  // If verified token already exists in this tab session and passcode isn't waiting, fast-check
+  const cachedHash = localStorage.getItem(VERIFIED_HASH_KEY);
+  const currentHash = await sha256Hex(`${OWNER_LOGIN}:${existingToken}`);
+  const matchesCached = cachedHash === currentHash;
+
+  if (passcodeEnabled && !sessionUnlocked) {
+    document.body.classList.add('auth-locked');
+    renderGateStep('passcode');
+    // Verify GitHub token in background too so revoked/non-owner tokens can never bypass
+    verifyOwnerGitHubToken(existingToken).then((res) => {
+      if (!res.ok) {
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(VERIFIED_HASH_KEY);
+        document.body.classList.add('auth-locked');
+        renderGateStep('token', res.error);
+      }
+    });
+    return false;
+  }
+
+  if (matchesCached) {
+    unlockUi();
+    // Background online re-verification to revoke access immediately if token becomes invalid
+    if (navigator.onLine) {
+      verifyOwnerGitHubToken(existingToken).then((res) => {
+        if (!res.ok) {
+          localStorage.removeItem(TOKEN_KEY);
+          localStorage.removeItem(VERIFIED_HASH_KEY);
+          sessionStorage.removeItem(SESSION_UNLOCK_KEY);
+          document.body.classList.add('auth-locked');
+          renderGateStep('token', res.error);
+        }
+      });
+    }
+    return true;
+  }
+
+  // First time verifying an already-stored token against GitHub @Ricksmer
+  document.body.classList.add('auth-locked');
+  renderGateStep('checking');
+  const res = await verifyOwnerGitHubToken(existingToken);
+  if (res.ok) {
+    if (passcodeEnabled && !sessionUnlocked) {
+      renderGateStep('passcode');
+      return false;
+    }
+    unlockUi();
+    return true;
+  } else {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(VERIFIED_HASH_KEY);
+    renderGateStep('token', res.error);
+    return false;
+  }
+}

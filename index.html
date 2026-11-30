@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 
-<body>
+<body class="auth-locked">
   <div id="app" class="app-shell">
     <div id="drawerBackdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
 
@@ -31,11 +31,8 @@
               <rect x="51" y="24" width="7" height="17" rx="3.5" fill="#0d1419" stroke="currentColor" stroke-width="2.2" />
               <rect x="13" y="16" width="38" height="33" rx="11" fill="#0b1116" stroke="currentColor" stroke-width="2.5" />
               <rect x="17" y="20" width="30" height="25" rx="8" fill="#030507" />
-              <rect x="21" y="26" width="8.5" height="9" rx="3.5" fill="currentColor" />
-              <rect x="34.5" y="26" width="8.5" height="9" rx="3.5" fill="currentColor" />
-              <circle cx="28" cy="40.5" r="1.4" fill="#38bdf8" opacity="0.65" />
-              <circle cx="32" cy="40.5" r="1.6" fill="currentColor" />
-              <circle cx="36" cy="40.5" r="1.4" fill="#38bdf8" opacity="0.65" />
+              <rect x="21" y="27.5" width="8.5" height="10" rx="3.8" fill="currentColor" />
+              <rect x="34.5" y="27.5" width="8.5" height="10" rx="3.8" fill="currentColor" />
             </svg>
           </div>
           <div>
@@ -156,6 +153,13 @@
             </svg>
             <span id="scheduleToggleText" class="hide-sm">8 AM</span>
           </button>
+          <button id="lockAppBtn" class="icon-btn" title="Lock GAEO" aria-label="Lock GAEO">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+              stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+          </button>
           <button id="refreshChatBtn" class="icon-btn" title="Refresh" aria-label="Refresh messages">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
               stroke-linecap="round" stroke-linejoin="round">
@@ -200,11 +204,6 @@
                   <span class="gaeo-eyes">
                     <span class="gaeo-eye gaeo-eye-left"></span>
                     <span class="gaeo-eye gaeo-eye-right"></span>
-                  </span>
-                  <span class="gaeo-dots">
-                    <span class="gaeo-dot"></span>
-                    <span class="gaeo-dot main"></span>
-                    <span class="gaeo-dot"></span>
                   </span>
                 </span>
               </span>
@@ -333,11 +332,6 @@
               <span class="gaeo-eyes">
                 <span class="gaeo-eye gaeo-eye-left"></span>
                 <span class="gaeo-eye gaeo-eye-right"></span>
-              </span>
-              <span class="gaeo-dots">
-                <span class="gaeo-dot"></span>
-                <span class="gaeo-dot main"></span>
-                <span class="gaeo-dot"></span>
               </span>
             </span>
           </span>
@@ -573,6 +567,18 @@
           <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>.
         </p>
 
+        <div class="settings-divider"></div>
+
+        <label class="field-label" for="appPasscodeInput">Owner App Lock Passcode (optional extra PIN)</label>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input id="appPasscodeInput" type="password" class="text-input mono" style="flex:1;"
+            placeholder="Set a personal passcode (leave blank to clear)" autocomplete="new-password" />
+          <button id="savePasscodeBtn" type="button" class="secondary-btn compact">Set Lock</button>
+        </div>
+        <p class="field-hint">
+          GAEO already requires <strong>@Ricksmer</strong> GitHub verification on every device. Adding a passcode also locks this browser whenever you reopen or tap the lock icon.
+        </p>
+
         <div id="settingsStatus" class="settings-status"></div>
       </div>
       <div class="modal-footer">
@@ -683,8 +689,10 @@
         <button id="previewGoBtn" type="button" class="secondary-btn compact">Go &amp; Save</button>
       </div>
       <div id="previewStageWrap" class="preview-stage-wrap">
-        <iframe id="previewFrame" class="preview-frame" title="Live Desktop Preview"
-          sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+        <div id="previewScaleBox" class="preview-scale-box">
+          <iframe id="previewFrame" class="preview-frame" title="Live Desktop Preview"
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+        </div>
       </div>
       <div class="preview-foot-hint">
         If a host blocks embedded frames (<code>X-Frame-Options</code>), tap <strong>Open Tab</strong> and enable

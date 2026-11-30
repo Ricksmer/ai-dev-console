@@ -14,6 +14,7 @@ import {
 } from './mediaHelper.js';
 import { saveFileBlob, getFileBlob, deleteFileBlob, clearFileBlobs } from './fileStore.js';
 import { renderActualFile } from './fileViewer.js';
+import { enforceOwnerGate } from './authGate.js';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
@@ -208,12 +209,27 @@ function showStatus(text, durationMs = 3500) {
   }
 }
 
-function loadWorkspaceData() {
-  const repo = state.activeRepo;
+function loadWorkspaceData(allowLocalFallback = false) {
+  let repo = state.activeRepo;
+  let localArts = loadJson(STORAGE_KEYS.artifactsPrefix + repo, []);
+  if (allowLocalFallback && !localArts.length) {
+    for (const r of state.repos) {
+      if (r === repo) continue;
+      const otherArts = loadJson(STORAGE_KEYS.artifactsPrefix + r, []);
+      if (otherArts.length) {
+        repo = r;
+        state.activeRepo = r;
+        localStorage.setItem(STORAGE_KEYS.activeRepo, r);
+        els.artRepoSelect.value = r;
+        localArts = otherArts;
+        break;
+      }
+    }
+  }
   state.folders = loadJson(STORAGE_KEYS.foldersPrefix + repo, [...DEFAULT_FOLDERS]);
   if (!state.folders.includes('General')) state.folders.unshift('General');
 
-  state.artifacts = loadJson(STORAGE_KEYS.artifactsPrefix + repo, []);
+  state.artifacts = localArts;
   state.edges = loadJson(STORAGE_KEYS.edgesPrefix + repo, []);
 
   // Ensure every artifact has folder + coordinates
@@ -1664,15 +1680,34 @@ function edgeTargetDistance(a, b, adj) {
 }
 
 function centerViewportOnSphere() {
-  const vw = els.graphViewport.clientWidth || 900;
-  const vh = els.graphViewport.clientHeight || 620;
-  const n = Math.max(1, state.artifacts.length);
-  const fitZoom = vw < 600
-    ? Math.max(0.24, Math.min(0.58, 0.62 - n * 0.01))
-    : Math.max(0.32, Math.min(0.75, 0.78 - n * 0.008));
+  const vw = els.graphViewport.clientWidth || window.innerWidth || 900;
+  const vh = els.graphViewport.clientHeight || (window.innerHeight - 90) || 620;
+  const visible = getVisibleArtifacts();
+  const list = visible.length ? visible : state.artifacts;
+  if (!list.length) {
+    state.zoom = 0.6;
+    state.panX = Math.round(vw / 2 - GRAPH_CX * state.zoom);
+    state.panY = Math.round(vh / 2 - GRAPH_CY * state.zoom);
+    applyTransform();
+    return;
+  }
+
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const a of list) {
+    const size = nodeOrbSize(a);
+    if (a.x < minX) minX = a.x;
+    if (a.y < minY) minY = a.y;
+    if (a.x + size > maxX) maxX = a.x + size;
+    if (a.y + size > maxY) maxY = a.y + size;
+  }
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  const spanW = Math.max(260, maxX - minX + 180);
+  const spanH = Math.max(260, maxY - minY + 200);
+  const fitZoom = Math.max(0.18, Math.min(1.0, Math.min(vw / spanW, vh / spanH) * 0.92));
   state.zoom = Number(fitZoom.toFixed(2));
-  state.panX = Math.round(vw / 2 - GRAPH_CX * state.zoom);
-  state.panY = Math.round(vh / 2 - GRAPH_CY * state.zoom);
+  state.panX = Math.round(vw / 2 - cx * state.zoom);
+  state.panY = Math.round(vh / 2 - cy * state.zoom);
   applyTransform();
 }
 
@@ -2545,8 +2580,9 @@ async function syncVaultWithGitHub(mode = 'push') {
       throw new Error(`GitHub ${getRes.status}`);
     }
 
-    if (mode === 'pull' || (!state.artifacts.length && remoteData && Array.isArray(remoteData.artifacts) && remoteData.artifacts.length)) {
-      if (remoteData && Array.isArray(remoteData.artifacts)) {
+    const hasRemoteNodes = !!(remoteData && Array.isArray(remoteData.artifacts) && remoteData.artifacts.length > 0);
+    if (mode === 'pull' || (!state.artifacts.length && hasRemoteNodes)) {
+      if (hasRemoteNodes) {
         const localTs = Number(localStorage.getItem('devconsole_vault_ts_' + state.activeRepo) || 0);
         const remoteTs = Number(remoteData.updatedAt || 0);
         if (remoteTs > localTs || !state.artifacts.length) {
@@ -2561,8 +2597,8 @@ async function syncVaultWithGitHub(mode = 'push') {
           wakePhysics(1.0);
           showStatus(`Loaded ${state.artifacts.length} artifact(s) from ${state.syncRepo}`);
         }
-      } else if (mode === 'pull' && !state.artifacts.length) {
-        // Check if another configured workspace has synced artifacts so mobile users aren't stuck on an empty repo
+      } else if (!state.artifacts.length) {
+        // Active workspace is empty (or has an empty remote vault) — check other configured workspaces so nodes never seem "gone"
         for (const otherRepo of state.repos) {
           if (otherRepo === state.activeRepo) continue;
           const otherPath = vaultPathForRepo(otherRepo);
@@ -2586,13 +2622,20 @@ async function syncVaultWithGitHub(mode = 'push') {
                 renderAll();
                 centerViewportOnSphere();
                 wakePhysics(1.0);
-                showStatus(`Loaded ${state.artifacts.length} synced artifact(s) for ${otherRepo.split('/')[1] || otherRepo}`);
+                showStatus(`Loaded ${state.artifacts.length} synced artifact(s) from ${otherRepo.split('/')[1] || otherRepo}`);
                 break;
               }
             }
           }
         }
       }
+      return;
+    }
+
+    // Never overwrite or create an empty remote vault when tapping Sync on an empty workspace
+    if (!state.artifacts.length) {
+      await syncVaultWithGitHub('pull');
+      if (!state.artifacts.length) showStatus('No artifacts in this workspace yet — upload files or switch workspace.');
       return;
     }
 
@@ -2787,8 +2830,9 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 
+enforceOwnerGate();
 renderRepoSelect();
-loadWorkspaceData();
+loadWorkspaceData(true);
 if (state.token && navigator.onLine) {
   syncVaultWithGitHub('pull');
 }

@@ -1,9 +1,10 @@
-const CACHE_NAME = 'gaeo-v32';
+const CACHE_NAME = 'gaeo-v33';
 const APP_ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './authGate.js',
   './gaeoBuddy.js',
   './artifacts.html',
   './artifacts.css',

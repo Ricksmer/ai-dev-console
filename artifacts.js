@@ -994,12 +994,14 @@ function wireDetailActions(container) {
     const id = e.currentTarget.dataset.did;
     hideHoverCard(true);
     closeBottomSheet();
+    closeSidePanel();
     openFileViewer(id);
   });
   container.querySelector('.detail-edit-btn')?.addEventListener('click', (e) => {
     const id = e.currentTarget.dataset.did;
     hideHoverCard(true);
     closeBottomSheet();
+    closeSidePanel();
     openInspector(id);
   });
   container.querySelector('.detail-select-btn')?.addEventListener('click', (e) => {
@@ -1017,6 +1019,7 @@ function wireDetailActions(container) {
     const item = state.artifacts.find((a) => a.id === id);
     hideHoverCard(true);
     closeBottomSheet();
+    closeSidePanel();
     if (!item) return;
     openConfirm({
       title: `Delete "${item.name}"?`,
@@ -2830,7 +2833,13 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 
-enforceOwnerGate();
+enforceOwnerGate({
+  onUnlock: () => {
+    requestAnimationFrame(() => {
+      if (state.artifacts.length) centerViewportOnSphere();
+    });
+  }
+});
 renderRepoSelect();
 loadWorkspaceData(true);
 if (state.token && navigator.onLine) {

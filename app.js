@@ -576,6 +576,7 @@ async function pullSyncedArtifactsForRepo(repo) {
       if (Array.isArray(remote.edges)) saveJson('devconsole_edges_' + repo, remote.edges);
       localStorage.setItem('devconsole_vault_ts_' + repo, String(remoteTs || Date.now()));
       if (repo === state.activeRepo) loadArtifacts();
+      else updateArtifactsBadge();
     }
   } catch { /* vault not yet synced or locked */ }
 }
@@ -587,6 +588,7 @@ async function pullSyncedArtifacts() {
   for (const repo of ordered) {
     await pullSyncedArtifactsForRepo(repo);
   }
+  updateArtifactsBadge();
 }
 
 function saveArtifacts() {
@@ -596,7 +598,22 @@ function saveArtifacts() {
 }
 
 function updateArtifactsBadge() {
-  const activeCount = state.artifacts.filter((a) => a.enabled).length;
+  const contact = activeContactInfo();
+  let activeCount = 0;
+  if (contact.allProjects) {
+    const seen = new Set();
+    for (const repo of state.repos) {
+      const items = loadJson(STORAGE_KEYS.artifactsPrefix + repo, []);
+      for (const a of items) {
+        if (a?.enabled && !seen.has(a.id)) {
+          seen.add(a.id);
+          activeCount++;
+        }
+      }
+    }
+  } else {
+    activeCount = state.artifacts.filter((a) => a.enabled).length;
+  }
   els.artifactsBadgeText.textContent = activeCount > 0 ? `Artifacts (${activeCount})` : 'Artifacts';
   els.artifactsCountDot.textContent = String(activeCount);
   els.artifactsCountDot.classList.toggle('hidden', activeCount === 0);

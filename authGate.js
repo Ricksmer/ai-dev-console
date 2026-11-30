@@ -32,8 +32,17 @@ function fromHex(hex) {
 }
 
 async function sha256Hex(text) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(text || '')));
-  return toHex(buf);
+  const str = String(text || '');
+  if (typeof crypto !== 'undefined' && crypto.subtle) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+    return toHex(buf);
+  }
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
 }
 
 async function derivePasscodeHash(passcode, saltBytes) {
@@ -146,6 +155,7 @@ export function signOutAndWipeLocal() {
 }
 
 let overlayEl = null;
+let onUnlockCb = null;
 
 function ensureGateOverlay() {
   if (overlayEl) {
@@ -166,6 +176,9 @@ function unlockUi() {
   sessionStorage.setItem(SESSION_UNLOCK_KEY, '1');
   document.body.classList.remove('auth-locked');
   if (overlayEl) overlayEl.classList.add('hidden');
+  if (typeof onUnlockCb === 'function') {
+    try { onUnlockCb(); } catch { /* noop */ }
+  }
 }
 
 function renderGateStep(mode, message = '') {
@@ -248,7 +261,8 @@ function renderGateStep(mode, message = '') {
   });
 }
 
-export async function enforceOwnerGate() {
+export async function enforceOwnerGate(options = {}) {
+  if (typeof options?.onUnlock === 'function') onUnlockCb = options.onUnlock;
   const existingToken = (localStorage.getItem(TOKEN_KEY) || '').trim();
   const passcodeEnabled = hasAppPasscode();
   const sessionUnlocked = sessionStorage.getItem(SESSION_UNLOCK_KEY) === '1';

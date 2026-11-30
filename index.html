@@ -41,17 +41,9 @@
         </button>
       </div>
 
-      <div class="sidebar-repo">
-        <label for="repoSelect" class="micro-label">Workspace</label>
-        <div class="select-wrap">
-          <svg class="select-lead-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
-          </svg>
-          <select id="repoSelect" class="select-input has-lead"></select>
-          <svg class="select-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="6 9 12 15 18 9"></polyline>
-          </svg>
-        </div>
+      <div class="sidebar-leaders">
+        <span class="micro-label">Direct Line</span>
+        <div id="leaderList" class="leader-list"></div>
       </div>
 
       <button id="newChatBtn" class="primary-btn full-width">
@@ -157,8 +149,8 @@
               <circle cx="32" cy="32" r="3" fill="#38bdf8"/>
             </svg>
           </div>
-          <h2>GAEO</h2>
-          <p><strong>Ask</strong> for quick answers, <strong>Plan</strong> before building, or switch to <strong>Agent</strong> to edit code and open Pull Requests.</p>
+          <h2 id="emptyHeading">GAEO</h2>
+          <p id="emptySubtext">Your personal assistant across every project. <strong>Ask</strong> for quick answers, <strong>Plan</strong> before building, or use <strong>Agent</strong> for full code &amp; PR execution.</p>
           <div class="quick-grid">
             <button class="quick-card" data-prompt="Summarize the current features, folder structure, and tech stack of this repository in plain English.">
               <div class="quick-icon">

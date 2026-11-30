@@ -4,10 +4,10 @@ const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
   repos: 'devconsole_repos',
   activeRepo: 'devconsole_active_repo',
+  activeContact: 'devconsole_active_contact',
   syncRepo: 'devconsole_sync_repo',
   vaultPass: 'devconsole_vault_pass',
   model: 'devconsole_model',
-  role: 'devconsole_role',
   mode: 'devconsole_mode',
   fastProvider: 'devconsole_fast_provider',
   fastKey: 'devconsole_fast_key',
@@ -17,7 +17,7 @@ const STORAGE_KEYS = {
   outbox: 'devconsole_outbox'
 };
 
-const DEFAULT_REPOS = ['Ricksmer/Klaro-Cabatingan-Ricksmer-G1'];
+const DEFAULT_REPOS = ['Ricksmer/Klaro-Cabatingan-Ricksmer-G1', 'Ricksmer/gitutor-agent'];
 const DEFAULT_SYNC_REPO = 'Ricksmer/gitutor-agent';
 
 const MODEL_LABELS = {
@@ -30,9 +30,23 @@ const MODEL_LABELS = {
   'gemini/gemini-2.5-flash': 'Gemini 2.5 Flash'
 };
 
-const GAEO_PERSONA = 'You are GAEO, Ricksmer\'s personal AI assistant with full visibility across all of his projects and floors (including Klaro and GITutor). Be concise, practical, proactive, and speak naturally in plain English.';
+const GAEO_PERSONA = 'You are GAEO, Ricksmer\'s personal AI assistant and chief of staff with full visibility across every project and floor. You coordinate his project managers, summarize cross-project status, plan work, and speak concisely in plain English.';
+
+function projectDisplayName(repo) {
+  const leaf = (repo || '').split('/')[1] || repo || 'Project';
+  if (/klaro/i.test(leaf)) return 'Klaro';
+  if (/gitutor/i.test(leaf)) return 'GITutor';
+  return leaf.replace(/[-_]+/g, ' ');
+}
+
+function managerPersonaFor(repo) {
+  const proj = projectDisplayName(repo);
+  return `You are the ${proj} Manager — the dedicated floor boss for the ${proj} project (${repo}), reporting to Ricksmer and GAEO. You own this project's architecture, backlog, code quality, and Pull Requests. Stay strictly focused on ${proj} and speak concisely in plain English.`;
+}
 
 const ICONS = {
+  gaeo: '<svg width="15" height="15" viewBox="0 0 64 64" fill="none"><path d="M 46 21 A 18 18 0 1 0 50 32 L 34 32" stroke="currentColor" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="46" cy="21" r="3.5" fill="currentColor"/><circle cx="32" cy="32" r="3" fill="#38bdf8"/></svg>',
+  manager: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>',
   copy: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>',
   check: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>',
   pr: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="3"></circle><circle cx="6" cy="6" r="3"></circle><path d="M13 6h3a2 2 0 0 1 2 2v7"></path><line x1="6" y1="9" x2="6" y2="21"></line></svg>',
@@ -51,6 +65,8 @@ const state = {
   token: localStorage.getItem(STORAGE_KEYS.token) || '',
   repos: loadJson(STORAGE_KEYS.repos, DEFAULT_REPOS),
   activeRepo: localStorage.getItem(STORAGE_KEYS.activeRepo) || DEFAULT_REPOS[0],
+  // 'gaeo' (Personal Assistant across all floors) OR 'manager:<owner/repo>' (dedicated floor manager)
+  activeContact: localStorage.getItem(STORAGE_KEYS.activeContact) || 'gaeo',
   syncRepo: localStorage.getItem(STORAGE_KEYS.syncRepo) || DEFAULT_SYNC_REPO,
   vaultPass: localStorage.getItem(STORAGE_KEYS.vaultPass) || '',
   repoVisibility: {},
@@ -73,7 +89,7 @@ const els = {
   drawerBackdrop: document.getElementById('drawerBackdrop'),
   menuBtn: document.getElementById('menuBtn'),
   closeSidebarBtn: document.getElementById('closeSidebarBtn'),
-  repoSelect: document.getElementById('repoSelect'),
+  leaderList: document.getElementById('leaderList'),
   newChatBtn: document.getElementById('newChatBtn'),
   refreshThreadsBtn: document.getElementById('refreshThreadsBtn'),
   threadList: document.getElementById('threadList'),
@@ -82,6 +98,8 @@ const els = {
   openSettingsBtn: document.getElementById('openSettingsBtn'),
   chatTitle: document.getElementById('chatTitle'),
   chatSubtitle: document.getElementById('chatSubtitle'),
+  emptyHeading: document.getElementById('emptyHeading'),
+  emptySubtext: document.getElementById('emptySubtext'),
   openArtifactsBtn: document.getElementById('openArtifactsBtn'),
   artifactsBadgeText: document.getElementById('artifactsBadgeText'),
   scheduleToggleBtn: document.getElementById('scheduleToggleBtn'),
@@ -157,6 +175,7 @@ function stripInternalTags(text) {
     .replace(/^\/(oc|opencode)\s+/i, '')
     .replace(/^###\s*OpenCode Summary\s*\(`[^`]+`\)\s*/i, '')
     .replace(/^###\s*Gaeo(?:\s*\([^)]+\))?\s*\(`[^`]+`\)\s*/i, '')
+    .replace(/^###\s*[^\n`]+Manager\s*\(`[^`]+`\)\s*/i, '')
     .trim();
 }
 
@@ -168,8 +187,48 @@ function extractModelFromText(text) {
   return null;
 }
 
-function extractRoleFromText() {
-  return 'GAEO';
+function isGaeoContact() {
+  return state.activeContact === 'gaeo';
+}
+
+function activeContactInfo() {
+  if (isGaeoContact()) {
+    return {
+      id: 'gaeo',
+      roleTag: 'gaeo',
+      name: 'GAEO',
+      subtitle: 'Personal Assistant · All Floors',
+      repo: state.activeRepo,
+      persona: GAEO_PERSONA,
+      allProjects: true
+    };
+  }
+  const repo = state.activeContact.replace(/^manager:/, '') || state.activeRepo;
+  const proj = projectDisplayName(repo);
+  return {
+    id: `manager:${repo}`,
+    roleTag: 'manager',
+    name: `${proj} Manager`,
+    subtitle: `Floor Manager · ${repo}`,
+    repo,
+    persona: managerPersonaFor(repo),
+    allProjects: false
+  };
+}
+
+function fastChatStorageKey() {
+  const c = activeContactInfo();
+  return STORAGE_KEYS.fastChatPrefix + c.id;
+}
+
+function extractRoleFromText(text) {
+  const m = String(text ?? '').match(/\[role:([a-z]+)\]/i);
+  if (m) {
+    const r = m[1].toLowerCase();
+    if (r === 'manager') return `${projectDisplayName(state.activeRepo)} Manager`;
+    if (r === 'gaeo') return 'GAEO';
+  }
+  return activeContactInfo().name;
 }
 
 function extractPrRefs(text, fallbackRepo) {
@@ -356,13 +415,18 @@ function compileArtifactsForRepo(repo, maxChars = 8000) {
 }
 
 function compileActiveArtifacts(maxChars = 12000) {
-  // Primary workspace first, followed by artifacts from every other configured project/floor
-  const ordered = [state.activeRepo, ...state.repos.filter((r) => r !== state.activeRepo)];
+  const contact = activeContactInfo();
+  // GAEO sees artifacts across ALL projects/floors; a Floor Manager focuses strictly on its own project
+  const ordered = contact.allProjects
+    ? [state.activeRepo, ...state.repos.filter((r) => r !== state.activeRepo)]
+    : [contact.repo];
   let out = '';
   for (const repo of ordered) {
     const remaining = maxChars - out.length;
     if (remaining < 400) break;
-    const budget = repo === state.activeRepo ? Math.min(remaining, Math.floor(maxChars * 0.65)) : Math.min(remaining, 3500);
+    const budget = ordered.length === 1
+      ? remaining
+      : (repo === state.activeRepo ? Math.min(remaining, Math.floor(maxChars * 0.65)) : Math.min(remaining, 3500));
     const section = compileArtifactsForRepo(repo, budget);
     if (section) out += (out ? '\n\n' : '') + section;
   }
@@ -446,28 +510,34 @@ function updateModeUi() {
   const isAsk = state.mode === 'ask';
   const isPlan = state.mode === 'plan';
   const isAgent = state.mode === 'agent';
+  const contact = activeContactInfo();
 
   els.modeAskBtn.classList.toggle('active', isAsk);
   els.modePlanBtn.classList.toggle('active', isPlan);
   els.modeAgentBtn.classList.toggle('active', isAgent);
   els.cloudModelPill.classList.toggle('hidden', isAsk || (isPlan && !!state.fastKey));
 
+  els.emptyHeading.textContent = contact.name;
+  els.emptySubtext.innerHTML = contact.allProjects
+    ? 'Your personal assistant across every project &amp; floor. <strong>Ask</strong> for quick answers, <strong>Plan</strong> before building, or use <strong>Agent</strong> to execute.'
+    : `Dedicated manager for <strong>${escapeHtml(projectDisplayName(contact.repo))}</strong>. <strong>Ask</strong> questions, <strong>Plan</strong> tasks, or switch to <strong>Agent</strong> to edit code and open Pull Requests.`;
+
   if (isAsk || isPlan) {
     state.activeThread = null;
     stopPolling();
-    state.fastMessages = loadJson(STORAGE_KEYS.fastChatPrefix + state.activeRepo, []);
-    els.chatTitle.textContent = isPlan ? 'Plan' : 'Ask';
+    state.fastMessages = loadJson(fastChatStorageKey(), []);
+    els.chatTitle.textContent = `${contact.name} · ${isPlan ? 'Plan' : 'Ask'}`;
     const engineLabel = state.fastKey
       ? (state.fastProvider === 'gemini' ? 'Gemini 2.5 Flash' : 'Llama 3.3 70B')
       : (isPlan ? 'Cloud Planner' : 'Add Ask key in Settings');
-    els.chatSubtitle.textContent = `${state.activeRepo.split('/')[1] || state.activeRepo} · ${engineLabel}`;
+    els.chatSubtitle.textContent = `${contact.subtitle} · ${engineLabel}`;
     els.scheduleToggleBtn.classList.add('hidden');
     renderThreads();
     renderMessages();
   } else {
     if (!state.activeThread) {
-      els.chatTitle.textContent = 'New Chat';
-      els.chatSubtitle.textContent = `${state.activeRepo.split('/')[1] || state.activeRepo} · GAEO`;
+      els.chatTitle.textContent = `New Chat · ${contact.name}`;
+      els.chatSubtitle.textContent = contact.subtitle;
     }
     updateScheduleButton();
     renderMessages();
@@ -498,22 +568,78 @@ function updateNetworkUi() {
 }
 
 function updatePlaceholder() {
+  const contact = activeContactInfo();
   if (state.mode === 'ask') {
-    els.promptInput.placeholder = 'Ask GAEO anything across your projects...';
+    els.promptInput.placeholder = contact.allProjects
+      ? 'Ask GAEO anything across all your projects...'
+      : `Ask ${contact.name} about ${projectDisplayName(contact.repo)}...`;
   } else if (state.mode === 'plan') {
-    els.promptInput.placeholder = 'Describe what to plan with GAEO...';
+    els.promptInput.placeholder = `Plan with ${contact.name}...`;
   } else {
-    els.promptInput.placeholder = 'Instruct GAEO (full repo & PR access)...';
+    els.promptInput.placeholder = `Instruct ${contact.name} (full repo & PR access)...`;
   }
 }
 
 function renderRepoSelect() {
   if (!state.repos.length) state.repos = [...DEFAULT_REPOS];
   if (!state.repos.includes(state.activeRepo)) state.activeRepo = state.repos[0];
-  els.repoSelect.innerHTML = state.repos
-    .map((r) => `<option value="${escapeHtml(r)}">${escapeHtml(r.split('/')[1] || r)}</option>`)
-    .join('');
-  els.repoSelect.value = state.activeRepo;
+
+  // Validate activeContact still matches gaeo or one of the configured repos
+  if (state.activeContact !== 'gaeo') {
+    const r = state.activeContact.replace(/^manager:/, '');
+    if (!state.repos.includes(r)) state.activeContact = 'gaeo';
+  }
+
+  const leaders = [
+    {
+      id: 'gaeo',
+      name: 'GAEO',
+      role: 'Personal Assistant · All Floors',
+      isManager: false
+    },
+    ...state.repos.map((repo) => ({
+      id: `manager:${repo}`,
+      name: `${projectDisplayName(repo)} Manager`,
+      role: `Floor Boss · ${repo.split('/')[1] || repo}`,
+      repo,
+      isManager: true
+    }))
+  ];
+
+  els.leaderList.innerHTML = leaders.map((l) => {
+    const active = state.activeContact === l.id ? 'active' : '';
+    const cls = l.isManager ? 'manager-item' : 'gaeo-item';
+    return `
+      <button type="button" class="leader-item ${cls} ${active}" data-contact="${escapeHtml(l.id)}">
+        <div class="leader-avatar">${l.isManager ? ICONS.manager : ICONS.gaeo}</div>
+        <div class="leader-info">
+          <div class="leader-name">${escapeHtml(l.name)}</div>
+          <div class="leader-role">${escapeHtml(l.role)}</div>
+        </div>
+      </button>
+    `;
+  }).join('');
+
+  els.leaderList.querySelectorAll('.leader-item').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.contact;
+      state.activeContact = next;
+      localStorage.setItem(STORAGE_KEYS.activeContact, next);
+      if (next.startsWith('manager:')) {
+        const targetRepo = next.replace(/^manager:/, '');
+        if (targetRepo && targetRepo !== state.activeRepo) {
+          state.activeRepo = targetRepo;
+          localStorage.setItem(STORAGE_KEYS.activeRepo, targetRepo);
+          state.threads = [];
+        }
+      }
+      renderRepoSelect();
+      loadArtifacts();
+      pullSyncedArtifacts();
+      startNewChat();
+      loadThreads();
+    });
+  });
 }
 
 function renderThreads() {
@@ -614,12 +740,13 @@ function startNewChat() {
   stopPolling();
   if (isDirectMode()) {
     state.fastMessages = [];
-    saveJson(STORAGE_KEYS.fastChatPrefix + state.activeRepo, []);
+    saveJson(fastChatStorageKey(), []);
   } else {
     state.activeThread = null;
     state.messages = [];
   }
   updateModeUi();
+  updatePlaceholder();
   closeDrawer();
   els.promptInput.focus();
 }
@@ -696,7 +823,7 @@ function renderMessages() {
       .map((ref) => `<div class="pr-card" data-pr-repo="${escapeHtml(ref.repo)}" data-pr="${ref.number}">Loading Pull Request #${ref.number}...</div>`)
       .join('');
 
-    const senderName = m.role === 'assistant' ? (roleLabel || 'Gaeo') : 'You';
+    const senderName = m.role === 'assistant' ? (roleLabel || 'GAEO') : 'You';
     const showRunPlan = m.role === 'assistant' && m.isPlan;
 
     return `
@@ -802,11 +929,15 @@ async function hydratePrCard(card, repo, prNumber) {
 
 // ---------- Fast Direct Chat (1-4s) ----------
 
-async function fetchAllProjectsBrief() {
+async function fetchProjectsBriefForContact(contact) {
   if (!navigator.onLine) return '';
-  const ordered = [state.activeRepo, ...state.repos.filter((r) => r !== state.activeRepo)].slice(0, 4);
+  const ordered = contact.allProjects
+    ? [state.activeRepo, ...state.repos.filter((r) => r !== state.activeRepo)].slice(0, 4)
+    : [contact.repo];
   const briefs = await Promise.all(ordered.map(async (repo) => {
-    const label = repo === state.activeRepo ? `${repo} (active floor)` : `${repo} (other floor)`;
+    const label = contact.allProjects
+      ? (repo === state.activeRepo ? `${projectDisplayName(repo)} (${repo} — active floor)` : `${projectDisplayName(repo)} (${repo})`)
+      : `${projectDisplayName(repo)} (${repo})`;
     try {
       const [readmeRes, treeRes] = await Promise.all([
         ghFetch(`/repos/${repo}/readme`).catch(() => null),
@@ -815,7 +946,7 @@ async function fetchAllProjectsBrief() {
       const files = Array.isArray(treeRes) ? treeRes.map((f) => `${f.name}${f.type === 'dir' ? '/' : ''}`).join(', ') : '';
       let readme = '';
       if (readmeRes?.content) {
-        const limit = repo === state.activeRepo ? 3200 : 1200;
+        const limit = ordered.length === 1 || repo === state.activeRepo ? 3200 : 1200;
         readme = atob(readmeRes.content.replace(/\n/g, '')).slice(0, limit);
       }
       return `Project: ${label}\nFiles: ${files}\nREADME:\n${readme}`;
@@ -827,6 +958,7 @@ async function fetchAllProjectsBrief() {
 }
 
 async function sendDirectPrompt(trimmed, modeKind) {
+  const contact = activeContactInfo();
   if (!state.fastKey) {
     if (modeKind === 'plan' && state.token) {
       state.mode = 'agent';
@@ -847,24 +979,24 @@ async function sendDirectPrompt(trimmed, modeKind) {
   const isPlan = modeKind === 'plan';
   const userMsg = { id: 'f-' + Date.now(), role: 'user', body: trimmed, created_at: new Date().toISOString() };
   state.fastMessages.push(userMsg);
-  saveJson(STORAGE_KEYS.fastChatPrefix + state.activeRepo, state.fastMessages);
+  saveJson(fastChatStorageKey(), state.fastMessages);
   renderMessages();
 
   els.sendBtn.disabled = true;
-  setCloudStatus(isPlan ? 'GAEO is drafting a plan...' : 'GAEO is thinking...');
+  setCloudStatus(isPlan ? `${contact.name} is drafting a plan...` : `${contact.name} is thinking...`);
 
   try {
-    const allProjectsBrief = await fetchAllProjectsBrief();
+    const projectsBrief = await fetchProjectsBriefForContact(contact);
     const artifactsBlock = compileActiveArtifacts(14000);
     const modeInstruction = isPlan
       ? 'You are in PLAN mode (do not write full code dumps). Produce a crisp, actionable implementation plan with: 1) Goal, 2) Exact files to create or update, 3) Step-by-step tasks, 4) Edge cases & how to test.'
-      : 'You are in ASK mode (quick, read-only personal assistant Q&A across all of Ricksmer\'s projects). Answer clearly and concisely. If he asks to edit files or open a PR, mention he can switch to Agent mode.';
+      : 'You are in ASK mode (quick, read-only Q&A). Answer clearly and concisely. If Ricksmer asks to edit files or open a PR, mention he can switch to Agent mode.';
 
     const systemPrompt = [
-      GAEO_PERSONA,
+      contact.persona,
       modeInstruction,
-      allProjectsBrief,
-      artifactsBlock ? `Uploaded Context Artifacts (across workspaces):\n${artifactsBlock}` : ''
+      projectsBrief,
+      artifactsBlock ? `Uploaded Context Artifacts:\n${artifactsBlock}` : ''
     ].filter(Boolean).join('\n\n');
 
     const recent = state.fastMessages.slice(-10).map((m) => ({
@@ -914,13 +1046,13 @@ async function sendDirectPrompt(trimmed, modeKind) {
     state.fastMessages.push({
       id: 'fa-' + Date.now(),
       role: 'assistant',
-      senderRole: 'GAEO',
+      senderRole: contact.name,
       model: modelTag,
       isPlan,
       body: replyText,
       created_at: new Date().toISOString()
     });
-    saveJson(STORAGE_KEYS.fastChatPrefix + state.activeRepo, state.fastMessages);
+    saveJson(fastChatStorageKey(), state.fastMessages);
     renderMessages();
   } catch (err) {
     alert(`${isPlan ? 'Plan' : 'Ask'} error: ${err.message}`);
@@ -946,14 +1078,17 @@ async function sendPrompt(text, opts = {}) {
     return;
   }
 
-  const repo = opts.repo || state.activeRepo;
+  const contact = activeContactInfo();
+  const repo = opts.repo || contact.repo || state.activeRepo;
   const model = opts.model || state.model;
+  const roleTag = opts.role || contact.roleTag;
   const issueNumber = opts.issueNumber !== undefined ? opts.issueNumber : (state.activeThread?.number ?? null);
 
   if (!navigator.onLine) {
     state.outbox.push({
       id: 'q-' + Date.now(),
       repo,
+      role: roleTag,
       issueNumber,
       model,
       text: trimmed,
@@ -971,13 +1106,13 @@ async function sendPrompt(text, opts = {}) {
   const artifactSection = artifactsText
     ? `\n\n<context_artifacts>\n${artifactsText}\n</context_artifacts>`
     : '';
-  const payloadBody = `/oc [role:gaeo] [model:${model}]\n${trimmed}${artifactSection}`;
+  const payloadBody = `/oc [role:${roleTag}] [model:${model}]\n${trimmed}${artifactSection}`;
 
   const hadActiveArtifacts = !canEmbedArtifacts && state.artifacts.some((a) => a.enabled);
   setCloudStatus(
     hadActiveArtifacts
-      ? 'Sending to GAEO (artifacts kept private — public repo)...'
-      : `Sending to GAEO (${MODEL_LABELS[model] || model})...`
+      ? `Sending to ${contact.name} (artifacts kept private — public repo)...`
+      : `Sending to ${contact.name} (${MODEL_LABELS[model] || model})...`
   );
   els.sendBtn.disabled = true;
 
@@ -1049,8 +1184,9 @@ function stopPolling() {
 function startPollingForReply(issue, afterCommentId, model) {
   stopPolling();
   const startedAt = Date.now();
+  const contactName = activeContactInfo().name;
   const modelName = MODEL_LABELS[model] || model;
-  setCloudStatus(`Waiting for GAEO (${modelName})...`);
+  setCloudStatus(`Waiting for ${contactName} (${modelName})...`);
 
   state.pollTimer = setInterval(async () => {
     if (!navigator.onLine || state.activeThread?.number !== issue.number) return;
@@ -1070,9 +1206,9 @@ function startPollingForReply(issue, afterCommentId, model) {
       const latestRun = runsData?.workflow_runs?.[0];
       if (latestRun) {
         if (latestRun.status === 'queued') {
-          setCloudStatus(`Queued (GAEO · ${modelName})...`, latestRun.html_url);
+          setCloudStatus(`Queued (${contactName} · ${modelName})...`, latestRun.html_url);
         } else if (latestRun.status === 'in_progress') {
-          setCloudStatus(`GAEO is working (${modelName})...`, latestRun.html_url);
+          setCloudStatus(`${contactName} is working (${modelName})...`, latestRun.html_url);
         }
       }
 
@@ -1324,16 +1460,6 @@ els.artifactFileInput.addEventListener('change', async () => {
   }
   els.artifactFileInput.value = '';
   saveArtifacts();
-});
-
-els.repoSelect.addEventListener('change', () => {
-  state.activeRepo = els.repoSelect.value;
-  localStorage.setItem(STORAGE_KEYS.activeRepo, state.activeRepo);
-  state.threads = [];
-  loadArtifacts();
-  pullSyncedArtifacts();
-  startNewChat();
-  loadThreads();
 });
 
 els.modelSelect.value = state.model;

@@ -1763,7 +1763,7 @@ function updateGraphPositionsInPlace() {
   els.edgesGroup.querySelectorAll('.edge-group').forEach((g) => {
     const a = byId.get(g.dataset.from);
     const b = byId.get(g.dataset.to);
-    if (!a || !b) continue;
+    if (!a || !b) return;
     const rA = nodeOrbSize(a) / 2;
     const rB = nodeOrbSize(b) / 2;
     const x1 = a.x + rA;

@@ -449,21 +449,34 @@ function renderFolderTree() {
   });
 }
 
-// ---------- Center: Glowing Orb Node Graph ----------
+// ---------- Center: Double-Ring Flat Medallion Graph & Weighted Network ----------
+
+const CAT_ICONS = {
+  doc: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="13" y2="17"></line></svg>',
+  sheet: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="3" y1="15" x2="21" y2="15"></line><line x1="9" y1="3" x2="9" y2="21"></line></svg>',
+  slide: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>',
+  media: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>',
+  video: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>',
+  note: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>'
+};
 
 function nodeCategory(a) {
   const ext = fileExt(a.name);
   if (a.mediaType === 'image' || a.mediaType === 'svg' || a.mediaType === 'video' ||
       ['png','jpg','jpeg','webp','gif','svg','bmp','avif','heic','mp4','webm','mov','m4v'].includes(ext)) {
-    return { key: 'media', label: a.mediaType === 'video' ? 'Video' : (a.mediaType === 'svg' ? 'SVG' : 'Photo'), color: '#e879f9' };
+    const isVid = a.mediaType === 'video' || ['mp4','webm','mov','m4v'].includes(ext);
+    return { key: 'media', icon: isVid ? CAT_ICONS.video : CAT_ICONS.media, label: isVid ? 'Video' : (a.mediaType === 'svg' ? 'SVG' : 'Photo'), color: '#d946ef' };
   }
   if (['xls', 'xlsx', 'csv', 'tsv'].includes(ext)) {
-    return { key: 'sheet', label: 'Spreadsheet', color: '#38bdf8' };
+    return { key: 'sheet', icon: CAT_ICONS.sheet, label: 'Spreadsheet', color: '#0ea5e9' };
   }
   if (['ppt', 'pptx'].includes(ext)) {
-    return { key: 'slide', label: 'Slides', color: '#fbbf24' };
+    return { key: 'slide', icon: CAT_ICONS.slide, label: 'Slides', color: '#f97316' };
   }
-  return { key: 'doc', label: ext === 'pdf' ? 'PDF Document' : 'Document', color: '#b8ff3b' };
+  if (!a.name.includes('.') || ext === 'txt' || ext === 'note') {
+    return { key: 'note', icon: CAT_ICONS.note, label: 'Note', color: '#6366f1' };
+  }
+  return { key: 'doc', icon: CAT_ICONS.doc, label: ext === 'pdf' ? 'PDF Document' : 'Document', color: '#22c55e' };
 }
 
 function nodeLinkCount(id) {
@@ -472,8 +485,8 @@ function nodeLinkCount(id) {
 
 function nodeOrbSize(a) {
   const links = nodeLinkCount(a.id);
-  const base = a.enabled ? 50 : 44;
-  return Math.min(86, base + links * 8);
+  const base = a.enabled ? 46 : 40;
+  return Math.min(88, base + links * 9);
 }
 
 function nodeRelevanceLabel(a, links) {
@@ -489,6 +502,26 @@ function applyTransform() {
   els.zoomReadout.textContent = `${Math.round(state.zoom * 100)}%`;
 }
 
+function setGraphHoverFocus(nodeId) {
+  const connectedNodes = new Set();
+  if (nodeId) {
+    connectedNodes.add(nodeId);
+    for (const e of state.edges) {
+      if (e.from === nodeId) connectedNodes.add(e.to);
+      else if (e.to === nodeId) connectedNodes.add(e.from);
+    }
+  }
+  els.nodesLayer.querySelectorAll('.graph-node').forEach((el) => {
+    const nid = el.dataset.nodeId;
+    el.classList.toggle('dimmed', !!nodeId && !connectedNodes.has(nid));
+  });
+  els.edgesGroup.querySelectorAll('.edge-group').forEach((g) => {
+    const isLinked = !!nodeId && (g.dataset.from === nodeId || g.dataset.to === nodeId);
+    g.classList.toggle('highlighted', isLinked);
+    g.classList.toggle('dimmed', !!nodeId && !isLinked);
+  });
+}
+
 function renderGraph() {
   els.graphEmpty.classList.toggle('hidden', state.artifacts.length > 0);
   renderEdges();
@@ -499,21 +532,23 @@ function renderGraph() {
     const src = state.connectSourceId === a.id ? 'connect-source' : '';
     const dis = !a.enabled ? 'disabled-node' : '';
     const connCount = nodeLinkCount(a.id);
+    const hubCls = connCount >= 3 ? 'is-hub' : '';
     const cat = nodeCategory(a);
     const size = nodeOrbSize(a);
     const ext = fileExt(a.name).toUpperCase().slice(0, 4);
+    const badgeText = connCount > 0 ? String(connCount) : ext;
     const innerVisual = a.mediaDataUrl
       ? `<img src="${escapeHtml(a.mediaDataUrl)}" alt="${escapeHtml(a.name)}" />`
-      : `<span class="orb-ext">${escapeHtml(ext)}</span>`;
+      : cat.icon;
 
     return `
-      <div class="graph-node orb-node cat-${cat.key} ${sel} ${src} ${dis}" data-node-id="${escapeHtml(a.id)}" style="left:${a.x}px;top:${a.y}px;">
+      <div class="graph-node orb-node cat-${cat.key} ${hubCls} ${sel} ${src} ${dis}" data-node-id="${escapeHtml(a.id)}" style="left:${a.x}px;top:${a.y}px;">
         <div class="orb-shell" style="width:${size}px;height:${size}px;">
           <div class="orb-sphere ${a.mediaType === 'svg' ? 'is-svg' : ''}">
             ${innerVisual}
           </div>
           ${isChecked ? `<button type="button" class="orb-check-badge" data-toggle-select="${escapeHtml(a.id)}" title="Deselect">${ICONS.check}</button>` : ''}
-          ${connCount > 0 ? `<span class="orb-count-pill" title="${connCount} link${connCount === 1 ? '' : 's'}">${connCount}</span>` : ''}
+          <span class="orb-mini-badge" title="${connCount > 0 ? `${connCount} link(s)` : ext}">${escapeHtml(badgeText)}</span>
         </div>
         <div class="orb-label">${escapeHtml(a.name)}</div>
       </div>
@@ -537,48 +572,68 @@ function renderGraph() {
 
 function renderEdges() {
   const byId = new Map(state.artifacts.map((a) => [a.id, a]));
+  const defs = [];
   const parts = [];
 
-  for (const edge of state.edges) {
+  for (let i = 0; i < state.edges.length; i++) {
+    const edge = state.edges[i];
     const a = byId.get(edge.from);
     const b = byId.get(edge.to);
     if (!a || !b) continue;
 
     const rA = nodeOrbSize(a) / 2;
     const rB = nodeOrbSize(b) / 2;
-    const labelOffsetA = Math.max(rA, 63);
-    const labelOffsetB = Math.max(rB, 63);
-    const x1 = a.x + labelOffsetA;
+    // .graph-node.orb-node has width 136px, orb-shell centered horizontally at x + 68
+    const x1 = a.x + 68;
     const y1 = a.y + rA;
-    const x2 = b.x + labelOffsetB;
+    const x2 = b.x + 68;
     const y2 = b.y + rB;
 
     const dx = x2 - x1;
     const dy = y2 - y1;
     const dist = Math.hypot(dx, dy) || 1;
-    const padStart = Math.min(rA + 8, dist / 3);
-    const padEnd = Math.min(rB + 12, dist / 2.4);
+    const padStart = Math.min(rA + 4, dist / 3);
+    const padEnd = Math.min(rB + 4, dist / 3);
     const sx = x1 + (dx / dist) * padStart;
     const sy = y1 + (dy / dist) * padStart;
     const ex = x2 - (dx / dist) * padEnd;
     const ey = y2 - (dy / dist) * padEnd;
 
+    // Weight connection thickness & prominence by combined node relevance (like hub-to-hub highways vs delicate strands)
+    const combinedLinks = nodeLinkCount(a.id) + nodeLinkCount(b.id);
+    const isStrong = combinedLinks >= 5 || /references|depends|core/i.test(edge.label || '');
+    const strokeW = Math.min(4.2, 1.15 + Math.max(0, combinedLinks - 2) * 0.42);
+    const catA = nodeCategory(a);
+    const catB = nodeCategory(b);
+    const gradId = `eg-${i}-${edge.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+
+    defs.push(`
+      <linearGradient id="${gradId}" gradientUnits="userSpaceOnUse" x1="${sx.toFixed(1)}" y1="${sy.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}">
+        <stop offset="0%" stop-color="${catA.color}" stop-opacity="${isStrong ? '0.88' : '0.42'}" />
+        <stop offset="100%" stop-color="${catB.color}" stop-opacity="${isStrong ? '0.88' : '0.42'}" />
+      </linearGradient>
+    `);
+
     const mx = (sx + ex) / 2;
-    const my = (sy + ey) / 2 - Math.min(34, dist * 0.12);
-    const d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
-    const label = (edge.label || 'relates to').slice(0, 24);
-    const labelW = Math.max(54, label.length * 6.5 + 16);
+    const my = (sy + ey) / 2;
+    const label = (edge.label || 'relates to').slice(0, 22);
+    const labelW = Math.max(46, label.length * 6 + 14);
 
     parts.push(`
-      <g data-edge-id="${escapeHtml(edge.id)}">
-        <path class="edge-path" d="${d}" marker-end="url(#arrowHead)" data-edge-hit="${escapeHtml(edge.id)}" />
-        <rect class="edge-label-bg" x="${(mx - labelW / 2).toFixed(1)}" y="${(my - 11).toFixed(1)}" width="${labelW}" height="22" data-edge-hit="${escapeHtml(edge.id)}" />
-        <text class="edge-label-text" x="${mx.toFixed(1)}" y="${my.toFixed(1)}">${escapeHtml(label)}</text>
+      <g class="edge-group" data-edge-id="${escapeHtml(edge.id)}" data-from="${escapeHtml(a.id)}" data-to="${escapeHtml(b.id)}">
+        <line class="edge-path" x1="${sx.toFixed(1)}" y1="${sy.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}"
+          stroke="url(#${gradId})" stroke-width="${strokeW.toFixed(2)}" data-edge-hit="${escapeHtml(edge.id)}" />
+        <circle class="edge-endpoint-dot" cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${isStrong ? 3 : 2.2}" fill="${catA.color}" />
+        <circle class="edge-endpoint-dot" cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="${isStrong ? 3 : 2.2}" fill="${catB.color}" />
+        <g class="edge-label-wrap">
+          <rect class="edge-label-bg" x="${(mx - labelW / 2).toFixed(1)}" y="${(my - 9.5).toFixed(1)}" width="${labelW}" height="19" data-edge-hit="${escapeHtml(edge.id)}" />
+          <text class="edge-label-text" x="${mx.toFixed(1)}" y="${my.toFixed(1)}">${escapeHtml(label)}</text>
+        </g>
       </g>
     `);
   }
 
-  els.edgesGroup.innerHTML = parts.join('');
+  els.edgesGroup.innerHTML = `<defs>${defs.join('')}</defs>${parts.join('')}`;
   els.edgesGroup.querySelectorAll('[data-edge-hit]').forEach((el) => {
     el.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -861,14 +916,16 @@ function bindNodeInteraction(nodeEl) {
   let origX = 0;
   let origY = 0;
 
-  // Desktop hover opens floating details card
+  // Desktop hover opens floating details card & highlights connected edges
   nodeEl.addEventListener('pointerenter', (e) => {
     if (e.pointerType !== 'mouse' || isTouchDevice() || dragging) return;
+    setGraphHoverFocus(id);
     const sphere = nodeEl.querySelector('.orb-shell') || nodeEl;
     showHoverCard(id, sphere);
   });
   nodeEl.addEventListener('pointerleave', (e) => {
     if (e.pointerType !== 'mouse' || isTouchDevice()) return;
+    setGraphHoverFocus(null);
     hideHoverCard(false);
   });
 
@@ -1079,32 +1136,50 @@ els.graphViewport.addEventListener('wheel', (e) => {
   applyTransform();
 }, { passive: false });
 
-// Arrange nodes cleanly by folder columns
+// Arrange nodes in a clean organic constellation (hubs prominent, satellites orbiting cleanly)
 function autoArrangeLayout() {
-  const byFolder = new Map();
-  for (const f of state.folders) byFolder.set(f, []);
-  for (const a of state.artifacts) {
-    const f = a.folder || 'General';
-    if (!byFolder.has(f)) byFolder.set(f, []);
-    byFolder.get(f).push(a);
+  if (!state.artifacts.length) return;
+  const sorted = [...state.artifacts].sort((a, b) => nodeLinkCount(b.id) - nodeLinkCount(a.id));
+  const cx = 560;
+  const cy = 380;
+
+  if (sorted.length === 1) {
+    sorted[0].x = cx - 68;
+    sorted[0].y = cy - 40;
+  } else {
+    // Place top hubs in an inner ring and remaining nodes in clean outer concentric orbits
+    const innerCount = Math.min(sorted.length, Math.max(3, Math.min(6, Math.ceil(sorted.length * 0.35))));
+    const innerR = innerCount <= 3 ? 160 : 210;
+    let idx = 0;
+
+    for (let i = 0; i < innerCount && idx < sorted.length; i++, idx++) {
+      const angle = (i / innerCount) * Math.PI * 2 - Math.PI / 2;
+      sorted[idx].x = Math.max(24, Math.round(cx + Math.cos(angle) * innerR - 68));
+      sorted[idx].y = Math.max(48, Math.round(cy + Math.sin(angle) * innerR - 44));
+    }
+
+    let ring = 1;
+    while (idx < sorted.length) {
+      const radius = innerR + ring * 175;
+      const capacity = Math.max(6, Math.floor((2 * Math.PI * radius) / 165));
+      const sliceCount = Math.min(capacity, sorted.length - idx);
+      for (let i = 0; i < sliceCount; i++, idx++) {
+        const angle = (i / sliceCount) * Math.PI * 2 - Math.PI / 2 + ring * 0.35;
+        sorted[idx].x = Math.max(24, Math.round(cx + Math.cos(angle) * radius - 68));
+        sorted[idx].y = Math.max(48, Math.round(cy + Math.sin(angle) * radius - 44));
+      }
+      ring++;
+    }
   }
 
-  let col = 0;
-  for (const [, list] of byFolder.entries()) {
-    if (!list.length) continue;
-    list.forEach((a, row) => {
-      a.x = 48 + col * 270;
-      a.y = 76 + row * 155;
-    });
-    col++;
-  }
-
-  state.panX = 24;
-  state.panY = 48;
-  state.zoom = 0.95;
+  const vw = els.graphViewport.clientWidth || 900;
+  const vh = els.graphViewport.clientHeight || 620;
+  state.zoom = vw < 600 ? 0.65 : 0.88;
+  state.panX = Math.round(vw / 2 - cx * state.zoom);
+  state.panY = Math.round(vh / 2 - cy * state.zoom);
   saveAll();
   renderAll();
-  showStatus('Arranged nodes by folder');
+  showStatus('Arranged nodes in constellation layout');
 }
 
 // ---------- AI + Offline Smart Auto-Connect ----------

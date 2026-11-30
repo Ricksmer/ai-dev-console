@@ -185,7 +185,9 @@
             </svg>
           </div>
           <h2 id="emptyHeading">GAEO</h2>
-          <p id="emptySubtext">Your personal assistant across every project. <strong>Ask</strong> for quick answers, <strong>Plan</strong> before building, or use <strong>Agent</strong> for full code &amp; PR execution.</p>
+          <p id="emptySubtext">Your personal assistant across every project. <strong>Ask</strong> for quick answers,
+            <strong>Plan</strong> before building, or use <strong>Agent</strong> for full code &amp; PR execution.
+          </p>
           <div class="quick-grid">
             <button class="quick-card"
               data-prompt="Summarize the current features, folder structure, and tech stack of this repository in plain English.">
@@ -312,8 +314,19 @@
           </div>
         </div>
 
+        <div id="composerAttachments" class="composer-attachments hidden"></div>
+
         <form id="composerForm" class="composer-form">
-          <textarea id="promptInput" class="prompt-input" rows="1" placeholder="Message Gaeo..."
+          <label class="attach-btn" title="Attach photos, SVGs, videos, PDFs, Word docs, or sheets (auto-saved to Artifacts)">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
+            </svg>
+            <input id="chatFileInput" type="file" multiple
+              accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.tsv,.ppt,.pptx,.txt,.rtf,.png,.jpg,.jpeg,.webp,.gif,.svg,.bmp,.avif,.heic,.mp4,.webm,.mov,.m4v"
+              class="hidden" />
+          </label>
+          <textarea id="promptInput" class="prompt-input" rows="1" placeholder="Message GAEO..."
             autocomplete="off"></textarea>
           <button id="sendBtn" type="submit" class="send-btn" aria-label="Send message">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
@@ -360,8 +373,7 @@
             </svg>
             <span>Upload file</span>
             <input id="artifactFileInput" type="file" multiple
-              accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.tsv,.ppt,.pptx,.txt,.rtf"
-              class="hidden" />
+              accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.tsv,.ppt,.pptx,.txt,.rtf,.png,.jpg,.jpeg,.webp,.gif,.svg,.bmp,.avif,.heic,.mp4,.webm,.mov,.m4v" class="hidden" />
           </label>
           <button id="newArtifactBtn" type="button" class="secondary-btn compact">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -374,8 +386,7 @@
         </div>
 
         <div id="artifactEditor" class="artifact-editor hidden">
-          <input id="artifactNameInput" type="text" class="text-input"
-            placeholder="Title (e.g. Project Brief)" />
+          <input id="artifactNameInput" type="text" class="text-input" placeholder="Title (e.g. Project Brief)" />
           <textarea id="artifactContentInput" class="text-input mono" rows="6"
             placeholder="Paste project specs, rules, database schema, or instructions..."></textarea>
           <div class="artifact-editor-actions">
@@ -422,11 +433,13 @@
         <textarea id="reposInput" class="text-input mono" rows="3"
           placeholder="Ricksmer/Klaro-Cabatingan-Ricksmer-G1"></textarea>
 
-        <label class="field-label" for="previewUrlsInput">Live Preview URLs (<code>owner/repo = https://...</code>)</label>
+        <label class="field-label" for="previewUrlsInput">Live Preview URLs
+          (<code>owner/repo = https://...</code>)</label>
         <textarea id="previewUrlsInput" class="text-input mono" rows="3"
           placeholder="Ricksmer/ai-dev-console = https://ricksmer.github.io/ai-dev-console/"></textarea>
         <p class="field-hint">
-          Optional staging or preview URL per project (Cloudflare Pages, Vercel, or Render) to view desktop layouts from your phone.
+          Optional staging or preview URL per project (Cloudflare Pages, Vercel, or Render) to view desktop layouts from
+          your phone.
         </p>
 
         <label class="field-label" for="syncRepoInput">Private Artifact Sync Repo (Desktop ↔ Phone)</label>
@@ -521,8 +534,7 @@
   </div>
 
   <!-- Desktop Preview Modal -->
-  <div id="previewModal" class="modal-backdrop hidden" role="dialog" aria-modal="true"
-    aria-labelledby="previewHeading">
+  <div id="previewModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="previewHeading">
     <div class="modal-card modal-preview">
       <div class="modal-header">
         <div class="preview-head-left">
@@ -551,7 +563,8 @@
           sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
       </div>
       <div class="preview-foot-hint">
-        If a host blocks embedded frames (<code>X-Frame-Options</code>), tap <strong>Open Tab</strong> and enable <strong>Request Desktop Website</strong> in your mobile browser.
+        If a host blocks embedded frames (<code>X-Frame-Options</code>), tap <strong>Open Tab</strong> and enable
+        <strong>Request Desktop Website</strong> in your mobile browser.
       </div>
     </div>
   </div>

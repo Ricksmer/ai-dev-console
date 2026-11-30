@@ -1,4 +1,10 @@
 import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js';
+import {
+  ALLOWED_ARTIFACT_EXTS,
+  fileExt,
+  isAllowedArtifactFile,
+  buildArtifactFromFile
+} from './mediaHelper.js';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
@@ -19,10 +25,9 @@ const DEFAULT_REPOS = [
   'Ricksmer/ai-dev-console'
 ];
 const DEFAULT_SYNC_REPO = 'Ricksmer/gitutor-agent';
-const DEFAULT_FOLDERS = ['General', 'Specs', 'Architecture', 'Notes'];
-// Strictly documents, spreadsheets, slides, and PDFs — NO code or Markdown (.md) files
-const ALLOWED_DOC_EXTS = new Set(['pdf', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'tsv', 'ppt', 'pptx', 'txt', 'rtf']);
-const PLAIN_TEXT_EXTS = new Set(['txt', 'csv', 'tsv']);
+const DEFAULT_FOLDERS = ['General', 'Specs', 'Architecture', 'Media', 'Chat Uploads', 'Notes'];
+// Strictly documents, spreadsheets, slides, PDFs, photos, SVGs, and videos — NO code or .md files
+const ALLOWED_DOC_EXTS = ALLOWED_ARTIFACT_EXTS;
 const SKIP_DIRS = new Set(['node_modules','.git','venv','.venv','__pycache__','dist','build','target','.next','.idea','.vscode']);
 const RECENT_LIMIT = 10;
 const NODE_W = 210;
@@ -114,6 +119,9 @@ const els = {
   nodeNameInput: document.getElementById('nodeNameInput'),
   nodeFolderSelect: document.getElementById('nodeFolderSelect'),
   nodeEnabledCheck: document.getElementById('nodeEnabledCheck'),
+  nodeMediaPreview: document.getElementById('nodeMediaPreview'),
+  nodeMediaImg: document.getElementById('nodeMediaImg'),
+  nodeMediaBadge: document.getElementById('nodeMediaBadge'),
   nodeContentInput: document.getElementById('nodeContentInput'),
   nodeConnectionsBox: document.getElementById('nodeConnectionsBox'),
   nodeConnectionsList: document.getElementById('nodeConnectionsList'),
@@ -213,13 +221,8 @@ function renderAll() {
   applyTransform();
 }
 
-function fileExt(name) {
-  return name && name.includes('.') ? name.split('.').pop().toLowerCase() : 'note';
-}
-
 function isAllowedDoc(name) {
-  if (!name || !name.includes('.')) return false;
-  return ALLOWED_DOC_EXTS.has(fileExt(name));
+  return isAllowedArtifactFile(name);
 }
 
 function openConfirm({ title, message, confirmText = 'Delete', onConfirm }) {
@@ -267,10 +270,14 @@ function renderFileRow(a) {
   const ext = fileExt(a.name).toUpperCase();
   const checked = state.checkedIds.has(a.id);
   const sel = checked || state.selectedId === a.id ? 'selected-row' : '';
+  const thumb = a.mediaDataUrl
+    ? `<img class="recent-thumb" src="${escapeHtml(a.mediaDataUrl)}" alt="" />`
+    : '';
   return `
     <div class="recent-card ${sel}" draggable="true" data-file-id="${escapeHtml(a.id)}">
       <input type="checkbox" class="artifact-toggle row-select-cb" data-select-id="${escapeHtml(a.id)}" ${checked ? 'checked' : ''} aria-label="Select ${escapeHtml(a.name)}" />
       <div class="recent-main" data-open-id="${escapeHtml(a.id)}">
+        ${thumb}
         <div class="recent-text">
           <div class="recent-name">${escapeHtml(a.name)}</div>
           <div class="recent-sub">
@@ -447,6 +454,9 @@ function renderGraph() {
     const dis = !a.enabled ? 'disabled-node' : '';
     const connCount = state.edges.filter((e) => e.from === a.id || e.to === a.id).length;
     const snippet = (a.content || '').replace(/\s+/g, ' ').trim().slice(0, 90) || 'Empty note';
+    const mediaThumb = a.mediaDataUrl
+      ? `<div class="node-thumb-wrap ${a.mediaType === 'svg' ? 'is-svg' : ''}"><img src="${escapeHtml(a.mediaDataUrl)}" alt="${escapeHtml(a.name)}" /><span class="node-media-badge">${escapeHtml((a.mediaType || 'MEDIA').toUpperCase())}</span></div>`
+      : '';
 
     return `
       <div class="graph-node ${sel} ${src} ${dis}" data-node-id="${escapeHtml(a.id)}" style="left:${a.x}px;top:${a.y}px;">
@@ -458,7 +468,7 @@ function renderGraph() {
           <span class="node-active-dot" title="${a.enabled ? 'Active in prompts' : 'Paused'}"></span>
         </div>
         <div class="node-title">${escapeHtml(a.name)}</div>
-        <div class="node-snippet">${escapeHtml(snippet)}</div>
+        ${mediaThumb || `<div class="node-snippet">${escapeHtml(snippet)}</div>`}
         <div class="node-foot">
           <span>${connCount} link${connCount === 1 ? '' : 's'}</span>
           <button type="button" class="node-edit-btn" data-edit-node="${escapeHtml(a.id)}">Edit</button>
@@ -971,6 +981,14 @@ function openInspector(id = null) {
     els.nodeFolderSelect.value = item.folder || 'General';
     els.nodeEnabledCheck.checked = !!item.enabled;
     els.nodeContentInput.value = item.content || '';
+    if (item.mediaDataUrl) {
+      els.nodeMediaImg.src = item.mediaDataUrl;
+      els.nodeMediaBadge.textContent = (item.mediaType || 'MEDIA').toUpperCase();
+      els.nodeMediaPreview.classList.remove('hidden');
+    } else {
+      els.nodeMediaPreview.classList.add('hidden');
+      els.nodeMediaImg.removeAttribute('src');
+    }
     els.deleteNodeBtn.classList.remove('hidden');
     renderNodeConnections(id);
   } else {
@@ -980,6 +998,8 @@ function openInspector(id = null) {
     els.nodeFolderSelect.value = state.folders[0] || 'General';
     els.nodeEnabledCheck.checked = true;
     els.nodeContentInput.value = '';
+    els.nodeMediaPreview.classList.add('hidden');
+    els.nodeMediaImg.removeAttribute('src');
     els.deleteNodeBtn.classList.add('hidden');
     els.nodeConnectionsBox.classList.add('hidden');
   }
@@ -1062,18 +1082,6 @@ els.addFolderBtn.addEventListener('click', () => {
 
 els.addNodeBtn.addEventListener('click', () => openInspector(null));
 
-async function createDocArtifactNote(file, folderPath, relPath) {
-  const ext = fileExt(file.name);
-  const sizeKb = (file.size / 1024).toFixed(1);
-  let content = '';
-  if (PLAIN_TEXT_EXTS.has(ext) && file.size <= 150 * 1024) {
-    content = (await file.text()).slice(0, 80000);
-  } else {
-    content = `Document: ${file.name}\nType: ${ext.toUpperCase()}\nSource path: ${relPath}\nSize: ${sizeKb} KB\n\nNotes:\n- Add summary or key details from this document here.`;
-  }
-  return content;
-}
-
 els.uploadFileInput.addEventListener('change', async () => {
   const files = [...(els.uploadFileInput.files || [])];
   if (!files.length) return;
@@ -1085,17 +1093,22 @@ els.uploadFileInput.addEventListener('change', async () => {
     const file = files[i];
     if (!isAllowedDoc(file.name)) { skipped++; continue; }
     try {
-      const content = await createDocArtifactNote(file, 'General', file.name);
+      const built = await buildArtifactFromFile(file, 'General', file.name);
+      const targetFolder = (built.mediaType === 'image' || built.mediaType === 'svg' || built.mediaType === 'video') ? 'Media' : 'General';
+      if (!state.folders.includes(targetFolder)) state.folders.push(targetFolder);
       const idx = state.artifacts.length;
       state.artifacts.unshift({
         id: 'art-' + (now + i) + '-' + Math.random().toString(36).slice(2, 6),
         name: file.name,
-        folder: 'General',
-        content,
+        folder: targetFolder,
+        content: built.content,
+        mediaType: built.mediaType,
+        mediaMime: built.mediaMime,
+        mediaDataUrl: built.mediaDataUrl,
         enabled: true,
         addedAt: now + i,
         x: 60 + (idx % 3) * 260,
-        y: 80 + Math.floor(idx / 3) * 160
+        y: 80 + Math.floor(idx / 3) * 180
       });
       added++;
     } catch { skipped++; }
@@ -1103,10 +1116,10 @@ els.uploadFileInput.addEventListener('change', async () => {
   els.uploadFileInput.value = '';
   saveAll();
   renderAll();
-  showStatus(added ? `Added ${added} document(s)${skipped ? ` (ignored ${skipped} non-doc file(s))` : ''}` : 'Only PDF, Word, spreadsheet, slide, and note files are allowed.');
+  showStatus(added ? `Added ${added} file(s)${skipped ? ` (ignored ${skipped} code/md/unsupported file(s))` : ''}` : 'Only PDF, Word, sheets, slides, text, photos, SVGs, and videos are allowed.');
 });
 
-// Link a directory: ONLY creates artifact notes for PDFs, Word docs, spreadsheets, slides, and plain text files.
+// Link a directory: ONLY creates artifacts for documents, sheets, slides, PDFs, photos, SVGs, and videos.
 // Strictly ignores all code files and Markdown (.md) files.
 els.uploadFolderInput.addEventListener('change', async () => {
   const files = [...(els.uploadFolderInput.files || [])];
@@ -1127,21 +1140,29 @@ els.uploadFolderInput.addEventListener('change', async () => {
     if (!state.folders.includes(folderPath)) state.folders.push(folderPath);
 
     try {
-      const content = await createDocArtifactNote(file, folderPath, rel);
+      const built = await buildArtifactFromFile(file, folderPath, rel);
       const existing = state.artifacts.find((a) => a.name === file.name && (a.folder || 'General') === folderPath);
       if (existing) {
         existing.addedAt = now + i;
+        if (built.mediaDataUrl && !existing.mediaDataUrl) {
+          existing.mediaDataUrl = built.mediaDataUrl;
+          existing.mediaType = built.mediaType;
+          existing.mediaMime = built.mediaMime;
+        }
       } else {
         const idx = state.artifacts.length;
         state.artifacts.unshift({
           id: 'art-' + (now + i) + '-' + Math.random().toString(36).slice(2, 6),
           name: file.name,
           folder: folderPath,
-          content,
+          content: built.content,
+          mediaType: built.mediaType,
+          mediaMime: built.mediaMime,
+          mediaDataUrl: built.mediaDataUrl,
           enabled: true,
           addedAt: now + i,
           x: 60 + (idx % 3) * 260,
-          y: 80 + Math.floor(idx / 3) * 160
+          y: 80 + Math.floor(idx / 3) * 180
         });
       }
       imported++;
@@ -1151,9 +1172,9 @@ els.uploadFolderInput.addEventListener('change', async () => {
   els.uploadFolderInput.value = '';
   if (imported > 0) {
     autoArrangeLayout();
-    showStatus(`Linked ${imported} document/PDF/sheet note(s) (ignored ${skipped} code/md/other files).`);
+    showStatus(`Linked ${imported} document/media artifact(s) (ignored ${skipped} code/md/other files).`);
   } else {
-    showStatus('No PDF, Word, spreadsheet, slide, or text files found in that folder (code & .md files are ignored).');
+    showStatus('No PDF, Word, sheet, slide, photo, SVG, or video files found (code & .md files are ignored).');
   }
 });
 

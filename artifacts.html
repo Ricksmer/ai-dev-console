@@ -108,14 +108,14 @@
             <span>Note</span>
           </button>
 
-          <label class="secondary-btn compact file-upload-label" title="Upload documents, sheets, or PDFs">
+          <label class="secondary-btn compact file-upload-label" title="Upload documents, sheets, PDFs, photos, SVGs, or videos">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
               <polyline points="17 8 12 3 7 8"></polyline>
               <line x1="12" y1="3" x2="12" y2="15"></line>
             </svg>
             <span>Files</span>
-            <input id="uploadFileInput" type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.tsv,.ppt,.pptx,.txt,.rtf" class="hidden" />
+            <input id="uploadFileInput" type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.tsv,.ppt,.pptx,.txt,.rtf,.png,.jpg,.jpeg,.webp,.gif,.svg,.bmp,.avif,.heic,.mp4,.webm,.mov,.m4v" class="hidden" />
           </label>
 
           <label class="secondary-btn compact file-upload-label" title="Link a folder (imports only PDFs, Word docs, sheets, and notes)">
@@ -273,6 +273,11 @@
           <input id="nodeEnabledCheck" type="checkbox" class="artifact-toggle" checked />
           <span>Include this artifact in Gaeo prompts</span>
         </label>
+
+        <div id="nodeMediaPreview" class="node-media-preview hidden">
+          <img id="nodeMediaImg" alt="Artifact preview" />
+          <span id="nodeMediaBadge" class="node-media-badge">IMAGE</span>
+        </div>
 
         <label class="field-label" for="nodeContentInput">Content</label>
         <textarea id="nodeContentInput" class="text-input mono" rows="8" placeholder="Paste specs, architecture notes, API docs, or code..."></textarea>

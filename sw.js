@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gaeo-v19';
+const CACHE_NAME = 'gaeo-v20';
 const APP_ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const APP_ASSETS = [
   './artifacts.html',
   './artifacts.css',
   './artifacts.js',
+  './mediaHelper.js',
   './vaultCrypto.js',
   './manifest.json',
   './icon.svg'

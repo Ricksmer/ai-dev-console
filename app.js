@@ -1,4 +1,5 @@
 import { decryptVaultPayload } from './vaultCrypto.js';
+import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
@@ -24,7 +25,8 @@ const DEFAULT_REPOS = [
   'Ricksmer/ai-dev-console'
 ];
 const DEFAULT_PREVIEW_URLS = {
-  'Ricksmer/ai-dev-console': 'https://ricksmer.github.io/ai-dev-console/'
+  'Ricksmer/ai-dev-console': 'https://ricksmer.github.io/ai-dev-console/',
+  'Ricksmer/gitutor-agent': 'https://gitutor-preview.pages.dev'
 };
 const DEFAULT_SYNC_REPO = 'Ricksmer/gitutor-agent';
 
@@ -35,6 +37,7 @@ const MODEL_LABELS = {
   'opencode/mimo-v2.6-flash-free': 'MiMo V2.6 Flash',
   'opencode/flint-40b-free': 'Flint 40B',
   'groq/llama-3.3-70b-versatile': 'Llama 3.3 70B',
+  'groq/meta-llama/llama-4-scout-17b-16e-instruct': 'Llama 4 Scout Vision',
   'gemini/gemini-2.5-flash': 'Gemini 2.5 Flash'
 };
 
@@ -89,6 +92,7 @@ const state = {
   activeThread: null,
   messages: [],
   fastMessages: [],
+  pendingAttachments: [],
   artifacts: [],
   editingArtifactId: null,
   outbox: loadJson(STORAGE_KEYS.outbox, []),
@@ -133,6 +137,8 @@ const els = {
   cloudModelPill: document.getElementById('cloudModelPill'),
   modelSelect: document.getElementById('modelSelect'),
   composerForm: document.getElementById('composerForm'),
+  composerAttachments: document.getElementById('composerAttachments'),
+  chatFileInput: document.getElementById('chatFileInput'),
   promptInput: document.getElementById('promptInput'),
   sendBtn: document.getElementById('sendBtn'),
   artifactsModal: document.getElementById('artifactsModal'),
@@ -980,6 +986,14 @@ function renderMessages() {
 
     const senderName = m.role === 'assistant' ? (roleLabel || 'GAEO') : 'You';
     const showRunPlan = m.role === 'assistant' && m.isPlan;
+    const attHtml = Array.isArray(m.attachments) && m.attachments.length
+      ? `<div class="msg-attachments">${m.attachments.map((att) => `
+          <div class="msg-att-card">
+            ${att.mediaDataUrl ? `<img src="${escapeHtml(att.mediaDataUrl)}" alt="${escapeHtml(att.name)}" />` : ''}
+            <span class="msg-att-label">${escapeHtml(att.name)}</span>
+          </div>
+        `).join('')}</div>`
+      : '';
 
     return `
       <article class="msg ${m.role} ${m.queued ? 'queued' : ''}">
@@ -991,6 +1005,7 @@ function renderMessages() {
           <span>${m.queued ? 'Queued offline' : timeStr}</span>
         </div>
         <div class="msg-bubble">
+          ${attHtml}
           ${renderMarkdown(clean)}
           ${prPlaceholders}
           ${previewCards}
@@ -1147,7 +1162,111 @@ async function fetchProjectsBriefForContact(contact) {
   return briefs.join('\n\n---\n\n');
 }
 
-async function sendDirectPrompt(trimmed, modeKind) {
+function renderPendingAttachments() {
+  if (!state.pendingAttachments.length) {
+    els.composerAttachments.classList.add('hidden');
+    els.composerAttachments.innerHTML = '';
+    return;
+  }
+  els.composerAttachments.classList.remove('hidden');
+  els.composerAttachments.innerHTML = state.pendingAttachments.map((att, idx) => `
+    <div class="attach-chip">
+      ${att.mediaDataUrl ? `<img src="${escapeHtml(att.mediaDataUrl)}" alt="" />` : ''}
+      <span class="attach-chip-name">${escapeHtml(att.name)}</span>
+      <button type="button" class="attach-chip-remove" data-rm-att="${idx}" aria-label="Remove attachment">&times;</button>
+    </div>
+  `).join('');
+
+  els.composerAttachments.querySelectorAll('.attach-chip-remove').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const i = Number(btn.dataset.rmAtt);
+      state.pendingAttachments.splice(i, 1);
+      renderPendingAttachments();
+    });
+  });
+}
+
+async function queueChatFiles(fileList) {
+  const files = [...(fileList || [])];
+  if (!files.length) return;
+  let skipped = 0;
+  for (const file of files) {
+    let fileName = file.name || '';
+    if (!fileName && file.type?.startsWith('image/')) {
+      const ext = file.type.split('/')[1]?.replace('jpeg', 'jpg') || 'png';
+      fileName = `screenshot-${Date.now()}.${ext}`;
+    }
+    if (!isAllowedArtifactFile(fileName)) {
+      skipped++;
+      continue;
+    }
+    try {
+      const built = await buildArtifactFromFile(file, 'Chat Uploads', fileName);
+      state.pendingAttachments.push({
+        name: fileName,
+        content: built.content,
+        mediaType: built.mediaType,
+        mediaMime: built.mediaMime,
+        mediaDataUrl: built.mediaDataUrl
+      });
+    } catch {
+      skipped++;
+    }
+  }
+  renderPendingAttachments();
+  if (skipped > 0) {
+    setCloudStatus(`Ignored ${skipped} unsupported file(s) — code & .md files are excluded.`);
+    setTimeout(hideCloudStatus, 3200);
+  }
+}
+
+function saveAttachmentsToArtifacts(attachments) {
+  if (!attachments || !attachments.length) return;
+  const folderKey = 'devconsole_folders_' + state.activeRepo;
+  const folders = loadJson(folderKey, ['General', 'Specs', 'Architecture', 'Media', 'Chat Uploads', 'Notes']);
+  const now = Date.now();
+  let changed = false;
+
+  attachments.forEach((att, idx) => {
+    const folder = (att.mediaType === 'image' || att.mediaType === 'svg' || att.mediaType === 'video')
+      ? 'Media'
+      : 'Chat Uploads';
+    if (!folders.includes(folder)) folders.push(folder);
+
+    const existing = state.artifacts.find((a) => a.name === att.name && (a.folder || 'General') === folder);
+    if (existing) {
+      existing.content = att.content || existing.content;
+      existing.mediaType = att.mediaType || existing.mediaType;
+      existing.mediaMime = att.mediaMime || existing.mediaMime;
+      existing.mediaDataUrl = att.mediaDataUrl || existing.mediaDataUrl;
+      existing.enabled = true;
+      existing.addedAt = now + idx;
+    } else {
+      const count = state.artifacts.length;
+      state.artifacts.unshift({
+        id: 'art-' + (now + idx) + '-' + Math.random().toString(36).slice(2, 6),
+        name: att.name,
+        folder,
+        content: att.content,
+        mediaType: att.mediaType,
+        mediaMime: att.mediaMime,
+        mediaDataUrl: att.mediaDataUrl,
+        enabled: true,
+        addedAt: now + idx,
+        x: 60 + (count % 3) * 260,
+        y: 80 + Math.floor(count / 3) * 180
+      });
+    }
+    changed = true;
+  });
+
+  if (changed) {
+    saveJson(folderKey, folders);
+    saveArtifacts();
+  }
+}
+
+async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
   const contact = activeContactInfo();
   if (!state.fastKey) {
     if (modeKind === 'plan' && state.token) {
@@ -1155,7 +1274,7 @@ async function sendDirectPrompt(trimmed, modeKind) {
       localStorage.setItem(STORAGE_KEYS.mode, 'agent');
       updateModeUi();
       updatePlaceholder();
-      await sendPrompt(`PLAN ONLY — do NOT edit any files. Inspect the repo and return a clear step-by-step implementation plan for:\n\n${trimmed}`, { forceAgent: true });
+      await sendPrompt(`PLAN ONLY — do NOT edit any files. Inspect the repo and return a clear step-by-step implementation plan for:\n\n${trimmed}`, { forceAgent: true, attachments });
       return;
     }
     openSettings('Add a Groq or Gemini API key in Settings to use instant Ask / Plan replies.');
@@ -1167,7 +1286,19 @@ async function sendDirectPrompt(trimmed, modeKind) {
   }
 
   const isPlan = modeKind === 'plan';
-  const userMsg = { id: 'f-' + Date.now(), role: 'user', body: trimmed, created_at: new Date().toISOString() };
+  const storedAttachments = attachments.map((a) => ({
+    name: a.name,
+    mediaType: a.mediaType,
+    mediaMime: a.mediaMime,
+    mediaDataUrl: a.mediaDataUrl
+  }));
+  const userMsg = {
+    id: 'f-' + Date.now(),
+    role: 'user',
+    body: trimmed,
+    attachments: storedAttachments,
+    created_at: new Date().toISOString()
+  };
   state.fastMessages.push(userMsg);
   saveJson(fastChatStorageKey(), state.fastMessages);
   renderMessages();
@@ -1191,8 +1322,14 @@ async function sendDirectPrompt(trimmed, modeKind) {
 
     const recent = getUnifiedMessages().slice(-12).map((m) => ({
       role: m.role === 'assistant' ? 'assistant' : 'user',
-      content: stripInternalTags(m.body)
+      content: stripInternalTags(m.body),
+      attachments: m.attachments || []
     }));
+
+    const visionImages = attachments.filter((a) => a.mediaDataUrl && (a.mediaType === 'image' || a.mediaType === 'video'));
+    const attachmentTextBlock = attachments.length
+      ? `\n\n[Attached files saved to Artifacts: ${attachments.map((a) => `${a.name} (${a.mediaType})`).join(', ')}]`
+      : '';
 
     let replyText = '';
     let modelTag = '';
@@ -1207,22 +1344,47 @@ async function sendDirectPrompt(trimmed, modeKind) {
     if (resolvedProvider === 'gemini') {
       modelTag = 'gemini/gemini-2.5-flash';
       const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cleanFastKey)}`;
+      const contents = recent.map((m, idx) => {
+        const isLatestUser = idx === recent.length - 1 && m.role === 'user';
+        const parts = [{ text: m.content + (isLatestUser ? attachmentTextBlock : '') }];
+        if (isLatestUser && visionImages.length) {
+          for (const img of visionImages) {
+            const b64 = img.mediaDataUrl.split(',')[1];
+            if (b64) {
+              parts.push({ inlineData: { mimeType: img.mediaMime || 'image/jpeg', data: b64 } });
+            }
+          }
+        }
+        return { role: m.role === 'assistant' ? 'model' : 'user', parts };
+      });
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: recent.map((m) => ({
-            role: m.role === 'assistant' ? 'model' : 'user',
-            parts: [{ text: m.content }]
-          }))
+          contents
         })
       });
       if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? 'Invalid Gemini API key — check Settings' : `Gemini API ${res.status}`);
       const data = await res.json();
       replyText = data.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || 'No response.';
     } else {
-      modelTag = 'groq/llama-3.3-70b-versatile';
+      const useVision = visionImages.length > 0;
+      const groqModel = useVision ? 'meta-llama/llama-4-scout-17b-16e-instruct' : 'llama-3.3-70b-versatile';
+      modelTag = `groq/${groqModel}`;
+      const messagesPayload = [{ role: 'system', content: systemPrompt }];
+      recent.forEach((m, idx) => {
+        const isLatestUser = idx === recent.length - 1 && m.role === 'user';
+        if (isLatestUser && useVision) {
+          const contentArr = [{ type: 'text', text: m.content + attachmentTextBlock }];
+          for (const img of visionImages) {
+            contentArr.push({ type: 'image_url', image_url: { url: img.mediaDataUrl } });
+          }
+          messagesPayload.push({ role: 'user', content: contentArr });
+        } else {
+          messagesPayload.push({ role: m.role, content: m.content + (isLatestUser ? attachmentTextBlock : '') });
+        }
+      });
       const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -1230,8 +1392,8 @@ async function sendDirectPrompt(trimmed, modeKind) {
           Authorization: `Bearer ${cleanFastKey}`
         },
         body: JSON.stringify({
-          model: 'llama-3.3-70b-versatile',
-          messages: [{ role: 'system', content: systemPrompt }, ...recent],
+          model: groqModel,
+          messages: messagesPayload,
           temperature: isPlan ? 0.3 : 0.4
         })
       });
@@ -1263,8 +1425,19 @@ async function sendDirectPrompt(trimmed, modeKind) {
 // ---------- Agent Mode (GitHub Actions full access + PRs) ----------
 
 async function sendPrompt(text, opts = {}) {
-  const trimmed = text.trim();
-  if (!trimmed) return;
+  const attachments = opts.attachments || [...state.pendingAttachments];
+  let trimmed = text.trim();
+  if (!trimmed && !attachments.length) return;
+  if (!trimmed && attachments.length) {
+    trimmed = `Review the attached ${attachments.length === 1 ? attachments[0].name : `${attachments.length} files`}.`;
+  }
+
+  // Automatically save every chat-uploaded file/photo/SVG/video into Artifacts
+  if (!opts.attachments && state.pendingAttachments.length) {
+    saveAttachmentsToArtifacts(attachments);
+    state.pendingAttachments = [];
+    renderPendingAttachments();
+  }
 
   // Quick slash command: /newrepo <name> [optional task]
   const newRepoCmd = trimmed.match(/^\/newrepo\s+([a-zA-Z0-9._-]+)(?:\s+([\s\S]+))?$/i);
@@ -1279,7 +1452,7 @@ async function sendPrompt(text, opts = {}) {
   }
 
   if (isDirectMode() && !opts.forceAgent) {
-    await sendDirectPrompt(trimmed, state.mode);
+    await sendDirectPrompt(trimmed, state.mode, attachments);
     return;
   }
 
@@ -1710,10 +1883,23 @@ els.promptInput.addEventListener('keydown', (e) => {
   }
 });
 
+els.chatFileInput.addEventListener('change', async () => {
+  await queueChatFiles(els.chatFileInput.files);
+  els.chatFileInput.value = '';
+});
+
+els.promptInput.addEventListener('paste', async (e) => {
+  const files = e.clipboardData?.files;
+  if (files && files.length) {
+    e.preventDefault();
+    await queueChatFiles(files);
+  }
+});
+
 els.composerForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const text = els.promptInput.value;
-  if (!text.trim()) return;
+  if (!text.trim() && !state.pendingAttachments.length) return;
   els.promptInput.value = '';
   els.promptInput.style.height = 'auto';
   await sendPrompt(text);

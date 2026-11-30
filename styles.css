@@ -1148,3 +1148,93 @@ a:hover { text-decoration: underline; }
   .sidebar.open { transform: translateX(0); }
   .quick-grid { grid-template-columns: 1fr; }
 }
+
+/* Chat composer attachments & inline message media */
+.attach-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.14s, color 0.14s;
+}
+.attach-btn:hover {
+  background: var(--surface-3);
+  color: var(--accent);
+}
+.composer-attachments {
+  max-width: 760px;
+  margin: 0 auto 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.attach-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 8px 4px 5px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  font-size: 12px;
+  color: var(--text);
+  max-width: 240px;
+}
+.attach-chip img {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: #06070a;
+  flex-shrink: 0;
+}
+.attach-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attach-chip-remove {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 2px 4px;
+  font-size: 13px;
+  line-height: 1;
+}
+.attach-chip-remove:hover { color: var(--danger); }
+.msg-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.msg-att-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: rgba(8, 9, 12, 0.55);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 5px;
+  max-width: 220px;
+}
+.msg-att-card img {
+  max-width: 208px;
+  max-height: 150px;
+  border-radius: 6px;
+  object-fit: cover;
+  display: block;
+}
+.msg-att-label {
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -13,12 +13,12 @@ const STORAGE_KEYS = {
   edgesPrefix: 'devconsole_edges_'
 };
 
-const DEFAULT_REPOS = ['Ricksmer/Klaro-Cabatingan-Ricksmer-G1'];
+const DEFAULT_REPOS = ['Ricksmer/Klaro-Cabatingan-Ricksmer-G1', 'Ricksmer/gitutor-agent'];
 const DEFAULT_SYNC_REPO = 'Ricksmer/gitutor-agent';
 const DEFAULT_FOLDERS = ['General', 'Specs', 'Architecture', 'Notes'];
-// Strictly documents, spreadsheets, slides, and PDFs — NO code files
-const ALLOWED_DOC_EXTS = new Set(['pdf', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'tsv', 'ppt', 'pptx', 'md', 'txt', 'rtf']);
-const PLAIN_TEXT_EXTS = new Set(['md', 'txt', 'csv', 'tsv']);
+// Strictly documents, spreadsheets, slides, and PDFs — NO code or Markdown (.md) files
+const ALLOWED_DOC_EXTS = new Set(['pdf', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'tsv', 'ppt', 'pptx', 'txt', 'rtf']);
+const PLAIN_TEXT_EXTS = new Set(['txt', 'csv', 'tsv']);
 const SKIP_DIRS = new Set(['node_modules','.git','venv','.venv','__pycache__','dist','build','target','.next','.idea','.vscode']);
 const RECENT_LIMIT = 10;
 const NODE_W = 210;
@@ -1047,8 +1047,8 @@ els.uploadFileInput.addEventListener('change', async () => {
   showStatus(added ? `Added ${added} document(s)${skipped ? ` (ignored ${skipped} non-doc file(s))` : ''}` : 'Only PDF, Word, spreadsheet, slide, and note files are allowed.');
 });
 
-// Link a directory: ONLY creates artifact notes for PDFs, Word docs, spreadsheets, slides, and markdown/text notes.
-// Strictly ignores all code files (HTML, CSS, JS, Python, Java, etc.).
+// Link a directory: ONLY creates artifact notes for PDFs, Word docs, spreadsheets, slides, and plain text files.
+// Strictly ignores all code files and Markdown (.md) files.
 els.uploadFolderInput.addEventListener('change', async () => {
   const files = [...(els.uploadFolderInput.files || [])];
   if (!files.length) return;
@@ -1092,9 +1092,9 @@ els.uploadFolderInput.addEventListener('change', async () => {
   els.uploadFolderInput.value = '';
   if (imported > 0) {
     autoArrangeLayout();
-    showStatus(`Linked ${imported} document/PDF/sheet note(s) (ignored ${skipped} code/other files).`);
+    showStatus(`Linked ${imported} document/PDF/sheet note(s) (ignored ${skipped} code/md/other files).`);
   } else {
-    showStatus('No PDF, Word, spreadsheet, or note files found in that folder (code files are ignored).');
+    showStatus('No PDF, Word, spreadsheet, slide, or text files found in that folder (code & .md files are ignored).');
   }
 });
 

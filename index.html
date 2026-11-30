@@ -1,8 +1,10 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#08090c" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -13,6 +15,7 @@
   <link rel="apple-touch-icon" href="icon.svg" />
   <link rel="stylesheet" href="styles.css" />
 </head>
+
 <body>
   <div id="app" class="app-shell">
     <div id="drawerBackdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
@@ -23,9 +26,10 @@
         <div class="brand">
           <div class="brand-mark" aria-hidden="true">
             <svg width="20" height="20" viewBox="0 0 64 64" fill="none">
-              <path d="M 46 21 A 18 18 0 1 0 50 32 L 34 32" stroke="currentColor" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
-              <circle cx="46" cy="21" r="3.5" fill="currentColor"/>
-              <circle cx="32" cy="32" r="3" fill="#38bdf8"/>
+              <path d="M 46 21 A 18 18 0 1 0 50 32 L 34 32" stroke="currentColor" stroke-width="6.5"
+                stroke-linecap="round" stroke-linejoin="round" />
+              <circle cx="46" cy="21" r="3.5" fill="currentColor" />
+              <circle cx="32" cy="32" r="3" fill="#38bdf8" />
             </svg>
           </div>
           <div>
@@ -34,7 +38,8 @@
           </div>
         </div>
         <button id="closeSidebarBtn" class="icon-btn mobile-only" title="Close menu" aria-label="Close menu">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
@@ -47,7 +52,8 @@
       </div>
 
       <button id="newChatBtn" class="primary-btn full-width">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+          stroke-linecap="round" stroke-linejoin="round">
           <line x1="12" y1="5" x2="12" y2="19"></line>
           <line x1="5" y1="12" x2="19" y2="12"></line>
         </svg>
@@ -57,7 +63,8 @@
       <div class="sidebar-section-head">
         <span class="micro-label">Chats</span>
         <button id="refreshThreadsBtn" class="icon-btn small" title="Refresh chats" aria-label="Refresh chats">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
             <polyline points="23 4 23 10 17 10"></polyline>
             <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
           </svg>
@@ -72,9 +79,12 @@
           <span id="networkBadgeText">Online</span>
         </div>
         <button id="openSettingsBtn" class="secondary-btn compact">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z">
+            </path>
           </svg>
           <span>Settings</span>
         </button>
@@ -86,7 +96,8 @@
       <header class="topbar">
         <div class="topbar-left">
           <button id="menuBtn" class="icon-btn mobile-only" title="Open menu" aria-label="Open menu">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round">
               <line x1="3" y1="6" x2="21" y2="6"></line>
               <line x1="3" y1="12" x2="21" y2="12"></line>
               <line x1="3" y1="18" x2="21" y2="18"></line>
@@ -99,7 +110,8 @@
         </div>
         <div class="topbar-actions">
           <a id="openArtifactsBtn" href="./artifacts.html" class="pill-btn" title="Open Artifacts Graph &amp; Folders">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+              stroke-linecap="round" stroke-linejoin="round">
               <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
               <polyline points="2 17 12 22 22 17"></polyline>
               <polyline points="2 12 12 17 22 12"></polyline>
@@ -107,14 +119,16 @@
             <span id="artifactsBadgeText">Artifacts</span>
           </a>
           <button id="scheduleToggleBtn" class="pill-btn hidden" title="Queue thread for daily 8 AM run">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="10"></circle>
               <polyline points="12 6 12 12 16 14"></polyline>
             </svg>
             <span id="scheduleToggleText">8 AM</span>
           </button>
           <button id="refreshChatBtn" class="icon-btn" title="Refresh" aria-label="Refresh messages">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round">
               <polyline points="23 4 23 10 17 10"></polyline>
               <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
             </svg>
@@ -125,7 +139,8 @@
       <!-- Offline / Outbox Banner -->
       <div id="outboxBanner" class="outbox-banner hidden">
         <div class="outbox-left">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
             <line x1="1" y1="1" x2="23" y2="23"></line>
             <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path>
             <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path>
@@ -144,17 +159,20 @@
         <div id="emptyState" class="empty-state">
           <div class="empty-badge">
             <svg width="26" height="26" viewBox="0 0 64 64" fill="none">
-              <path d="M 46 21 A 18 18 0 1 0 50 32 L 34 32" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-              <circle cx="46" cy="21" r="3.5" fill="currentColor"/>
-              <circle cx="32" cy="32" r="3" fill="#38bdf8"/>
+              <path d="M 46 21 A 18 18 0 1 0 50 32 L 34 32" stroke="currentColor" stroke-width="6"
+                stroke-linecap="round" stroke-linejoin="round" />
+              <circle cx="46" cy="21" r="3.5" fill="currentColor" />
+              <circle cx="32" cy="32" r="3" fill="#38bdf8" />
             </svg>
           </div>
           <h2 id="emptyHeading">GAEO</h2>
           <p id="emptySubtext">Your personal assistant across every project. <strong>Ask</strong> for quick answers, <strong>Plan</strong> before building, or use <strong>Agent</strong> for full code &amp; PR execution.</p>
           <div class="quick-grid">
-            <button class="quick-card" data-prompt="Summarize the current features, folder structure, and tech stack of this repository in plain English.">
+            <button class="quick-card"
+              data-prompt="Summarize the current features, folder structure, and tech stack of this repository in plain English.">
               <div class="quick-icon">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round">
                   <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                   <polyline points="14 2 14 8 20 8"></polyline>
                   <line x1="16" y1="13" x2="8" y2="13"></line>
@@ -165,9 +183,11 @@
               <span>Overview of features and layout</span>
             </button>
 
-            <button class="quick-card" data-prompt="Review the codebase for bugs, security issues, or missing edge cases and list the top 5 improvements.">
+            <button class="quick-card"
+              data-prompt="Review the codebase for bugs, security issues, or missing edge cases and list the top 5 improvements.">
               <div class="quick-icon">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round">
                   <circle cx="11" cy="11" r="8"></circle>
                   <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                 </svg>
@@ -176,9 +196,11 @@
               <span>Check edge cases and security</span>
             </button>
 
-            <button class="quick-card" data-prompt="Check recent commits and open pull requests, explain what was finished recently, and suggest the best next task.">
+            <button class="quick-card"
+              data-prompt="Check recent commits and open pull requests, explain what was finished recently, and suggest the best next task.">
               <div class="quick-icon">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round">
                   <circle cx="18" cy="18" r="3"></circle>
                   <circle cx="6" cy="6" r="3"></circle>
                   <path d="M13 6h3a2 2 0 0 1 2 2v7"></path>
@@ -189,9 +211,11 @@
               <span>Review commits and roadmap</span>
             </button>
 
-            <button class="quick-card" data-prompt="Improve the UI responsiveness and visual polish for mobile screens, then open a Pull Request with your changes.">
+            <button class="quick-card"
+              data-prompt="Improve the UI responsiveness and visual polish for mobile screens, then open a Pull Request with your changes.">
               <div class="quick-icon">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round">
                   <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
                   <line x1="12" y1="18" x2="12.01" y2="18"></line>
                 </svg>
@@ -210,7 +234,8 @@
         <span id="cloudStatusText">Working in cloud...</span>
         <a id="cloudRunLink" class="cloud-link hidden" target="_blank" rel="noopener">
           <span>Logs</span>
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
             <line x1="7" y1="17" x2="17" y2="7"></line>
             <polyline points="7 7 17 7 17 17"></polyline>
           </svg>
@@ -222,13 +247,16 @@
         <div class="composer-toolbar">
           <div class="mode-switch" role="group" aria-label="Interaction mode">
             <button id="modeAskBtn" type="button" class="mode-btn" title="Quick answers and explanations">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+                stroke-linecap="round" stroke-linejoin="round">
                 <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
               </svg>
               <span>Ask</span>
             </button>
-            <button id="modePlanBtn" type="button" class="mode-btn" title="Design a step-by-step plan without changing files">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <button id="modePlanBtn" type="button" class="mode-btn"
+              title="Design a step-by-step plan without changing files">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
                 <line x1="8" y1="6" x2="21" y2="6"></line>
                 <line x1="8" y1="12" x2="21" y2="12"></line>
                 <line x1="8" y1="18" x2="21" y2="18"></line>
@@ -238,8 +266,10 @@
               </svg>
               <span>Plan</span>
             </button>
-            <button id="modeAgentBtn" type="button" class="mode-btn active" title="Full repository access: read, edit code, and open Pull Requests">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <button id="modeAgentBtn" type="button" class="mode-btn active"
+              title="Full repository access: read, edit code, and open Pull Requests">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="4 17 10 11 4 5"></polyline>
                 <line x1="12" y1="19" x2="20" y2="19"></line>
               </svg>
@@ -248,7 +278,8 @@
           </div>
 
           <div id="cloudModelPill" class="control-pill flex-pill">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round">
               <rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect>
               <rect x="9" y="9" width="6" height="6"></rect>
             </svg>
@@ -263,15 +294,11 @@
         </div>
 
         <form id="composerForm" class="composer-form">
-          <textarea
-            id="promptInput"
-            class="prompt-input"
-            rows="1"
-            placeholder="Message Gaeo..."
-            autocomplete="off"
-          ></textarea>
+          <textarea id="promptInput" class="prompt-input" rows="1" placeholder="Message Gaeo..."
+            autocomplete="off"></textarea>
           <button id="sendBtn" type="submit" class="send-btn" aria-label="Send message">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+              stroke-linecap="round" stroke-linejoin="round">
               <line x1="12" y1="19" x2="12" y2="5"></line>
               <polyline points="5 12 12 5 19 12"></polyline>
             </svg>
@@ -282,7 +309,8 @@
   </div>
 
   <!-- Artifacts / Context Vault Modal -->
-  <div id="artifactsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="artifactsHeading">
+  <div id="artifactsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true"
+    aria-labelledby="artifactsHeading">
     <div class="modal-card modal-wide">
       <div class="modal-header">
         <div>
@@ -290,7 +318,8 @@
           <div id="artifactsWorkspaceLabel" class="modal-sub">Active workspace</div>
         </div>
         <button id="closeArtifactsBtn" class="icon-btn" aria-label="Close artifacts">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
@@ -298,21 +327,26 @@
       </div>
       <div class="modal-body">
         <p class="help-text">
-          Upload specs, rubrics, notes, or code files here. Enabled artifacts are automatically compiled into your prompts for this workspace and stored locally for offline access.
+          Upload specs, rubrics, notes, or code files here. Enabled artifacts are automatically compiled into your
+          prompts for this workspace and stored locally for offline access.
         </p>
 
         <div class="artifact-toolbar">
           <label class="secondary-btn compact file-upload-label">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
               <polyline points="17 8 12 3 7 8"></polyline>
               <line x1="12" y1="3" x2="12" y2="15"></line>
             </svg>
             <span>Upload file</span>
-            <input id="artifactFileInput" type="file" multiple accept=".md,.txt,.json,.py,.js,.ts,.tsx,.jsx,.html,.css,.sql,.csv,.yml,.yaml,.xml,.env.example" class="hidden" />
+            <input id="artifactFileInput" type="file" multiple
+              accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.tsv,.ppt,.pptx,.txt,.rtf"
+              class="hidden" />
           </label>
           <button id="newArtifactBtn" type="button" class="secondary-btn compact">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
               <line x1="12" y1="5" x2="12" y2="19"></line>
               <line x1="5" y1="12" x2="19" y2="12"></line>
             </svg>
@@ -321,8 +355,10 @@
         </div>
 
         <div id="artifactEditor" class="artifact-editor hidden">
-          <input id="artifactNameInput" type="text" class="text-input" placeholder="Filename (e.g. PROJECT-CONTEXT.md)" />
-          <textarea id="artifactContentInput" class="text-input mono" rows="6" placeholder="Paste project specs, rules, database schema, or instructions..."></textarea>
+          <input id="artifactNameInput" type="text" class="text-input"
+            placeholder="Title (e.g. Project Brief)" />
+          <textarea id="artifactContentInput" class="text-input mono" rows="6"
+            placeholder="Paste project specs, rules, database schema, or instructions..."></textarea>
           <div class="artifact-editor-actions">
             <button id="cancelArtifactBtn" type="button" class="secondary-btn compact">Cancel</button>
             <button id="saveArtifactBtn" type="button" class="primary-btn compact">Save artifact</button>
@@ -335,12 +371,14 @@
   </div>
 
   <!-- Settings Modal -->
-  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsHeading">
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true"
+    aria-labelledby="settingsHeading">
     <div class="modal-card">
       <div class="modal-header">
         <h2 id="settingsHeading">Workspace Settings</h2>
         <button id="closeSettingsBtn" class="icon-btn" aria-label="Close settings">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
@@ -352,24 +390,29 @@
         </p>
 
         <label class="field-label" for="tokenInput">GitHub Personal Access Token</label>
-        <input id="tokenInput" type="password" class="text-input mono" placeholder="ghp_... or github_pat_..." autocomplete="off" />
+        <input id="tokenInput" type="password" class="text-input mono" placeholder="ghp_... or github_pat_..."
+          autocomplete="off" />
         <p class="field-hint">
           Create a classic token at
-          <a href="https://github.com/settings/tokens/new" target="_blank" rel="noopener">github.com/settings/tokens/new</a>
+          <a href="https://github.com/settings/tokens/new" target="_blank"
+            rel="noopener">github.com/settings/tokens/new</a>
           with the <strong>repo</strong> scope checked.
         </p>
 
         <label class="field-label" for="reposInput">Repositories (one <code>owner/repo</code> per line)</label>
-        <textarea id="reposInput" class="text-input mono" rows="3" placeholder="Ricksmer/Klaro-Cabatingan-Ricksmer-G1"></textarea>
+        <textarea id="reposInput" class="text-input mono" rows="3"
+          placeholder="Ricksmer/Klaro-Cabatingan-Ricksmer-G1"></textarea>
 
         <label class="field-label" for="syncRepoInput">Private Artifact Sync Repo (Desktop ↔ Phone)</label>
-        <input id="syncRepoInput" type="text" class="text-input mono" placeholder="Ricksmer/gitutor-agent" autocomplete="off" />
+        <input id="syncRepoInput" type="text" class="text-input mono" placeholder="Ricksmer/gitutor-agent"
+          autocomplete="off" />
         <p class="field-hint">
           Must be a <strong>Private</strong> GitHub repo — syncing to public repos is automatically blocked.
         </p>
 
         <label class="field-label" for="vaultPassInput">Vault Encryption Passphrase (AES-256-GCM)</label>
-        <input id="vaultPassInput" type="password" class="text-input mono" placeholder="Enter a secret passphrase to encrypt synced files" autocomplete="off" />
+        <input id="vaultPassInput" type="password" class="text-input mono"
+          placeholder="Enter a secret passphrase to encrypt synced files" autocomplete="off" />
         <p class="field-hint">
           Encrypts your synced artifacts on this device before upload. Use the same passphrase on your laptop and phone.
         </p>
@@ -383,7 +426,8 @@
         </select>
 
         <label class="field-label" for="fastKeyInput">Ask / Plan API Key (optional)</label>
-        <input id="fastKeyInput" type="password" class="text-input mono" placeholder="gsk_... (Groq) or AIza... (Gemini)" autocomplete="off" />
+        <input id="fastKeyInput" type="password" class="text-input mono"
+          placeholder="gsk_... (Groq) or AIza... (Gemini)" autocomplete="off" />
         <p class="field-hint">
           Get a key from
           <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a> or
@@ -393,7 +437,8 @@
         <div id="settingsStatus" class="settings-status"></div>
       </div>
       <div class="modal-footer">
-        <button id="clearCacheBtn" type="button" class="secondary-btn" title="Erase tokens, passphrase, and local files on this device">Wipe device</button>
+        <button id="clearCacheBtn" type="button" class="secondary-btn"
+          title="Erase tokens, passphrase, and local files on this device">Wipe device</button>
         <button id="saveSettingsBtn" type="button" class="primary-btn">Save &amp; Connect</button>
       </div>
     </div>
@@ -401,4 +446,5 @@
 
   <script type="module" src="app.js"></script>
 </body>
+
 </html>

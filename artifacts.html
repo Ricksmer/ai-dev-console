@@ -235,10 +235,54 @@
               </svg>
             </div>
             <h3>No artifacts yet</h3>
-            <p>Upload specs, code files, or create notes, then organize them into folders and connect related nodes.</p>
+            <p>Upload PDFs, documents, spreadsheets, slides, photos, SVGs, or videos to build your interactive node graph.</p>
           </div>
+
+          <!-- Graph Orb Legend -->
+          <div class="graph-legend" aria-label="Node color and size legend">
+            <span class="legend-item"><span class="legend-dot cat-doc"></span>Docs &amp; PDFs</span>
+            <span class="legend-item"><span class="legend-dot cat-sheet"></span>Sheets</span>
+            <span class="legend-item"><span class="legend-dot cat-slide"></span>Slides</span>
+            <span class="legend-item"><span class="legend-dot cat-media"></span>Photos &amp; Media</span>
+            <span class="legend-sep">·</span>
+            <span class="legend-item legend-size">Size = Relevance</span>
+          </div>
+
+          <!-- Desktop Hover Popover -->
+          <div id="nodeHoverCard" class="node-hover-card hidden" role="dialog" aria-label="Node details"></div>
         </div>
       </section>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Sheet for Node Details -->
+  <div id="nodeSheetBackdrop" class="bottom-sheet-backdrop hidden">
+    <div id="nodeBottomSheet" class="node-bottom-sheet" role="dialog" aria-modal="true" aria-label="Artifact details">
+      <div class="sheet-handle"></div>
+      <div id="nodeBottomSheetBody" class="sheet-body"></div>
+    </div>
+  </div>
+
+  <!-- Actual File Viewer Modal -->
+  <div id="fileViewerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="fileViewerTitle">
+    <div class="modal-card modal-file-viewer">
+      <div class="modal-header">
+        <div style="min-width:0;">
+          <h2 id="fileViewerTitle">View File</h2>
+          <div id="fileViewerMeta" class="modal-sub">Artifact preview</div>
+        </div>
+        <div class="file-viewer-head-actions">
+          <a id="fileViewerDownloadBtn" href="#" download class="pill-btn small hidden">Download</a>
+          <button id="fileViewerEditBtn" type="button" class="pill-btn small">Edit Notes</button>
+          <button id="closeFileViewerBtn" type="button" class="icon-btn" aria-label="Close file viewer">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div id="fileViewerBody" class="file-viewer-body"></div>
     </div>
   </div>
 

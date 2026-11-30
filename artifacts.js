@@ -5,6 +5,7 @@ import {
   isAllowedArtifactFile,
   buildArtifactFromFile
 } from './mediaHelper.js';
+import { saveFileBlob, getFileBlob, deleteFileBlob, clearFileBlobs } from './fileStore.js';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
@@ -133,7 +134,18 @@ const els = {
   confirmMessage: document.getElementById('confirmMessage'),
   closeConfirmBtn: document.getElementById('closeConfirmBtn'),
   confirmCancelBtn: document.getElementById('confirmCancelBtn'),
-  confirmAcceptBtn: document.getElementById('confirmAcceptBtn')
+  confirmAcceptBtn: document.getElementById('confirmAcceptBtn'),
+  nodeHoverCard: document.getElementById('nodeHoverCard'),
+  nodeSheetBackdrop: document.getElementById('nodeSheetBackdrop'),
+  nodeBottomSheet: document.getElementById('nodeBottomSheet'),
+  nodeBottomSheetBody: document.getElementById('nodeBottomSheetBody'),
+  fileViewerModal: document.getElementById('fileViewerModal'),
+  fileViewerTitle: document.getElementById('fileViewerTitle'),
+  fileViewerMeta: document.getElementById('fileViewerMeta'),
+  fileViewerDownloadBtn: document.getElementById('fileViewerDownloadBtn'),
+  fileViewerEditBtn: document.getElementById('fileViewerEditBtn'),
+  closeFileViewerBtn: document.getElementById('closeFileViewerBtn'),
+  fileViewerBody: document.getElementById('fileViewerBody')
 };
 
 function loadJson(key, fallback) {
@@ -260,6 +272,7 @@ function deleteArtifactById(id) {
   state.edges = state.edges.filter((e) => e.from !== id && e.to !== id);
   state.checkedIds.delete(id);
   if (state.selectedId === id) state.selectedId = null;
+  deleteFileBlob(id);
   saveAll();
   renderAll();
 }
@@ -436,7 +449,40 @@ function renderFolderTree() {
   });
 }
 
-// ---------- Center: Interactive Node Graph ----------
+// ---------- Center: Glowing Orb Node Graph ----------
+
+function nodeCategory(a) {
+  const ext = fileExt(a.name);
+  if (a.mediaType === 'image' || a.mediaType === 'svg' || a.mediaType === 'video' ||
+      ['png','jpg','jpeg','webp','gif','svg','bmp','avif','heic','mp4','webm','mov','m4v'].includes(ext)) {
+    return { key: 'media', label: a.mediaType === 'video' ? 'Video' : (a.mediaType === 'svg' ? 'SVG' : 'Photo'), color: '#e879f9' };
+  }
+  if (['xls', 'xlsx', 'csv', 'tsv'].includes(ext)) {
+    return { key: 'sheet', label: 'Spreadsheet', color: '#38bdf8' };
+  }
+  if (['ppt', 'pptx'].includes(ext)) {
+    return { key: 'slide', label: 'Slides', color: '#fbbf24' };
+  }
+  return { key: 'doc', label: ext === 'pdf' ? 'PDF Document' : 'Document', color: '#b8ff3b' };
+}
+
+function nodeLinkCount(id) {
+  return state.edges.filter((e) => e.from === id || e.to === id).length;
+}
+
+function nodeOrbSize(a) {
+  const links = nodeLinkCount(a.id);
+  const base = a.enabled ? 50 : 44;
+  return Math.min(86, base + links * 8);
+}
+
+function nodeRelevanceLabel(a, links) {
+  if (!a.enabled) return 'Paused';
+  if (links >= 4) return 'Core Hub';
+  if (links >= 2) return 'Key Node';
+  if (links === 1) return 'Linked';
+  return 'Standalone';
+}
 
 function applyTransform() {
   els.graphStage.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
@@ -452,27 +498,24 @@ function renderGraph() {
     const sel = isChecked || state.selectedId === a.id ? 'selected' : '';
     const src = state.connectSourceId === a.id ? 'connect-source' : '';
     const dis = !a.enabled ? 'disabled-node' : '';
-    const connCount = state.edges.filter((e) => e.from === a.id || e.to === a.id).length;
-    const snippet = (a.content || '').replace(/\s+/g, ' ').trim().slice(0, 90) || 'Empty note';
-    const mediaThumb = a.mediaDataUrl
-      ? `<div class="node-thumb-wrap ${a.mediaType === 'svg' ? 'is-svg' : ''}"><img src="${escapeHtml(a.mediaDataUrl)}" alt="${escapeHtml(a.name)}" /><span class="node-media-badge">${escapeHtml((a.mediaType || 'MEDIA').toUpperCase())}</span></div>`
-      : '';
+    const connCount = nodeLinkCount(a.id);
+    const cat = nodeCategory(a);
+    const size = nodeOrbSize(a);
+    const ext = fileExt(a.name).toUpperCase().slice(0, 4);
+    const innerVisual = a.mediaDataUrl
+      ? `<img src="${escapeHtml(a.mediaDataUrl)}" alt="${escapeHtml(a.name)}" />`
+      : `<span class="orb-ext">${escapeHtml(ext)}</span>`;
 
     return `
-      <div class="graph-node ${sel} ${src} ${dis}" data-node-id="${escapeHtml(a.id)}" style="left:${a.x}px;top:${a.y}px;">
-        <div class="node-top">
-          <div style="display:flex;align-items:center;gap:6px;min-width:0;">
-            <button type="button" class="node-check-badge" data-toggle-select="${escapeHtml(a.id)}" title="Select node">${isChecked ? ICONS.check : ''}</button>
-            <span class="node-folder-pill">${escapeHtml(a.folder || 'General')}</span>
+      <div class="graph-node orb-node cat-${cat.key} ${sel} ${src} ${dis}" data-node-id="${escapeHtml(a.id)}" style="left:${a.x}px;top:${a.y}px;">
+        <div class="orb-shell" style="width:${size}px;height:${size}px;">
+          <div class="orb-sphere ${a.mediaType === 'svg' ? 'is-svg' : ''}">
+            ${innerVisual}
           </div>
-          <span class="node-active-dot" title="${a.enabled ? 'Active in prompts' : 'Paused'}"></span>
+          ${isChecked ? `<button type="button" class="orb-check-badge" data-toggle-select="${escapeHtml(a.id)}" title="Deselect">${ICONS.check}</button>` : ''}
+          ${connCount > 0 ? `<span class="orb-count-pill" title="${connCount} link${connCount === 1 ? '' : 's'}">${connCount}</span>` : ''}
         </div>
-        <div class="node-title">${escapeHtml(a.name)}</div>
-        ${mediaThumb || `<div class="node-snippet">${escapeHtml(snippet)}</div>`}
-        <div class="node-foot">
-          <span>${connCount} link${connCount === 1 ? '' : 's'}</span>
-          <button type="button" class="node-edit-btn" data-edit-node="${escapeHtml(a.id)}">Edit</button>
-        </div>
+        <div class="orb-label">${escapeHtml(a.name)}</div>
       </div>
     `;
   }).join('');
@@ -481,22 +524,13 @@ function renderGraph() {
     bindNodeInteraction(nodeEl);
   });
 
-  els.nodesLayer.querySelectorAll('.node-check-badge').forEach((btn) => {
+  els.nodesLayer.querySelectorAll('.orb-check-badge').forEach((btn) => {
     btn.addEventListener('pointerdown', (e) => e.stopPropagation());
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const nid = btn.dataset.toggleSelect;
-      if (state.checkedIds.has(nid)) state.checkedIds.delete(nid);
-      else state.checkedIds.add(nid);
+      state.checkedIds.delete(nid);
       renderAll();
-    });
-  });
-
-  els.nodesLayer.querySelectorAll('.node-edit-btn').forEach((btn) => {
-    btn.addEventListener('pointerdown', (e) => e.stopPropagation());
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      openInspector(btn.dataset.editNode);
     });
   });
 }
@@ -510,24 +544,27 @@ function renderEdges() {
     const b = byId.get(edge.to);
     if (!a || !b) continue;
 
-    const x1 = a.x + NODE_W / 2;
-    const y1 = a.y + NODE_H / 2;
-    const x2 = b.x + NODE_W / 2;
-    const y2 = b.y + NODE_H / 2;
+    const rA = nodeOrbSize(a) / 2;
+    const rB = nodeOrbSize(b) / 2;
+    const labelOffsetA = Math.max(rA, 63);
+    const labelOffsetB = Math.max(rB, 63);
+    const x1 = a.x + labelOffsetA;
+    const y1 = a.y + rA;
+    const x2 = b.x + labelOffsetB;
+    const y2 = b.y + rB;
 
-    // Trim end point to stop cleanly near node border
     const dx = x2 - x1;
     const dy = y2 - y1;
     const dist = Math.hypot(dx, dy) || 1;
-    const padStart = Math.min(60, dist / 3);
-    const padEnd = Math.min(72, dist / 2.6);
+    const padStart = Math.min(rA + 8, dist / 3);
+    const padEnd = Math.min(rB + 12, dist / 2.4);
     const sx = x1 + (dx / dist) * padStart;
     const sy = y1 + (dy / dist) * padStart;
     const ex = x2 - (dx / dist) * padEnd;
     const ey = y2 - (dy / dist) * padEnd;
 
     const mx = (sx + ex) / 2;
-    const my = (sy + ey) / 2 - Math.min(36, dist * 0.12);
+    const my = (sy + ey) / 2 - Math.min(34, dist * 0.12);
     const d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
     const label = (edge.label || 'relates to').slice(0, 24);
     const labelW = Math.max(54, label.length * 6.5 + 16);
@@ -563,6 +600,258 @@ function renderEdges() {
   });
 }
 
+// ---------- Node Details: Desktop Hover Card + Mobile Bottom Sheet + File Viewer ----------
+
+let hoverHideTimer = null;
+let activeViewerObjectUrl = null;
+let activeViewerId = null;
+
+function isTouchDevice() {
+  return window.matchMedia('(hover: none)').matches || window.innerWidth <= 820;
+}
+
+function renderNodeDetailHtml(item) {
+  const cat = nodeCategory(item);
+  const links = nodeLinkCount(item.id);
+  const rel = nodeRelevanceLabel(item, links);
+  const isChecked = state.checkedIds.has(item.id);
+  const snippet = (item.content || '').replace(/\s+/g, ' ').trim().slice(0, 170) || 'No notes yet.';
+  const thumb = item.mediaDataUrl
+    ? `<div class="detail-thumb"><img src="${escapeHtml(item.mediaDataUrl)}" alt="${escapeHtml(item.name)}" /></div>`
+    : '';
+
+  return `
+    <div class="detail-head">
+      <span class="detail-orb-dot" style="background:${cat.color};box-shadow:0 0 10px ${cat.color};"></span>
+      <div style="min-width:0;flex:1;">
+        <div class="detail-title">${escapeHtml(item.name)}</div>
+        <div class="detail-badges">
+          <span class="detail-pill">${escapeHtml(cat.label)}</span>
+          <span class="detail-pill">${escapeHtml(item.folder || 'General')}</span>
+          <span class="detail-pill">${escapeHtml(rel)} (${links})</span>
+        </div>
+      </div>
+    </div>
+    ${thumb}
+    <div class="detail-snippet">${escapeHtml(snippet)}</div>
+    <div class="detail-actions">
+      <button type="button" class="primary-btn compact detail-view-btn" data-did="${escapeHtml(item.id)}">View File</button>
+      <button type="button" class="secondary-btn compact detail-edit-btn" data-did="${escapeHtml(item.id)}">Edit</button>
+      <button type="button" class="secondary-btn compact detail-select-btn" data-did="${escapeHtml(item.id)}">${isChecked ? 'Deselect' : 'Select'}</button>
+      <button type="button" class="secondary-btn compact danger-btn detail-del-btn" data-did="${escapeHtml(item.id)}">Delete</button>
+    </div>
+  `;
+}
+
+function wireDetailActions(container) {
+  container.querySelector('.detail-view-btn')?.addEventListener('click', (e) => {
+    const id = e.currentTarget.dataset.did;
+    hideHoverCard(true);
+    closeBottomSheet();
+    openFileViewer(id);
+  });
+  container.querySelector('.detail-edit-btn')?.addEventListener('click', (e) => {
+    const id = e.currentTarget.dataset.did;
+    hideHoverCard(true);
+    closeBottomSheet();
+    openInspector(id);
+  });
+  container.querySelector('.detail-select-btn')?.addEventListener('click', (e) => {
+    const id = e.currentTarget.dataset.did;
+    if (state.checkedIds.has(id)) state.checkedIds.delete(id);
+    else state.checkedIds.add(id);
+    hideHoverCard(true);
+    closeBottomSheet();
+    renderAll();
+  });
+  container.querySelector('.detail-del-btn')?.addEventListener('click', (e) => {
+    const id = e.currentTarget.dataset.did;
+    const item = state.artifacts.find((a) => a.id === id);
+    hideHoverCard(true);
+    closeBottomSheet();
+    if (!item) return;
+    openConfirm({
+      title: `Delete "${item.name}"?`,
+      message: 'This will remove the artifact and any connections linked to it.',
+      confirmText: 'Delete',
+      onConfirm: () => {
+        deleteArtifactById(id);
+        showStatus(`Deleted "${item.name}"`);
+      }
+    });
+  });
+}
+
+function showHoverCard(id, anchorEl) {
+  clearTimeout(hoverHideTimer);
+  const item = state.artifacts.find((a) => a.id === id);
+  if (!item) return;
+  els.nodeHoverCard.innerHTML = renderNodeDetailHtml(item);
+  wireDetailActions(els.nodeHoverCard);
+  els.nodeHoverCard.classList.remove('hidden');
+
+  const rect = anchorEl.getBoundingClientRect();
+  const cardW = 280;
+  const cardH = els.nodeHoverCard.offsetHeight || 220;
+  let left = rect.right + 12;
+  if (left + cardW > window.innerWidth - 12) left = Math.max(12, rect.left - cardW - 12);
+  let top = Math.max(12, Math.min(window.innerHeight - cardH - 12, rect.top - 12));
+  els.nodeHoverCard.style.left = `${Math.round(left)}px`;
+  els.nodeHoverCard.style.top = `${Math.round(top)}px`;
+}
+
+function hideHoverCard(immediate = false) {
+  clearTimeout(hoverHideTimer);
+  if (immediate) {
+    els.nodeHoverCard.classList.add('hidden');
+    return;
+  }
+  hoverHideTimer = setTimeout(() => {
+    els.nodeHoverCard.classList.add('hidden');
+  }, 190);
+}
+
+els.nodeHoverCard.addEventListener('pointerenter', () => clearTimeout(hoverHideTimer));
+els.nodeHoverCard.addEventListener('pointerleave', () => hideHoverCard(false));
+
+function openBottomSheet(id) {
+  const item = state.artifacts.find((a) => a.id === id);
+  if (!item) return;
+  els.nodeBottomSheetBody.innerHTML = renderNodeDetailHtml(item);
+  wireDetailActions(els.nodeBottomSheetBody);
+  els.nodeSheetBackdrop.classList.remove('hidden');
+}
+
+function closeBottomSheet() {
+  els.nodeSheetBackdrop.classList.add('hidden');
+}
+
+els.nodeSheetBackdrop.addEventListener('click', (e) => {
+  if (e.target === els.nodeSheetBackdrop) closeBottomSheet();
+});
+
+function renderCsvHtml(text, delimiter = ',') {
+  const rows = String(text || '').trim().split(/\r?\n/).slice(0, 120).map((line) => line.split(delimiter));
+  if (!rows.length) return '<pre class="viewer-text-pre">Empty spreadsheet.</pre>';
+  const head = rows[0].map((c) => `<th>${escapeHtml(c.trim())}</th>`).join('');
+  const body = rows.slice(1).map((r) => `<tr>${r.map((c) => `<td>${escapeHtml(c.trim())}</td>`).join('')}</tr>`).join('');
+  return `<div class="viewer-table-wrap"><table class="viewer-csv-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+function closeFileViewer() {
+  els.fileViewerModal.classList.add('hidden');
+  els.fileViewerBody.innerHTML = '';
+  if (activeViewerObjectUrl) {
+    URL.revokeObjectURL(activeViewerObjectUrl);
+    activeViewerObjectUrl = null;
+  }
+  activeViewerId = null;
+}
+
+async function openFileViewer(id) {
+  const item = state.artifacts.find((a) => a.id === id);
+  if (!item) return;
+  if (activeViewerObjectUrl) {
+    URL.revokeObjectURL(activeViewerObjectUrl);
+    activeViewerObjectUrl = null;
+  }
+  activeViewerId = id;
+  const ext = fileExt(item.name);
+  const cat = nodeCategory(item);
+  els.fileViewerTitle.textContent = item.name;
+  els.fileViewerMeta.textContent = `${cat.label} · ${item.folder || 'General'}`;
+  els.fileViewerBody.innerHTML = '<div class="viewer-notice">Loading file...</div>';
+  els.fileViewerDownloadBtn.classList.add('hidden');
+  els.fileViewerModal.classList.remove('hidden');
+
+  const stored = await getFileBlob(id);
+  const blob = stored?.blob || null;
+  if (blob) {
+    activeViewerObjectUrl = URL.createObjectURL(blob);
+    els.fileViewerDownloadBtn.href = activeViewerObjectUrl;
+    els.fileViewerDownloadBtn.download = item.name;
+    els.fileViewerDownloadBtn.classList.remove('hidden');
+  }
+
+  if (ext === 'pdf') {
+    if (activeViewerObjectUrl) {
+      els.fileViewerBody.innerHTML = `
+        <iframe class="viewer-pdf-frame" src="${escapeHtml(activeViewerObjectUrl)}" title="${escapeHtml(item.name)}"></iframe>
+        <div class="viewer-notice">On mobile browsers that don't embed PDFs inline, tap <strong>Download</strong> above to view the full PDF natively.</div>
+      `;
+    } else {
+      els.fileViewerBody.innerHTML = `
+        <div class="viewer-notice">The raw PDF file was uploaded on another device (or before local file caching). Re-upload on this device to open the live PDF inline.</div>
+        <pre class="viewer-text-pre">${escapeHtml(item.content || '')}</pre>
+      `;
+    }
+    return;
+  }
+
+  if (item.mediaType === 'image' || ['png','jpg','jpeg','webp','gif','bmp','avif','heic'].includes(ext)) {
+    const src = activeViewerObjectUrl || item.mediaDataUrl;
+    els.fileViewerBody.innerHTML = src
+      ? `<img class="viewer-image" src="${escapeHtml(src)}" alt="${escapeHtml(item.name)}" /><pre class="viewer-text-pre">${escapeHtml(item.content || '')}</pre>`
+      : `<div class="viewer-notice">Image preview not cached on this device.</div><pre class="viewer-text-pre">${escapeHtml(item.content || '')}</pre>`;
+    return;
+  }
+
+  if (ext === 'svg' || item.mediaType === 'svg') {
+    const src = activeViewerObjectUrl || item.mediaDataUrl;
+    els.fileViewerBody.innerHTML = `
+      ${src ? `<img class="viewer-image" src="${escapeHtml(src)}" alt="${escapeHtml(item.name)}" style="padding:16px;" />` : ''}
+      <pre class="viewer-text-pre">${escapeHtml(item.content || '')}</pre>
+    `;
+    return;
+  }
+
+  if (item.mediaType === 'video' || ['mp4','webm','mov','m4v'].includes(ext)) {
+    if (activeViewerObjectUrl) {
+      els.fileViewerBody.innerHTML = `
+        <video class="viewer-video" src="${escapeHtml(activeViewerObjectUrl)}" controls playsinline></video>
+        <pre class="viewer-text-pre">${escapeHtml(item.content || '')}</pre>
+      `;
+    } else {
+      els.fileViewerBody.innerHTML = `
+        ${item.mediaDataUrl ? `<img class="viewer-image" src="${escapeHtml(item.mediaDataUrl)}" alt="${escapeHtml(item.name)}" />` : ''}
+        <div class="viewer-notice">Showing video poster frame. Original video playback is available on the device where the video was uploaded.</div>
+        <pre class="viewer-text-pre">${escapeHtml(item.content || '')}</pre>
+      `;
+    }
+    return;
+  }
+
+  if (ext === 'csv' || ext === 'tsv') {
+    const rawText = blob ? await blob.text() : (item.content || '');
+    els.fileViewerBody.innerHTML = renderCsvHtml(rawText, ext === 'tsv' ? '\t' : ',');
+    return;
+  }
+
+  if (ext === 'txt' || ext === 'note' || !item.name.includes('.')) {
+    const rawText = blob ? await blob.text() : (item.content || '');
+    els.fileViewerBody.innerHTML = `<pre class="viewer-text-pre">${escapeHtml(rawText || 'Empty note.')}</pre>`;
+    return;
+  }
+
+  // Office documents (.doc/.docx/.xls/.xlsx/.ppt/.pptx/.rtf)
+  els.fileViewerBody.innerHTML = `
+    <div class="viewer-notice">
+      <strong>${escapeHtml(item.name)}</strong> (${escapeHtml(ext.toUpperCase())})<br/>
+      ${activeViewerObjectUrl
+        ? 'Tap <strong>Download</strong> in the top bar to open the original file directly on your device.'
+        : 'Original binary file is stored on the device where it was uploaded. Your linked notes are shown below.'}
+    </div>
+    <pre class="viewer-text-pre">${escapeHtml(item.content || '')}</pre>
+  `;
+}
+
+els.closeFileViewerBtn.addEventListener('click', closeFileViewer);
+els.fileViewerEditBtn.addEventListener('click', () => {
+  const id = activeViewerId;
+  closeFileViewer();
+  if (id) openInspector(id);
+});
+
 function bindNodeInteraction(nodeEl) {
   const id = nodeEl.dataset.nodeId;
   let dragging = false;
@@ -572,8 +861,20 @@ function bindNodeInteraction(nodeEl) {
   let origX = 0;
   let origY = 0;
 
+  // Desktop hover opens floating details card
+  nodeEl.addEventListener('pointerenter', (e) => {
+    if (e.pointerType !== 'mouse' || isTouchDevice() || dragging) return;
+    const sphere = nodeEl.querySelector('.orb-shell') || nodeEl;
+    showHoverCard(id, sphere);
+  });
+  nodeEl.addEventListener('pointerleave', (e) => {
+    if (e.pointerType !== 'mouse' || isTouchDevice()) return;
+    hideHoverCard(false);
+  });
+
   nodeEl.addEventListener('pointerdown', (e) => {
     if (e.target.closest('button')) return;
+    if (activePointers.size >= 1) return; // Let 2-finger pinch take over cleanly
     e.stopPropagation();
     const item = state.artifacts.find((a) => a.id === id);
     if (!item) return;
@@ -603,7 +904,10 @@ function bindNodeInteraction(nodeEl) {
     if (!dragging) return;
     const dx = (e.clientX - startX) / state.zoom;
     const dy = (e.clientY - startY) / state.zoom;
-    if (Math.hypot(dx, dy) > 4) moved = true;
+    if (Math.hypot(dx, dy) > 4) {
+      moved = true;
+      hideHoverCard(true);
+    }
     const item = state.artifacts.find((a) => a.id === id);
     if (!item) return;
     item.x = Math.max(16, Math.round(origX + dx));
@@ -621,10 +925,12 @@ function bindNodeInteraction(nodeEl) {
       saveAll();
     } else {
       state.selectedId = id;
-      // Single-click selects this node so Delete (1) is immediately available
-      state.checkedIds.clear();
-      state.checkedIds.add(id);
-      renderAll();
+      if (e.pointerType === 'touch' || isTouchDevice()) {
+        openBottomSheet(id);
+      } else {
+        const sphere = nodeEl.querySelector('.orb-shell') || nodeEl;
+        showHoverCard(id, sphere);
+      }
     }
   });
 }
@@ -677,15 +983,45 @@ function updateCanvasHint(text) {
   }
 }
 
-// Viewport pan (drag empty canvas)
+// Viewport pan (1 finger / drag) + two-finger pinch-to-zoom on mobile
+const activePointers = new Map();
 let panning = false;
 let panStartX = 0;
 let panStartY = 0;
 let panOrigX = 0;
 let panOrigY = 0;
+let pinchStartDist = 0;
+let pinchStartZoom = 1;
+let pinchStageAnchorX = 0;
+let pinchStageAnchorY = 0;
+
+function getPinchMetrics() {
+  const pts = [...activePointers.values()];
+  const dx = pts[1].x - pts[0].x;
+  const dy = pts[1].y - pts[0].y;
+  const dist = Math.hypot(dx, dy) || 1;
+  const midX = (pts[0].x + pts[1].x) / 2;
+  const midY = (pts[0].y + pts[1].y) / 2;
+  return { dist, midX, midY };
+}
 
 els.graphViewport.addEventListener('pointerdown', (e) => {
-  if (e.target.closest('.graph-node') || e.target.closest('.canvas-toolbar')) return;
+  if (e.target.closest('.canvas-toolbar') || e.target.closest('.node-hover-card')) return;
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+  if (activePointers.size === 2) {
+    panning = false;
+    hideHoverCard(true);
+    const rect = els.graphViewport.getBoundingClientRect();
+    const { dist, midX, midY } = getPinchMetrics();
+    pinchStartDist = dist;
+    pinchStartZoom = state.zoom;
+    pinchStageAnchorX = (midX - rect.left - state.panX) / state.zoom;
+    pinchStageAnchorY = (midY - rect.top - state.panY) / state.zoom;
+    return;
+  }
+
+  if (e.target.closest('.graph-node')) return;
   panning = true;
   panStartX = e.clientX;
   panStartY = e.clientY;
@@ -695,22 +1031,51 @@ els.graphViewport.addEventListener('pointerdown', (e) => {
 });
 
 els.graphViewport.addEventListener('pointermove', (e) => {
+  if (activePointers.has(e.pointerId)) {
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  }
+
+  if (activePointers.size === 2 && pinchStartDist > 0) {
+    const rect = els.graphViewport.getBoundingClientRect();
+    const { dist, midX, midY } = getPinchMetrics();
+    const nextZoom = Math.min(2.6, Math.max(0.25, Number((pinchStartZoom * (dist / pinchStartDist)).toFixed(3))));
+    state.zoom = nextZoom;
+    state.panX = (midX - rect.left) - pinchStageAnchorX * nextZoom;
+    state.panY = (midY - rect.top) - pinchStageAnchorY * nextZoom;
+    applyTransform();
+    return;
+  }
+
   if (!panning) return;
   state.panX = panOrigX + (e.clientX - panStartX);
   state.panY = panOrigY + (e.clientY - panStartY);
   applyTransform();
 });
 
-els.graphViewport.addEventListener('pointerup', (e) => {
-  if (!panning) return;
-  panning = false;
-  try { els.graphViewport.releasePointerCapture(e.pointerId); } catch { /* noop */ }
-});
+function releaseViewportPointer(e) {
+  activePointers.delete(e.pointerId);
+  if (activePointers.size < 2) pinchStartDist = 0;
+  if (panning && activePointers.size === 0) {
+    panning = false;
+    try { els.graphViewport.releasePointerCapture(e.pointerId); } catch { /* noop */ }
+  }
+}
+
+els.graphViewport.addEventListener('pointerup', releaseViewportPointer);
+els.graphViewport.addEventListener('pointercancel', releaseViewportPointer);
 
 els.graphViewport.addEventListener('wheel', (e) => {
   e.preventDefault();
-  const delta = e.deltaY < 0 ? 0.08 : -0.08;
-  state.zoom = Math.min(1.6, Math.max(0.45, Number((state.zoom + delta).toFixed(2))));
+  const rect = els.graphViewport.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const stageX = (mx - state.panX) / state.zoom;
+  const stageY = (my - state.panY) / state.zoom;
+  const factor = e.deltaY < 0 ? 1.1 : 0.91;
+  const nextZoom = Math.min(2.6, Math.max(0.25, Number((state.zoom * factor).toFixed(3))));
+  state.zoom = nextZoom;
+  state.panX = mx - stageX * nextZoom;
+  state.panY = my - stageY * nextZoom;
   applyTransform();
 }, { passive: false });
 
@@ -1097,8 +1462,9 @@ els.uploadFileInput.addEventListener('change', async () => {
       const targetFolder = (built.mediaType === 'image' || built.mediaType === 'svg' || built.mediaType === 'video') ? 'Media' : 'General';
       if (!state.folders.includes(targetFolder)) state.folders.push(targetFolder);
       const idx = state.artifacts.length;
+      const newId = 'art-' + (now + i) + '-' + Math.random().toString(36).slice(2, 6);
       state.artifacts.unshift({
-        id: 'art-' + (now + i) + '-' + Math.random().toString(36).slice(2, 6),
+        id: newId,
         name: file.name,
         folder: targetFolder,
         content: built.content,
@@ -1107,9 +1473,10 @@ els.uploadFileInput.addEventListener('change', async () => {
         mediaDataUrl: built.mediaDataUrl,
         enabled: true,
         addedAt: now + i,
-        x: 60 + (idx % 3) * 260,
-        y: 80 + Math.floor(idx / 3) * 180
+        x: 60 + (idx % 3) * 200,
+        y: 80 + Math.floor(idx / 3) * 150
       });
+      saveFileBlob(newId, file);
       added++;
     } catch { skipped++; }
   }
@@ -1149,10 +1516,12 @@ els.uploadFolderInput.addEventListener('change', async () => {
           existing.mediaType = built.mediaType;
           existing.mediaMime = built.mediaMime;
         }
+        saveFileBlob(existing.id, file);
       } else {
         const idx = state.artifacts.length;
+        const newId = 'art-' + (now + i) + '-' + Math.random().toString(36).slice(2, 6);
         state.artifacts.unshift({
-          id: 'art-' + (now + i) + '-' + Math.random().toString(36).slice(2, 6),
+          id: newId,
           name: file.name,
           folder: folderPath,
           content: built.content,
@@ -1161,9 +1530,10 @@ els.uploadFolderInput.addEventListener('change', async () => {
           mediaDataUrl: built.mediaDataUrl,
           enabled: true,
           addedAt: now + i,
-          x: 60 + (idx % 3) * 260,
-          y: 80 + Math.floor(idx / 3) * 180
+          x: 60 + (idx % 3) * 200,
+          y: 80 + Math.floor(idx / 3) * 150
         });
+        saveFileBlob(newId, file);
       }
       imported++;
     } catch { skipped++; }
@@ -1217,6 +1587,7 @@ function deleteCheckedArtifacts() {
       const toDrop = new Set(state.checkedIds);
       state.artifacts = state.artifacts.filter((a) => !toDrop.has(a.id));
       state.edges = state.edges.filter((e) => !toDrop.has(e.from) && !toDrop.has(e.to));
+      for (const id of toDrop) deleteFileBlob(id);
       if (toDrop.has(state.selectedId)) state.selectedId = null;
       state.checkedIds.clear();
       const usedFolders = new Set(state.artifacts.map((a) => a.folder || 'General'));
@@ -1267,6 +1638,7 @@ els.clearAllNodesBtn.addEventListener('click', () => {
       state.checkedIds.clear();
       state.selectedId = null;
       state.connectSourceId = null;
+      clearFileBlobs();
       saveAll();
       renderAll();
       showStatus('Cleared all nodes — ready to re-import.');

@@ -1,5 +1,6 @@
 import { decryptVaultPayload } from './vaultCrypto.js';
 import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js';
+import { saveFileBlob } from './fileStore.js';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
@@ -1204,6 +1205,7 @@ async function queueChatFiles(fileList) {
       const built = await buildArtifactFromFile(file, 'Chat Uploads', fileName);
       state.pendingAttachments.push({
         name: fileName,
+        rawFile: file,
         content: built.content,
         mediaType: built.mediaType,
         mediaMime: built.mediaMime,
@@ -1241,10 +1243,12 @@ function saveAttachmentsToArtifacts(attachments) {
       existing.mediaDataUrl = att.mediaDataUrl || existing.mediaDataUrl;
       existing.enabled = true;
       existing.addedAt = now + idx;
+      if (att.rawFile) saveFileBlob(existing.id, att.rawFile);
     } else {
       const count = state.artifacts.length;
+      const newId = 'art-' + (now + idx) + '-' + Math.random().toString(36).slice(2, 6);
       state.artifacts.unshift({
-        id: 'art-' + (now + idx) + '-' + Math.random().toString(36).slice(2, 6),
+        id: newId,
         name: att.name,
         folder,
         content: att.content,
@@ -1256,6 +1260,7 @@ function saveAttachmentsToArtifacts(attachments) {
         x: 60 + (count % 3) * 260,
         y: 80 + Math.floor(count / 3) * 180
       });
+      if (att.rawFile) saveFileBlob(newId, att.rawFile);
     }
     changed = true;
   });

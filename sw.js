@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gaeo-v21';
+const CACHE_NAME = 'gaeo-v22';
 const APP_ASSETS = [
   './',
   './index.html',

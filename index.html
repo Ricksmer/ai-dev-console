@@ -25,11 +25,17 @@
       <div class="sidebar-header">
         <div class="brand">
           <div class="brand-mark" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 64 64" fill="none">
-              <path d="M 46 21 A 18 18 0 1 0 50 32 L 34 32" stroke="currentColor" stroke-width="6.5"
-                stroke-linecap="round" stroke-linejoin="round" />
-              <circle cx="46" cy="21" r="3.5" fill="currentColor" />
-              <circle cx="32" cy="32" r="3" fill="#38bdf8" />
+            <svg width="22" height="22" viewBox="0 0 64 64" fill="none">
+              <path d="M 23 15 Q 32 10 41 15" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity="0.7" />
+              <rect x="6" y="24" width="7" height="17" rx="3.5" fill="#0d1419" stroke="currentColor" stroke-width="2.2" />
+              <rect x="51" y="24" width="7" height="17" rx="3.5" fill="#0d1419" stroke="currentColor" stroke-width="2.2" />
+              <rect x="13" y="16" width="38" height="33" rx="11" fill="#0b1116" stroke="currentColor" stroke-width="2.5" />
+              <rect x="17" y="20" width="30" height="25" rx="8" fill="#030507" />
+              <rect x="21" y="26" width="8.5" height="9" rx="3.5" fill="currentColor" />
+              <rect x="34.5" y="26" width="8.5" height="9" rx="3.5" fill="currentColor" />
+              <circle cx="28" cy="40.5" r="1.4" fill="#38bdf8" opacity="0.65" />
+              <circle cx="32" cy="40.5" r="1.6" fill="currentColor" />
+              <circle cx="36" cy="40.5" r="1.4" fill="#38bdf8" opacity="0.65" />
             </svg>
           </div>
           <div>
@@ -120,7 +126,8 @@
           </div>
         </div>
         <div class="topbar-actions">
-          <button id="openPreviewBtn" type="button" class="pill-btn topbar-icon-pill" title="Open Desktop Preview" aria-label="Open Desktop Preview">
+          <button id="openPreviewBtn" type="button" class="pill-btn topbar-icon-pill" title="Open Desktop Preview"
+            aria-label="Open Desktop Preview">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
               stroke-linecap="round" stroke-linejoin="round">
               <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
@@ -129,7 +136,8 @@
             </svg>
             <span class="hide-sm">Preview</span>
           </button>
-          <a id="openArtifactsBtn" href="./artifacts.html" class="pill-btn topbar-icon-pill" title="Open Artifacts Graph &amp; Folders" aria-label="Open Artifacts">
+          <a id="openArtifactsBtn" href="./artifacts.html" class="pill-btn topbar-icon-pill"
+            title="Open Artifacts Graph &amp; Folders" aria-label="Open Artifacts">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
               stroke-linecap="round" stroke-linejoin="round">
               <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
@@ -139,7 +147,8 @@
             <span id="artifactsBadgeText" class="hide-sm">Artifacts</span>
             <span id="artifactsCountDot" class="icon-count-dot hidden">0</span>
           </a>
-          <button id="scheduleToggleBtn" class="pill-btn topbar-icon-pill hidden" title="Queue thread for daily 8 AM run" aria-label="Toggle 8 AM schedule">
+          <button id="scheduleToggleBtn" class="pill-btn topbar-icon-pill hidden"
+            title="Queue thread for daily 8 AM run" aria-label="Toggle 8 AM schedule">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
               stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="10"></circle>
@@ -176,15 +185,76 @@
       </div>
 
       <!-- Messages -->
+      <div class="messages-stage">
       <section id="messagesPane" class="messages-pane" aria-live="polite">
         <div id="emptyState" class="empty-state">
-          <div class="empty-badge">
-            <svg width="26" height="26" viewBox="0 0 64 64" fill="none">
-              <path d="M 46 21 A 18 18 0 1 0 50 32 L 34 32" stroke="currentColor" stroke-width="6"
-                stroke-linecap="round" stroke-linejoin="round" />
-              <circle cx="46" cy="21" r="3.5" fill="currentColor" />
-              <circle cx="32" cy="32" r="3" fill="#38bdf8" />
-            </svg>
+          <!-- Enlarged Interactive GAEO Robot Companion (only on blank chat) -->
+          <div id="gaeoBuddyHero" class="gaeo-buddy-hero">
+            <div id="gaeoHeroParticles" class="gaeo-particles" aria-hidden="true"></div>
+            <button id="gaeoHeroBot" type="button" class="gaeo-bot gaeo-bot-hero" title="Tap to pet GAEO" aria-label="Interactive GAEO robot, tap to pet">
+              <span class="gaeo-crown"></span>
+              <span class="gaeo-ear gaeo-ear-left"></span>
+              <span class="gaeo-ear gaeo-ear-right"></span>
+              <span class="gaeo-head">
+                <span class="gaeo-visor">
+                  <span class="gaeo-eyes">
+                    <span class="gaeo-eye gaeo-eye-left"></span>
+                    <span class="gaeo-eye gaeo-eye-right"></span>
+                  </span>
+                  <span class="gaeo-dots">
+                    <span class="gaeo-dot"></span>
+                    <span class="gaeo-dot main"></span>
+                    <span class="gaeo-dot"></span>
+                  </span>
+                </span>
+              </span>
+            </button>
+            <div id="gaeoBuddyStatus" class="gaeo-buddy-status">READY TO BUILD</div>
+            <div class="gaeo-buddy-actions" role="group" aria-label="Interact with GAEO">
+              <button type="button" class="gaeo-act-btn" data-gaeo-action="pet" title="Pet GAEO" aria-label="Pet GAEO">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                </svg>
+                <span class="gaeo-act-label">Pet</span>
+              </button>
+              <button type="button" class="gaeo-act-btn" data-gaeo-action="dance" title="Dance" aria-label="Make GAEO dance">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9 18V5l12-2v13"></path>
+                  <circle cx="6" cy="18" r="3"></circle>
+                  <circle cx="18" cy="16" r="3"></circle>
+                </svg>
+                <span class="gaeo-act-label">Dance</span>
+              </button>
+              <button type="button" class="gaeo-act-btn" data-gaeo-action="wink" title="Wink" aria-label="Make GAEO wink">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <path d="M8 14s1.5 2 4 2 4-2 4-2"></path>
+                  <line x1="9" y1="9" x2="9.01" y2="9"></line>
+                  <path d="M14.5 9.5l2-1"></path>
+                </svg>
+                <span class="gaeo-act-label">Wink</span>
+              </button>
+              <button type="button" class="gaeo-act-btn" data-gaeo-action="snack" title="Snack" aria-label="Give GAEO a snack">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                </svg>
+                <span class="gaeo-act-label">Snack</span>
+              </button>
+              <button id="gaeoSleepBtn" type="button" class="gaeo-act-btn" data-gaeo-action="sleep" title="Sleep" aria-label="Sleep or wake GAEO">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="4"></circle>
+                  <line x1="12" y1="2" x2="12" y2="4"></line>
+                  <line x1="12" y1="20" x2="12" y2="22"></line>
+                  <line x1="4.93" y1="4.93" x2="6.34" y2="6.34"></line>
+                  <line x1="17.66" y1="17.66" x2="19.07" y2="19.07"></line>
+                  <line x1="2" y1="12" x2="4" y2="12"></line>
+                  <line x1="20" y1="12" x2="22" y2="12"></line>
+                  <line x1="6.34" y1="17.66" x2="4.93" y2="19.07"></line>
+                  <line x1="19.07" y1="4.93" x2="17.66" y2="6.34"></line>
+                </svg>
+                <span id="gaeoSleepLabel" class="gaeo-act-label">Sleep</span>
+              </button>
+            </div>
           </div>
           <h2 id="emptyHeading">GAEO</h2>
           <p id="emptySubtext">Your personal assistant across every project. <strong>Ask</strong> for quick answers,
@@ -250,6 +320,30 @@
         </div>
         <div id="messagesList" class="messages-list"></div>
       </section>
+
+      <!-- Minimized Corner GAEO Buddy (visible once chat starts — tap to pet only) -->
+      <button id="gaeoBuddyMini" type="button" class="gaeo-buddy-mini hidden" title="Tap to pet GAEO" aria-label="Pet GAEO">
+        <span id="gaeoMiniParticles" class="gaeo-particles mini-particles" aria-hidden="true"></span>
+        <span id="gaeoMiniBot" class="gaeo-bot gaeo-bot-mini">
+          <span class="gaeo-crown"></span>
+          <span class="gaeo-ear gaeo-ear-left"></span>
+          <span class="gaeo-ear gaeo-ear-right"></span>
+          <span class="gaeo-head">
+            <span class="gaeo-visor">
+              <span class="gaeo-eyes">
+                <span class="gaeo-eye gaeo-eye-left"></span>
+                <span class="gaeo-eye gaeo-eye-right"></span>
+              </span>
+              <span class="gaeo-dots">
+                <span class="gaeo-dot"></span>
+                <span class="gaeo-dot main"></span>
+                <span class="gaeo-dot"></span>
+              </span>
+            </span>
+          </span>
+        </span>
+      </button>
+      </div>
 
       <!-- Live cloud status bar -->
       <div id="cloudStatusBar" class="cloud-status hidden">
@@ -319,10 +413,13 @@
         <div id="composerAttachments" class="composer-attachments hidden"></div>
 
         <form id="composerForm" class="composer-form">
-          <label class="attach-btn" title="Attach photos, SVGs, videos, PDFs, Word docs, or sheets (auto-saved to Artifacts)">
+          <label class="attach-btn"
+            title="Attach photos, SVGs, videos, PDFs, Word docs, or sheets (auto-saved to Artifacts)">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
               stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
+              <path
+                d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48">
+              </path>
             </svg>
             <input id="chatFileInput" type="file" multiple
               accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.tsv,.ppt,.pptx,.txt,.rtf,.png,.jpg,.jpeg,.webp,.gif,.svg,.bmp,.avif,.heic,.mp4,.webm,.mov,.m4v"
@@ -375,7 +472,8 @@
             </svg>
             <span>Upload file</span>
             <input id="artifactFileInput" type="file" multiple
-              accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.tsv,.ppt,.pptx,.txt,.rtf,.png,.jpg,.jpeg,.webp,.gif,.svg,.bmp,.avif,.heic,.mp4,.webm,.mov,.m4v" class="hidden" />
+              accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.tsv,.ppt,.pptx,.txt,.rtf,.png,.jpg,.jpeg,.webp,.gif,.svg,.bmp,.avif,.heic,.mp4,.webm,.mov,.m4v"
+              class="hidden" />
           </label>
           <button id="newArtifactBtn" type="button" class="secondary-btn compact">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -544,21 +642,27 @@
           <h2 id="previewHeading">Desktop Preview</h2>
         </div>
         <div class="preview-head-actions">
-          <button id="previewModeDesktopBtn" type="button" class="icon-btn preview-mode-btn active" title="Desktop view" aria-label="Desktop view">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <button id="previewModeDesktopBtn" type="button" class="icon-btn preview-mode-btn active" title="Desktop view"
+            aria-label="Desktop view">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
               <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
               <line x1="8" y1="21" x2="16" y2="21"></line>
               <line x1="12" y1="17" x2="12" y2="21"></line>
             </svg>
           </button>
-          <button id="previewModeMobileBtn" type="button" class="icon-btn preview-mode-btn" title="Mobile view" aria-label="Mobile view">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <button id="previewModeMobileBtn" type="button" class="icon-btn preview-mode-btn" title="Mobile view"
+            aria-label="Mobile view">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
               <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
               <line x1="12" y1="18" x2="12.01" y2="18"></line>
             </svg>
           </button>
-          <a id="previewOpenExtBtn" href="#" target="_blank" rel="noopener" class="icon-btn" title="Open in new tab" aria-label="Open in new tab">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <a id="previewOpenExtBtn" href="#" target="_blank" rel="noopener" class="icon-btn" title="Open in new tab"
+            aria-label="Open in new tab">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
               <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
               <polyline points="15 3 21 3 21 9"></polyline>
               <line x1="10" y1="14" x2="21" y2="3"></line>
@@ -574,7 +678,8 @@
         </div>
       </div>
       <div class="preview-url-bar">
-        <input id="previewUrlBarInput" type="url" class="text-input mono" placeholder="Enter live preview URL (https://...pages.dev or onrender.com)" />
+        <input id="previewUrlBarInput" type="url" class="text-input mono"
+          placeholder="Enter live preview URL (https://...pages.dev or onrender.com)" />
         <button id="previewGoBtn" type="button" class="secondary-btn compact">Go &amp; Save</button>
       </div>
       <div id="previewStageWrap" class="preview-stage-wrap">

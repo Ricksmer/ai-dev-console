@@ -472,8 +472,17 @@ a:hover { text-decoration: underline; }
 }
 
 /* Messages */
+.messages-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 .messages-pane {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 20px 14px 28px;
   display: flex;
@@ -561,6 +570,7 @@ a:hover { text-decoration: underline; }
   max-width: 760px;
   width: 100%;
   margin: 0 auto;
+  padding-bottom: 58px;
 }
 
 .msg {
@@ -1351,4 +1361,488 @@ a:hover { text-decoration: underline; }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* =========================================================
+   Interactive GAEO Robot Companion (Hero on Blank Chat + Mini Corner Buddy)
+   Matches GAEO obsidian + neon-lime (#b8ff3b) + sky-cyan (#38bdf8) palette
+   ========================================================= */
+.gaeo-buddy-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0 auto 14px;
+}
+
+.gaeo-particles {
+  position: absolute;
+  top: -8px;
+  left: 0;
+  right: 0;
+  height: 44px;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 6;
+}
+.gaeo-particle {
+  position: absolute;
+  bottom: 0;
+  color: var(--accent);
+  filter: drop-shadow(0 0 8px rgba(184, 255, 59, 0.7));
+  animation: gaeoParticleRise 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transform: translateX(-50%);
+}
+.gaeo-particle.p-note { color: var(--accent-2); filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.7)); }
+.gaeo-particle.p-zzz { color: #94a3b8; filter: none; }
+@keyframes gaeoParticleRise {
+  0% { opacity: 0; transform: translate(-50%, 6px) scale(0.55); }
+  22% { opacity: 1; transform: translate(-50%, -8px) scale(1.08); }
+  100% { opacity: 0; transform: translate(-50%, -44px) scale(0.92); }
+}
+
+/* Base robot silhouette (scales cleanly via --bot-scale) */
+.gaeo-bot {
+  --eye-x: 0px;
+  --eye-y: 0px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  animation: gaeoFloat 3.6s ease-in-out infinite;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.gaeo-bot:active {
+  transform: scale(0.94);
+}
+.gaeo-bot-hero {
+  width: 172px;
+  height: 126px;
+}
+
+.gaeo-crown {
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 44%;
+  height: 14px;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  border-top: 3px solid rgba(184, 255, 59, 0.52);
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(184, 255, 59, 0.14) 0px,
+    rgba(184, 255, 59, 0.14) 3px,
+    rgba(11, 16, 22, 0.9) 3px,
+    rgba(11, 16, 22, 0.9) 6px
+  );
+  pointer-events: none;
+}
+
+.gaeo-ear {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 15px;
+  height: 46%;
+  border-radius: 9px;
+  border: 2px solid rgba(184, 255, 59, 0.48);
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(184, 255, 59, 0.14) 0px,
+    rgba(184, 255, 59, 0.14) 3px,
+    rgba(9, 13, 18, 0.95) 3px,
+    rgba(9, 13, 18, 0.95) 6px
+  );
+  box-shadow: 0 0 14px rgba(184, 255, 59, 0.12);
+}
+.gaeo-ear-left { left: 2px; }
+.gaeo-ear-right { right: 2px; }
+
+.gaeo-head {
+  position: relative;
+  width: 82%;
+  height: 88%;
+  border-radius: 34px;
+  padding: 9px;
+  border: 2.5px solid rgba(184, 255, 59, 0.56);
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(184, 255, 59, 0.16) 0px,
+    rgba(184, 255, 59, 0.16) 3px,
+    rgba(10, 15, 20, 0.96) 3px,
+    rgba(10, 15, 20, 0.96) 6px
+  );
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.65),
+    0 0 28px rgba(184, 255, 59, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gaeo-visor {
+  width: 100%;
+  height: 100%;
+  border-radius: 25px;
+  background: radial-gradient(circle at 50% 42%, #0a1014 0%, #030507 78%);
+  border: 1px solid rgba(184, 255, 59, 0.16);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  position: relative;
+  overflow: hidden;
+}
+
+.gaeo-eyes {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  transform: translate(var(--eye-x), var(--eye-y));
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gaeo-eye {
+  position: relative;
+  width: 28px;
+  height: 29px;
+  border-radius: 11px;
+  background: repeating-linear-gradient(
+    to bottom,
+    #b8ff3b 0px,
+    #b8ff3b 3px,
+    #7cc414 3px,
+    #7cc414 5px
+  );
+  box-shadow:
+    0 0 14px rgba(184, 255, 59, 0.72),
+    0 0 26px rgba(184, 255, 59, 0.3);
+  transition: transform 0.16s ease, height 0.16s ease, border-radius 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.gaeo-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.gaeo-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(56, 189, 248, 0.45);
+  transition: background 0.2s, transform 0.2s;
+}
+.gaeo-dot.main {
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(184, 255, 59, 0.75);
+}
+
+/* Status readout & interactive action row (only shown on blank chat) */
+.gaeo-buddy-status {
+  margin-top: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+  text-shadow: 0 0 12px rgba(184, 255, 59, 0.35);
+}
+
+.gaeo-buddy-actions {
+  margin-top: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.gaeo-act-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  background: rgba(14, 18, 25, 0.86);
+  border: 1px solid rgba(184, 255, 59, 0.32);
+  color: #dcff8f;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s, border-color 0.14s, transform 0.1s, box-shadow 0.14s;
+}
+.gaeo-act-btn:hover {
+  background: rgba(184, 255, 59, 0.14);
+  border-color: rgba(184, 255, 59, 0.6);
+  box-shadow: 0 0 14px rgba(184, 255, 59, 0.18);
+}
+.gaeo-act-btn:active {
+  transform: scale(0.95);
+}
+.gaeo-act-btn.active {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #bae6fd;
+}
+
+/* Robot Animations & Moods */
+@keyframes gaeoFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+/* Blink */
+.gaeo-bot.mood-blink .gaeo-eye {
+  transform: scaleY(0.12);
+}
+
+/* Pet: happy curved ^ ^ eyes + joyful squish bounce */
+.gaeo-bot.mood-pet {
+  animation: gaeoPetBounce 0.55s ease-in-out infinite;
+}
+.gaeo-bot.mood-pet .gaeo-eye {
+  height: 18px;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 50% 50% 0 0;
+  border-top: 5px solid var(--accent);
+  filter: drop-shadow(0 0 8px rgba(184, 255, 59, 0.85));
+}
+@keyframes gaeoPetBounce {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  35% { transform: translateY(-6px) scale(1.06, 0.94); }
+  70% { transform: translateY(1px) scale(0.97, 1.04); }
+}
+
+/* Dance: rhythmic groove & alternating eye hop */
+.gaeo-bot.mood-dance {
+  animation: gaeoDance 0.56s ease-in-out infinite;
+}
+.gaeo-bot.mood-dance .gaeo-eye-left {
+  animation: gaeoEyeHop 0.56s ease-in-out infinite;
+}
+.gaeo-bot.mood-dance .gaeo-eye-right {
+  animation: gaeoEyeHop 0.56s ease-in-out 0.28s infinite;
+}
+.gaeo-bot.mood-dance .gaeo-head {
+  border-color: rgba(56, 189, 248, 0.72);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6), 0 0 30px rgba(56, 189, 248, 0.28);
+}
+@keyframes gaeoDance {
+  0%, 100% { transform: translateY(0) rotate(-6deg); }
+  25% { transform: translateY(-9px) rotate(0deg); }
+  50% { transform: translateY(0) rotate(6deg); }
+  75% { transform: translateY(-9px) rotate(0deg); }
+}
+@keyframes gaeoEyeHop {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-4px) scale(1.08); }
+}
+
+/* Wink */
+.gaeo-bot.mood-wink {
+  animation: gaeoWinkTilt 0.5s ease forwards;
+}
+.gaeo-bot.mood-wink .gaeo-eye-right {
+  height: 14px;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 50% 50% 0 0;
+  border-top: 5px solid var(--accent);
+  filter: drop-shadow(0 0 8px rgba(184, 255, 59, 0.85));
+}
+@keyframes gaeoWinkTilt {
+  0% { transform: rotate(0deg); }
+  45% { transform: rotate(6deg) scale(1.04); }
+  100% { transform: rotate(3deg); }
+}
+
+/* Snack: chomp + power-up glow */
+.gaeo-bot.mood-snack {
+  animation: gaeoSnackChomp 0.36s ease-in-out infinite;
+}
+.gaeo-bot.mood-snack .gaeo-eye {
+  box-shadow: 0 0 22px rgba(184, 255, 59, 0.95), 0 0 36px rgba(56, 189, 248, 0.45);
+  transform: scale(1.12);
+}
+@keyframes gaeoSnackChomp {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.06, 0.91); }
+}
+
+/* Sleep */
+.gaeo-bot.mood-sleep {
+  animation: gaeoFloat 5.2s ease-in-out infinite;
+  opacity: 0.78;
+}
+.gaeo-bot.mood-sleep .gaeo-eye {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(184, 255, 59, 0.65);
+  box-shadow: 0 0 8px rgba(184, 255, 59, 0.35);
+}
+.gaeo-bot.mood-sleep .gaeo-dot.main {
+  opacity: 0.35;
+}
+
+/* Wake Up */
+.gaeo-bot.mood-wake {
+  animation: gaeoWakePop 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.gaeo-bot.mood-wake .gaeo-eye {
+  transform: scale(1.16);
+}
+@keyframes gaeoWakePop {
+  0% { transform: scale(0.85) translateY(6px); }
+  55% { transform: scale(1.1) translateY(-8px); }
+  100% { transform: scale(1) translateY(0); }
+}
+
+/* Thinking (wave across 3 visor dots) */
+.gaeo-bot.mood-thinking .gaeo-dot {
+  animation: gaeoDotWave 1.1s ease-in-out infinite;
+}
+.gaeo-bot.mood-thinking .gaeo-dot:nth-child(2) { animation-delay: 0.18s; }
+.gaeo-bot.mood-thinking .gaeo-dot:nth-child(3) { animation-delay: 0.36s; }
+@keyframes gaeoDotWave {
+  0%, 100% { transform: scale(0.85); opacity: 0.4; }
+  50% { transform: scale(1.35); opacity: 1; background: var(--accent); }
+}
+
+/* Minimized Corner Buddy (once chat has messages — tap to pet only) */
+.gaeo-buddy-mini {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  z-index: 16;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  animation: miniPopIn 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.gaeo-buddy-mini.hidden {
+  display: none;
+}
+@keyframes miniPopIn {
+  from { opacity: 0; transform: scale(0.55) translateY(14px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.gaeo-bot-mini {
+  width: 66px;
+  height: 50px;
+}
+.gaeo-bot-mini .gaeo-crown {
+  top: 1px;
+  height: 6px;
+  border-top-width: 2px;
+}
+.gaeo-bot-mini .gaeo-ear {
+  width: 6px;
+  border-width: 1.5px;
+  border-radius: 4px;
+}
+.gaeo-bot-mini .gaeo-head {
+  border-radius: 15px;
+  padding: 4px;
+  border-width: 1.8px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.72), 0 0 18px rgba(184, 255, 59, 0.22);
+}
+.gaeo-bot-mini .gaeo-visor {
+  border-radius: 11px;
+  gap: 5px;
+}
+.gaeo-bot-mini .gaeo-eyes {
+  gap: 7px;
+}
+.gaeo-bot-mini .gaeo-eye {
+  width: 11px;
+  height: 11px;
+  border-radius: 4px;
+  background: repeating-linear-gradient(
+    to bottom,
+    #b8ff3b 0px,
+    #b8ff3b 2px,
+    #7cc414 2px,
+    #7cc414 3px
+  );
+  box-shadow: 0 0 8px rgba(184, 255, 59, 0.8);
+}
+.gaeo-bot-mini.mood-pet .gaeo-eye {
+  height: 8px;
+  background: transparent;
+  box-shadow: none;
+  border-top-width: 3px;
+}
+.gaeo-bot-mini .gaeo-dots {
+  gap: 3px;
+}
+.gaeo-bot-mini .gaeo-dot {
+  width: 3px;
+  height: 3px;
+}
+.mini-particles {
+  top: -12px;
+  height: 30px;
+}
+
+@media (max-width: 640px) {
+  .gaeo-buddy-hero {
+    margin-bottom: 10px;
+  }
+  .gaeo-bot-hero {
+    width: 146px;
+    height: 108px;
+  }
+  .gaeo-bot-hero .gaeo-head {
+    border-radius: 28px;
+    padding: 7px;
+  }
+  .gaeo-bot-hero .gaeo-visor {
+    border-radius: 20px;
+    gap: 9px;
+  }
+  .gaeo-bot-hero .gaeo-eyes {
+    gap: 16px;
+  }
+  .gaeo-bot-hero .gaeo-eye {
+    width: 24px;
+    height: 25px;
+    border-radius: 9px;
+  }
+  .gaeo-buddy-actions {
+    gap: 8px;
+  }
+  .gaeo-act-btn {
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border-radius: 12px;
+  }
+  .gaeo-act-btn svg {
+    width: 18px;
+    height: 18px;
+  }
+  .gaeo-act-label {
+    display: none;
+  }
+  .gaeo-buddy-mini {
+    right: 10px;
+    bottom: 10px;
+  }
 }

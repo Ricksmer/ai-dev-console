@@ -1,6 +1,7 @@
 import { decryptVaultPayload } from './vaultCrypto.js';
 import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js';
 import { saveFileBlob } from './fileStore.js';
+import { initGaeoBuddy } from './gaeoBuddy.js';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
@@ -59,7 +60,7 @@ function managerPersonaFor(repo) {
 }
 
 const ICONS = {
-  gaeo: '<svg width="15" height="15" viewBox="0 0 64 64" fill="none"><path d="M 46 21 A 18 18 0 1 0 50 32 L 34 32" stroke="currentColor" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="46" cy="21" r="3.5" fill="currentColor"/><circle cx="32" cy="32" r="3" fill="#38bdf8"/></svg>',
+  gaeo: '<svg width="17" height="17" viewBox="0 0 64 64" fill="none"><path d="M 23 15 Q 32 10 41 15" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" opacity="0.7"/><rect x="6" y="24" width="7" height="17" rx="3.5" fill="#0d1419" stroke="currentColor" stroke-width="2.4"/><rect x="51" y="24" width="7" height="17" rx="3.5" fill="#0d1419" stroke="currentColor" stroke-width="2.4"/><rect x="13" y="16" width="38" height="33" rx="11" fill="#0b1116" stroke="currentColor" stroke-width="2.8"/><rect x="17" y="20" width="30" height="25" rx="8" fill="#030507"/><rect x="21" y="26" width="8.5" height="9" rx="3.5" fill="currentColor"/><rect x="34.5" y="26" width="8.5" height="9" rx="3.5" fill="currentColor"/><circle cx="28" cy="40.5" r="1.4" fill="#38bdf8" opacity="0.65"/><circle cx="32" cy="40.5" r="1.6" fill="currentColor"/><circle cx="36" cy="40.5" r="1.4" fill="#38bdf8" opacity="0.65"/></svg>',
   manager: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>',
   copy: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>',
   check: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>',
@@ -188,6 +189,8 @@ const els = {
   newRepoStatus: document.getElementById('newRepoStatus'),
   createRepoSubmitBtn: document.getElementById('createRepoSubmitBtn')
 };
+
+const gaeoBuddy = initGaeoBuddy();
 
 function loadJson(key, fallback) {
   try {
@@ -965,6 +968,7 @@ function getUnifiedMessages() {
 
 function renderMessages() {
   const all = getUnifiedMessages();
+  gaeoBuddy.setChatActive(all.length > 0);
 
   if (!all.length) {
     els.emptyState.classList.remove('hidden');
@@ -1585,6 +1589,7 @@ async function sendPrompt(text, opts = {}) {
 function setCloudStatus(text, runUrl = null) {
   els.cloudStatusBar.classList.remove('hidden');
   els.cloudStatusText.textContent = text;
+  gaeoBuddy.setThinking(true);
   if (runUrl) {
     els.cloudRunLink.href = runUrl;
     els.cloudRunLink.classList.remove('hidden');
@@ -1595,6 +1600,7 @@ function setCloudStatus(text, runUrl = null) {
 
 function hideCloudStatus() {
   els.cloudStatusBar.classList.add('hidden');
+  gaeoBuddy.setThinking(false);
 }
 
 function stopPolling() {

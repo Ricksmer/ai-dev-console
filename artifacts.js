@@ -1,8 +1,11 @@
+import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js';
+
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
   repos: 'devconsole_repos',
   activeRepo: 'devconsole_active_repo',
   syncRepo: 'devconsole_sync_repo',
+  vaultPass: 'devconsole_vault_pass',
   fastProvider: 'devconsole_fast_provider',
   fastKey: 'devconsole_fast_key',
   artifactsPrefix: 'devconsole_artifacts_',
@@ -30,6 +33,7 @@ const state = {
   repos: loadJson(STORAGE_KEYS.repos, DEFAULT_REPOS),
   activeRepo: localStorage.getItem(STORAGE_KEYS.activeRepo) || DEFAULT_REPOS[0],
   syncRepo: localStorage.getItem(STORAGE_KEYS.syncRepo) || DEFAULT_SYNC_REPO,
+  vaultPass: localStorage.getItem(STORAGE_KEYS.vaultPass) || '',
   fastProvider: localStorage.getItem(STORAGE_KEYS.fastProvider) || 'groq',
   fastKey: localStorage.getItem(STORAGE_KEYS.fastKey) || '',
   folders: [],
@@ -961,6 +965,16 @@ async function syncVaultWithGitHub(mode = 'push') {
   };
 
   try {
+    // Hard security gate: verify Sync Repo is strictly PRIVATE before uploading any files
+    const repoCheck = await fetch(`https://api.github.com/repos/${state.syncRepo}`, { headers });
+    if (!repoCheck.ok) {
+      throw new Error(`Sync repo "${state.syncRepo}" not found or inaccessible (${repoCheck.status})`);
+    }
+    const repoMeta = await repoCheck.json();
+    if (repoMeta.private !== true) {
+      throw new Error(`Blocked for your security: "${state.syncRepo}" is PUBLIC. Set a PRIVATE Sync Repo in Settings.`);
+    }
+
     const getRes = await fetch(apiUrl, { headers });
     let remoteSha = null;
     let remoteData = null;
@@ -969,7 +983,8 @@ async function syncVaultWithGitHub(mode = 'push') {
       const json = await getRes.json();
       remoteSha = json.sha;
       if (json.content) {
-        remoteData = JSON.parse(decodeBase64Utf8(json.content));
+        const envelope = JSON.parse(decodeBase64Utf8(json.content));
+        remoteData = await decryptVaultPayload(envelope, state.vaultPass);
       }
     } else if (getRes.status !== 404) {
       throw new Error(`GitHub ${getRes.status}`);
@@ -977,7 +992,6 @@ async function syncVaultWithGitHub(mode = 'push') {
 
     if (mode === 'pull') {
       if (remoteData && Array.isArray(remoteData.artifacts)) {
-        // Only overwrite local if remote has data and local is empty or older
         const localTs = Number(localStorage.getItem('devconsole_vault_ts_' + state.activeRepo) || 0);
         const remoteTs = Number(remoteData.updatedAt || 0);
         if (remoteTs > localTs || !state.artifacts.length) {
@@ -987,15 +1001,15 @@ async function syncVaultWithGitHub(mode = 'push') {
           localStorage.setItem('devconsole_vault_ts_' + state.activeRepo, String(remoteTs || Date.now()));
           saveAll();
           renderAll();
-          showStatus(`Synced ${state.artifacts.length} artifact(s) from ${state.syncRepo}`);
+          showStatus(`Loaded ${state.artifacts.length} private artifact(s) from ${state.syncRepo}`);
         }
       }
       return;
     }
 
-    // Push local vault to private sync repo
+    // Push local vault (end-to-end AES-256-GCM encrypted when Vault Passphrase is set)
     const now = Date.now();
-    const payload = {
+    const rawPayload = {
       workspace: state.activeRepo,
       updatedAt: now,
       folders: state.folders,
@@ -1003,12 +1017,16 @@ async function syncVaultWithGitHub(mode = 'push') {
       edges: state.edges
     };
 
+    const toUpload = state.vaultPass
+      ? await encryptVaultPayload(rawPayload, state.vaultPass)
+      : rawPayload;
+
     const putRes = await fetch(apiUrl, {
       method: 'PUT',
       headers: { ...headers, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        message: `chore(vault): sync artifacts for ${state.activeRepo}`,
-        content: encodeBase64Utf8(JSON.stringify(payload, null, 2)),
+        message: `chore(vault): sync encrypted artifacts for ${state.activeRepo}`,
+        content: encodeBase64Utf8(JSON.stringify(toUpload, null, 2)),
         ...(remoteSha ? { sha: remoteSha } : {})
       })
     });
@@ -1017,10 +1035,14 @@ async function syncVaultWithGitHub(mode = 'push') {
       throw new Error(err.message || `GitHub ${putRes.status}`);
     }
     localStorage.setItem('devconsole_vault_ts_' + state.activeRepo, String(now));
-    showStatus(`Synced ${state.artifacts.length} artifact(s) to ${state.syncRepo} — now available on your phone!`);
+    showStatus(
+      state.vaultPass
+        ? `Encrypted (AES-256-GCM) and synced ${state.artifacts.length} artifact(s) to private repo.`
+        : `Synced ${state.artifacts.length} artifact(s) to private repo. Tip: add a Vault Passphrase in Settings for end-to-end encryption.`
+    );
   } catch (err) {
-    if (mode !== 'pull') {
-      showStatus(`Sync failed (${err.message}). Make sure private repo "${state.syncRepo}" exists.`);
+    if (mode !== 'pull' || /passphrase|Blocked/i.test(err.message)) {
+      showStatus(err.message, 6000);
     }
   } finally {
     els.syncVaultBtn.disabled = false;

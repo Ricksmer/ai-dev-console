@@ -375,7 +375,13 @@
         <label class="field-label" for="syncRepoInput">Private Artifact Sync Repo (Desktop ↔ Phone)</label>
         <input id="syncRepoInput" type="text" class="text-input mono" placeholder="Ricksmer/gitutor-agent" autocomplete="off" />
         <p class="field-hint">
-          Stores your synced Artifacts vault in <code>.gaeo-vault/</code> inside this private repo so desktop uploads appear on your phone automatically.
+          Must be a <strong>Private</strong> GitHub repo — syncing to public repos is automatically blocked.
+        </p>
+
+        <label class="field-label" for="vaultPassInput">Vault Encryption Passphrase (AES-256-GCM)</label>
+        <input id="vaultPassInput" type="password" class="text-input mono" placeholder="Enter a secret passphrase to encrypt synced files" autocomplete="off" />
+        <p class="field-hint">
+          Encrypts your synced artifacts on this device before upload. Use the same passphrase on your laptop and phone.
         </p>
 
         <div class="settings-divider"></div>
@@ -397,7 +403,7 @@
         <div id="settingsStatus" class="settings-status"></div>
       </div>
       <div class="modal-footer">
-        <button id="clearCacheBtn" type="button" class="secondary-btn">Clear cache</button>
+        <button id="clearCacheBtn" type="button" class="secondary-btn" title="Erase tokens, passphrase, and local files on this device">Wipe device</button>
         <button id="saveSettingsBtn" type="button" class="primary-btn">Save &amp; Connect</button>
       </div>
     </div>

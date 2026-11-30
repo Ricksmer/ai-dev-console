@@ -1,8 +1,11 @@
+import { decryptVaultPayload } from './vaultCrypto.js';
+
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
   repos: 'devconsole_repos',
   activeRepo: 'devconsole_active_repo',
   syncRepo: 'devconsole_sync_repo',
+  vaultPass: 'devconsole_vault_pass',
   model: 'devconsole_model',
   role: 'devconsole_role',
   mode: 'devconsole_mode',
@@ -64,6 +67,8 @@ const state = {
   repos: loadJson(STORAGE_KEYS.repos, DEFAULT_REPOS),
   activeRepo: localStorage.getItem(STORAGE_KEYS.activeRepo) || DEFAULT_REPOS[0],
   syncRepo: localStorage.getItem(STORAGE_KEYS.syncRepo) || DEFAULT_SYNC_REPO,
+  vaultPass: localStorage.getItem(STORAGE_KEYS.vaultPass) || '',
+  repoVisibility: {},
   role: localStorage.getItem(STORAGE_KEYS.role) || 'gaeo',
   model: localStorage.getItem(STORAGE_KEYS.model) || 'opencode/deepseek-v4.1-flash-free',
   mode: localStorage.getItem(STORAGE_KEYS.mode) || 'cloud',
@@ -131,6 +136,7 @@ const els = {
   tokenInput: document.getElementById('tokenInput'),
   reposInput: document.getElementById('reposInput'),
   syncRepoInput: document.getElementById('syncRepoInput'),
+  vaultPassInput: document.getElementById('vaultPassInput'),
   fastProviderSelect: document.getElementById('fastProviderSelect'),
   fastKeyInput: document.getElementById('fastKeyInput'),
   settingsStatus: document.getElementById('settingsStatus'),
@@ -287,16 +293,31 @@ function loadArtifacts() {
   renderArtifacts();
 }
 
+async function isRepoPrivate(repo) {
+  if (repo in state.repoVisibility) return state.repoVisibility[repo];
+  try {
+    const meta = await ghFetch(`/repos/${repo}`);
+    const priv = meta?.private === true;
+    state.repoVisibility[repo] = priv;
+    return priv;
+  } catch {
+    return false;
+  }
+}
+
 async function pullSyncedArtifacts() {
   if (!navigator.onLine || !state.token || !state.syncRepo) return;
   const filePath = `.gaeo-vault/${state.activeRepo.replace(/[^a-zA-Z0-9._-]/g, '_')}.json`;
   try {
+    const syncIsPrivate = await isRepoPrivate(state.syncRepo);
+    if (!syncIsPrivate) return;
     const res = await ghFetch(`/repos/${state.syncRepo}/contents/${filePath}`);
     if (!res?.content) return;
     const bin = atob(res.content.replace(/\n/g, ''));
     const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-    const remote = JSON.parse(new TextDecoder().decode(bytes));
-    if (!Array.isArray(remote.artifacts)) return;
+    const envelope = JSON.parse(new TextDecoder().decode(bytes));
+    const remote = await decryptVaultPayload(envelope, state.vaultPass);
+    if (!Array.isArray(remote?.artifacts)) return;
     const localTs = Number(localStorage.getItem('devconsole_vault_ts_' + state.activeRepo) || 0);
     const remoteTs = Number(remote.updatedAt || 0);
     if (remoteTs > localTs || !state.artifacts.length) {
@@ -306,7 +327,7 @@ async function pullSyncedArtifacts() {
       localStorage.setItem('devconsole_vault_ts_' + state.activeRepo, String(remoteTs || Date.now()));
       loadArtifacts();
     }
-  } catch { /* vault not yet synced */ }
+  } catch { /* vault not yet synced or locked */ }
 }
 
 function saveArtifacts() {
@@ -899,13 +920,20 @@ async function sendPrompt(text, opts = {}) {
     return;
   }
 
-  const artifactsText = compileActiveArtifacts(6000);
+  // Security guard: NEVER paste private context artifacts into PUBLIC GitHub Issues
+  const canEmbedArtifacts = await isRepoPrivate(repo);
+  const artifactsText = canEmbedArtifacts ? compileActiveArtifacts(6000) : '';
   const artifactSection = artifactsText
     ? `\n\n<context_artifacts>\n${artifactsText}\n</context_artifacts>`
     : '';
   const payloadBody = `/oc [role:${role}] [model:${model}]\n${trimmed}${artifactSection}`;
 
-  setCloudStatus(`Sending to ${ROLES[role]?.name || 'Gaeo'} (${MODEL_LABELS[model] || model})...`);
+  const hadActiveArtifacts = !canEmbedArtifacts && state.artifacts.some((a) => a.enabled);
+  setCloudStatus(
+    hadActiveArtifacts
+      ? `Sending to ${ROLES[role]?.name || 'Gaeo'} (artifacts kept private — public repo)...`
+      : `Sending to ${ROLES[role]?.name || 'Gaeo'} (${MODEL_LABELS[model] || model})...`
+  );
   els.sendBtn.disabled = true;
 
   try {
@@ -1084,6 +1112,7 @@ function openSettings(message = '') {
   els.tokenInput.value = state.token;
   els.reposInput.value = state.repos.join('\n');
   els.syncRepoInput.value = state.syncRepo;
+  els.vaultPassInput.value = state.vaultPass;
   els.fastProviderSelect.value = state.fastProvider;
   els.fastKeyInput.value = state.fastKey;
   els.settingsStatus.textContent = message;
@@ -1111,6 +1140,7 @@ async function saveSettings() {
   state.repos = repos;
   const syncRepo = els.syncRepoInput.value.trim();
   if (/^[^/\s]+\/[^/\s]+$/.test(syncRepo)) state.syncRepo = syncRepo;
+  state.vaultPass = els.vaultPassInput.value;
   state.fastProvider = els.fastProviderSelect.value;
   state.fastKey = els.fastKeyInput.value.trim();
   if (!repos.includes(state.activeRepo)) state.activeRepo = repos[0];
@@ -1119,10 +1149,13 @@ async function saveSettings() {
   saveJson(STORAGE_KEYS.repos, repos);
   localStorage.setItem(STORAGE_KEYS.activeRepo, state.activeRepo);
   localStorage.setItem(STORAGE_KEYS.syncRepo, state.syncRepo);
+  localStorage.setItem(STORAGE_KEYS.vaultPass, state.vaultPass);
   localStorage.setItem(STORAGE_KEYS.fastProvider, state.fastProvider);
   localStorage.setItem(STORAGE_KEYS.fastKey, state.fastKey);
+  state.repoVisibility = {};
   renderRepoSelect();
   loadArtifacts();
+  pullSyncedArtifacts();
   updateModeUi();
 
   if (token && navigator.onLine) {
@@ -1160,10 +1193,25 @@ els.openSettingsBtn.addEventListener('click', () => { closeDrawer(); openSetting
 els.closeSettingsBtn.addEventListener('click', closeSettings);
 els.saveSettingsBtn.addEventListener('click', saveSettings);
 els.clearCacheBtn.addEventListener('click', () => {
+  if (!confirm('Wipe your GitHub token, API keys, vault passphrase, cached chats, and local artifacts from this browser?')) return;
   Object.keys(localStorage)
-    .filter((k) => k.startsWith(STORAGE_KEYS.cachePrefix))
+    .filter((k) => k.startsWith('devconsole_'))
     .forEach((k) => localStorage.removeItem(k));
-  els.settingsStatus.textContent = 'Local cache cleared.';
+  state.token = '';
+  state.fastKey = '';
+  state.vaultPass = '';
+  state.artifacts = [];
+  state.threads = [];
+  state.messages = [];
+  state.fastMessages = [];
+  state.outbox = [];
+  els.tokenInput.value = '';
+  els.fastKeyInput.value = '';
+  els.vaultPassInput.value = '';
+  updateArtifactsBadge();
+  renderThreads();
+  renderMessages();
+  els.settingsStatus.textContent = 'All tokens and local data wiped from this device.';
   els.settingsStatus.className = 'settings-status ok';
 });
 

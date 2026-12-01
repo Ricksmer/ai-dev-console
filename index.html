@@ -13,7 +13,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
-  <link rel="stylesheet" href="styles.css?v=37" />
+  <link rel="stylesheet" href="styles.css?v=39" />
 </head>
 
 <body class="auth-locked">
@@ -137,7 +137,7 @@
             </svg>
             <span class="hide-sm">Preview</span>
           </button>
-          <a id="openArtifactsBtn" href="./artifacts.html?v=38" class="pill-btn topbar-icon-pill"
+          <a id="openArtifactsBtn" href="./artifacts.html?v=39" class="pill-btn topbar-icon-pill"
             title="Open Artifacts Graph &amp; Folders" aria-label="Open Artifacts">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
               stroke-linecap="round" stroke-linejoin="round">
@@ -600,7 +600,7 @@
             <label class="field-label" for="fastProviderSelect">Ask / Plan Engine</label>
             <select id="fastProviderSelect" class="select-input">
               <option value="groq">Groq · Llama 3.3 70B (Online)</option>
-              <option value="gemini">Gemini · 2.5 Flash (Online)</option>
+              <option value="gemini">Gemini · 4 Hydrogen (Online)</option>
               <option value="ollama-gemma12">Local Ollama · Gemma 4 12B</option>
               <option value="ollama-qwen7">Local Ollama · Qwen 2.5 Coder 7B</option>
               <option value="ollama-gemma26">Local Ollama · Gemma 4 26B</option>
@@ -821,7 +821,7 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=37"></script>
+  <script type="module" src="app.js?v=39"></script>
   <script>
     setTimeout(function () {
       if (document.body.classList.contains('auth-locked') && !document.getElementById('ownerAuthGate')) {

@@ -48,7 +48,9 @@ const MODEL_LABELS = {
   'opencode/flint-40b-free': 'Flint 40B',
   'groq/llama-3.3-70b-versatile': 'Llama 3.3 70B',
   'groq/meta-llama/llama-4-scout-17b-16e-instruct': 'Llama 4 Scout Vision',
-  'gemini/gemini-2.5-flash': 'Gemini 2.5 Flash',
+  'gemini/gemini-4-hydrogen': 'Gemini 4 Hydrogen',
+  'gemini/gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite',
+  'gemini/gemini-2.5-flash': 'Gemini Flash',
   'ollama/gemma4:12b': 'Gemma 4 12B (Local)',
   'ollama/qwen2.5-coder:7b': 'Qwen 2.5 Coder 7B (Local)',
   'ollama/gemma4:26b': 'Gemma 4 26B (Local)'
@@ -768,7 +770,7 @@ function updateModeUi() {
     ? (isLocal
       ? (MODEL_LABELS[`ollama/${OLLAMA_PROVIDER_MODELS[state.fastProvider]}`] || 'Local Ollama')
       : (state.fastKey
-        ? (state.fastProvider === 'gemini' ? 'Gemini 2.5 Flash' : 'Llama 3.3 70B')
+        ? (state.fastProvider === 'gemini' ? 'Gemini 4 Hydrogen' : 'Llama 3.3 70B')
         : (isPlan ? 'Cloud Planner' : 'Add Ask key in Settings')))
     : (MODEL_LABELS[state.model] || state.model);
 
@@ -1373,6 +1375,84 @@ function saveAttachmentsToArtifacts(attachments) {
   }
 }
 
+let cachedWorkingGeminiModel = null;
+
+async function callGeminiWithFallback(apiKey, body) {
+  const candidates = [];
+  if (cachedWorkingGeminiModel) candidates.push(cachedWorkingGeminiModel);
+  for (const m of ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']) {
+    if (!candidates.includes(m)) candidates.push(m);
+  }
+
+  const tryModel = async (model) => {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (res.ok) {
+      const data = await res.json();
+      cachedWorkingGeminiModel = model;
+      return {
+        ok: true,
+        model,
+        text: data.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || ''
+      };
+    }
+    let detail = '';
+    try {
+      const errJson = await res.json();
+      detail = errJson?.error?.message || '';
+    } catch { /* noop */ }
+    return { ok: false, status: res.status, detail };
+  };
+
+  let lastErr = null;
+  for (const m of candidates) {
+    const r = await tryModel(m);
+    if (r.ok) return r;
+    lastErr = r;
+    if (r.status === 401 || r.status === 403) {
+      throw new Error('Invalid Gemini API key — check Settings → AI');
+    }
+    if (r.status !== 404) {
+      throw new Error(`Gemini API ${r.status}${r.detail ? `: ${r.detail}` : ''}`);
+    }
+  }
+
+  // Dynamic model discovery if all default names 404 for this key's tier/region
+  try {
+    const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+    if (listRes.ok) {
+      const listData = await listRes.json();
+      const avail = (listData.models || [])
+        .filter((x) => Array.isArray(x.supportedGenerationMethods) && x.supportedGenerationMethods.includes('generateContent'))
+        .map((x) => String(x.name || '').replace(/^models\//, ''))
+        .filter((n) => /^gemini-/i.test(n) && !/embedding|tts|image|imagen|veo|live|audio/i.test(n));
+      // Prefer newest flash/hydrogen/argon/neon/pro models first
+      avail.sort((a, b) => {
+        const score = (s) => (
+          (/gemini-4/i.test(s) ? 50 : /gemini-3/i.test(s) ? 40 : /gemini-2\.5/i.test(s) ? 30 : 10) +
+          (/hydrogen|flash/i.test(s) ? 8 : 0) +
+          (/lite/i.test(s) ? -2 : 0) +
+          (/preview|exp/i.test(s) ? -1 : 0)
+        );
+        return score(b) - score(a);
+      });
+      for (const m of avail.slice(0, 4)) {
+        if (candidates.includes(m)) continue;
+        const r = await tryModel(m);
+        if (r.ok) return r;
+        lastErr = r;
+        if (r.status !== 404) break;
+      }
+    }
+  } catch { /* ignore discovery network error */ }
+
+  throw new Error(`Gemini API ${lastErr?.status || 404}${lastErr?.detail ? `: ${lastErr.detail}` : ''}`);
+}
+
 async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
   const contact = activeContactInfo();
   const useLocalOllama = isLocalOllamaProvider();
@@ -1473,8 +1553,6 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
       const data = await res.json();
       replyText = data.choices?.[0]?.message?.content || 'No response.';
     } else if (resolvedProvider === 'gemini') {
-      modelTag = 'gemini/gemini-2.5-flash';
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cleanFastKey)}`;
       const contents = recent.map((m, idx) => {
         const isLatestUser = idx === recent.length - 1 && m.role === 'user';
         const parts = [{ text: m.content + (isLatestUser ? attachmentTextBlock : '') }];
@@ -1488,17 +1566,13 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
         }
         return { role: m.role === 'assistant' ? 'model' : 'user', parts };
       });
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents
-        })
-      });
-      if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? 'Invalid Gemini API key — check Settings' : `Gemini API ${res.status}`);
-      const data = await res.json();
-      replyText = data.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || 'No response.';
+      const payload = {
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents
+      };
+      const geminiResult = await callGeminiWithFallback(cleanFastKey, payload);
+      modelTag = `gemini/${geminiResult.model}`;
+      replyText = geminiResult.text || 'No response.';
     } else {
       const useVision = visionImages.length > 0;
       const groqModel = useVision ? 'meta-llama/llama-4-scout-17b-16e-instruct' : 'llama-3.3-70b-versatile';

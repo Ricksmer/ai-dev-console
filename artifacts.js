@@ -2023,15 +2023,47 @@ Only include genuinely meaningful connections (max 16).`;
 
   let raw = '';
   if (ep.provider === 'gemini') {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(ep.key)}`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }] })
-    });
-    if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? 'Invalid Gemini key in Settings' : `Gemini ${res.status}`);
-    const data = await res.json();
-    raw = data.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
+    const body = JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }] });
+    let geminiCandidates = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+    let lastStatus = 404;
+    let succeeded = false;
+    const attempt = async (m) => {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(ep.key)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body
+      });
+      if (res.ok) {
+        const data = await res.json();
+        raw = data.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
+        return 'ok';
+      }
+      lastStatus = res.status;
+      if (res.status === 401 || res.status === 403) throw new Error('Invalid Gemini key in Settings');
+      return res.status === 404 ? '404' : 'err';
+    };
+    for (const m of geminiCandidates) {
+      const r = await attempt(m);
+      if (r === 'ok') { succeeded = true; break; }
+      if (r === 'err') break;
+    }
+    if (!succeeded && lastStatus === 404) {
+      const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(ep.key)}`).catch(() => null);
+      if (listRes?.ok) {
+        const ld = await listRes.json();
+        const avail = (ld.models || [])
+          .filter((x) => Array.isArray(x.supportedGenerationMethods) && x.supportedGenerationMethods.includes('generateContent'))
+          .map((x) => String(x.name || '').replace(/^models\//, ''))
+          .filter((n) => /^gemini-/i.test(n) && !/embedding|tts|image|imagen|veo|live|audio/i.test(n));
+        for (const m of avail.slice(0, 4)) {
+          if (geminiCandidates.includes(m)) continue;
+          const r = await attempt(m);
+          if (r === 'ok') { succeeded = true; break; }
+          if (r === 'err') break;
+        }
+      }
+    }
+    if (!succeeded) throw new Error(`Gemini ${lastStatus}`);
   } else {
     const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',

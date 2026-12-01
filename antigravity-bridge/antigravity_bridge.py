@@ -7,6 +7,7 @@ Protected by a private Bearer token and strict CORS.
 import json
 import os
 import secrets
+import subprocess
 import urllib.error
 import urllib.request
 from typing import List, Optional
@@ -72,17 +73,34 @@ async def health():
     return {"ok": True, "service": "gaeo-antigravity-bridge"}
 
 
-def call_vertex_rest_adc(project: str, system_text: str, messages: List[ChatMessage]) -> Optional[dict]:
-    """Fast, reliable Vertex AI REST fallback using the VM's ADC credentials (no paid grounding tools)."""
+def get_adc_access_token() -> Optional[str]:
     try:
         import google.auth
         import google.auth.transport.requests
 
         creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
         creds.refresh(google.auth.transport.requests.Request())
-        access_token = creds.token
+        if creds.token:
+            return creds.token
+    except Exception:
+        pass
+    try:
+        out = subprocess.check_output(
+            ["gcloud", "auth", "application-default", "print-access-token"],
+            stderr=subprocess.DEVNULL,
+            timeout=10,
+        )
+        tok = out.decode("utf-8", "ignore").strip()
+        return tok or None
     except Exception:
         return None
+
+
+def call_vertex_rest_adc(project: str, system_text: str, messages: List[ChatMessage]) -> dict:
+    """Fast, reliable Vertex AI REST path using the VM's ADC credentials (no paid grounding tools)."""
+    access_token = get_adc_access_token()
+    if not access_token:
+        return {"ok": False, "error": "Could not obtain ADC access token on VM."}
 
     contents = [
         {
@@ -99,12 +117,12 @@ def call_vertex_rest_adc(project: str, system_text: str, messages: List[ChatMess
     ).encode("utf-8")
 
     rest_targets = [
-        ("global", "v1beta1", "gemini-3.8-flash"),
         ("global", "v1", "gemini-3.8-flash"),
+        ("global", "v1beta1", "gemini-3.8-flash"),
+        ("global", "v1", "gemini-3.5-flash-lite"),
         ("global", "v1beta1", "gemini-3.5-flash-lite"),
-        ("global", "v1beta1", "gemini-3.1-flash-lite"),
+        ("global", "v1", "gemini-3.1-flash-lite"),
         ("global", "v1beta1", "gemini-4-hydrogen"),
-        ("us-central1", "v1beta1", "gemini-3.8-flash"),
     ]
     last_rest_err = None
     for loc, api_ver, model_name in rest_targets:
@@ -128,14 +146,14 @@ def call_vertex_rest_adc(project: str, system_text: str, messages: List[ChatMess
                     return {"ok": True, "model": f"antigravity/{model_name}", "text": text}
         except urllib.error.HTTPError as he:
             try:
-                last_rest_err = f"{model_name} ({loc}/{api_ver}) HTTP {he.code}: {he.read().decode('utf-8', 'ignore')[:260]}"
+                last_rest_err = f"{model_name} ({loc}/{api_ver}) HTTP {he.code}: {he.read().decode('utf-8', 'ignore')[:300]}"
             except Exception:
                 last_rest_err = f"{model_name} HTTP {he.code}"
             continue
         except Exception as ex:
             last_rest_err = str(ex)
             continue
-    return {"ok": False, "error": f"Vertex REST failed: {last_rest_err}"} if last_rest_err else None
+    return {"ok": False, "error": f"Vertex REST failed: {last_rest_err}"}
 
 
 @app.post("/v1/chat")
@@ -172,9 +190,7 @@ async def chat(req: ChatRequest, authorization: Optional[str] = Header(default=N
 
     # Fast path on GCP Free Trial VM: Vertex AI REST via ADC avoids paid tool-billing 403s and responds in ~1-2s
     if use_vertex_adc and gcp_project and os.environ.get("PREFER_SDK_FIRST", "") != "1":
-        rest_res = call_vertex_rest_adc(gcp_project, base_system, req.messages)
-        if rest_res and rest_res.get("ok"):
-            return rest_res
+        return call_vertex_rest_adc(gcp_project, base_system, req.messages)
 
     candidate_models = [
         m for m in [

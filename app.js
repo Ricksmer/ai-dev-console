@@ -25,7 +25,11 @@ const STORAGE_KEYS = {
   artifactsPrefix: 'devconsole_artifacts_',
   fastChatPrefix: 'devconsole_fastchat_',
   cachePrefix: 'devconsole_cache_',
-  outbox: 'devconsole_outbox'
+  outbox: 'devconsole_outbox',
+  promptQueue: 'devconsole_prompt_queue',
+  globalMessages: 'devconsole_global_messages',
+  directLineCollapsed: 'devconsole_directline_collapsed',
+  lineOrder: 'devconsole_line_order'
 };
 
 const DEFAULT_REPOS = [
@@ -137,7 +141,8 @@ const ICONS = {
   pr: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="3"></circle><circle cx="6" cy="6" r="3"></circle><path d="M13 6h3a2 2 0 0 1 2 2v7"></path><line x1="6" y1="9" x2="6" y2="21"></line></svg>',
   external: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>',
   edit: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>',
-  trash: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>'
+  trash: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>',
+  grip: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="1"/><circle cx="12" cy="15" r="1"/><circle cx="16.5" cy="9" r="1"/><circle cx="16.5" cy="15" r="1"/><circle cx="7.5" cy="9" r="1"/><circle cx="7.5" cy="15" r="1"/></svg>'
 };
 
 function normalizeMode(raw) {
@@ -169,7 +174,15 @@ const state = {
   artifacts: [],
   editingArtifactId: null,
   outbox: loadJson(STORAGE_KEYS.outbox, []),
-  pollTimer: null
+  pollTimer: null,
+  promptQueue: loadJson(STORAGE_KEYS.promptQueue, []),
+  globalMessages: loadJson(STORAGE_KEYS.globalMessages, []),
+  activeRun: null,
+  editingPromptId: null,
+  directLineCollapsed: loadJson(STORAGE_KEYS.directLineCollapsed, false),
+  lineOrder: loadJson(STORAGE_KEYS.lineOrder, []),
+  queueCollapsed: loadJson(STORAGE_KEYS.queueCollapsed, false),
+  reorderLinesMode: false
 };
 
 const els = {
@@ -221,6 +234,18 @@ const els = {
   chatFileInput: document.getElementById('chatFileInput'),
   promptInput: document.getElementById('promptInput'),
   sendBtn: document.getElementById('sendBtn'),
+  stopBtn: document.getElementById('stopBtn'),
+  queueWrap: document.getElementById('queueWrap'),
+  queueToggleBtn: document.getElementById('queueToggleBtn'),
+  queueCount: document.getElementById('queueCount'),
+  queueChevron: document.getElementById('queueChevron'),
+  queueList: document.getElementById('queueList'),
+  queueFlushBtn: document.getElementById('queueFlushBtn'),
+  toggleDirectLineBtn: document.getElementById('toggleDirectLineBtn'),
+  directLineWrap: document.getElementById('directLineWrap'),
+  reorderLinesBtn: document.getElementById('reorderLinesBtn'),
+  copyChatBtn: document.getElementById('copyChatBtn'),
+  copyToast: document.getElementById('copyToast'),
   artifactsModal: document.getElementById('artifactsModal'),
   artifactsWorkspaceLabel: document.getElementById('artifactsWorkspaceLabel'),
   closeArtifactsBtn: document.getElementById('closeArtifactsBtn'),
@@ -282,6 +307,91 @@ function loadJson(key, fallback) {
 
 function saveJson(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* ignore quota */ }
+}
+
+function insertAtCursor(textarea, text) {
+  const start = textarea.selectionStart ?? 0;
+  const end = textarea.selectionEnd ?? 0;
+  const value = textarea.value;
+  textarea.value = value.slice(0, start) + text + value.slice(end);
+  const pos = start + text.length;
+  textarea.selectionStart = pos;
+  textarea.selectionEnd = pos;
+  textarea.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+async function writeClipboard(text) {
+  const t = String(text ?? '');
+  try {
+    await navigator.clipboard.writeText(t);
+    return true;
+  } catch {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = t;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch { return false; }
+  }
+}
+
+function showCopyToast() {
+  if (!els.copyToast) return;
+  els.copyToast.classList.remove('hidden');
+  void els.copyToast.offsetHeight;
+  els.copyToast.classList.add('show');
+  setTimeout(() => {
+    els.copyToast.classList.remove('show');
+    setTimeout(() => { els.copyToast.classList.add('hidden'); }, 220);
+  }, 1400);
+}
+
+function directLineLabelFor(contactId) {
+  if (contactId === 'gaeo') return 'GAEO';
+  const repo = String(contactId).replace(/^manager:/, '');
+  return projectDisplayName(repo) + ' Manager';
+}
+
+function contactLineId(contactId) {
+  return contactId === 'gaeo' ? 'gaeo' : 'manager:' + String(contactId).replace(/^manager:/, '');
+}
+
+function sortedLeaders(leaders) {
+  const order = state.lineOrder || [];
+  const known = [...leaders].filter((l) => order.includes(l.id));
+  const rest = [...leaders].filter((l) => !order.includes(l.id));
+  known.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  return [...known, ...rest];
+}
+
+function saveLineOrder(order) {
+  state.lineOrder = order;
+  saveJson(STORAGE_KEYS.lineOrder, state.lineOrder);
+}
+
+function findMessageById(id) {
+  return state.messages.find((m) => m.id === id)
+    || state.fastMessages.find((m) => m.id === id)
+    || state.globalMessages.find((m) => m.id === id);
+}
+
+function formatChatMarkdown() {
+  const isGaeo = isGaeoContact();
+  const messages = isGaeo ? getGaeoMessages() : getUnifiedMessages();
+  return messages.map((m) => {
+    const time = m.created_at ? new Date(m.created_at).toLocaleString([], { day: '2-digit', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+    const sender = m.role === 'assistant' ? (m.senderRole || 'GAEO') : 'You';
+    const line = m.directLineLabel ? ` (Line: ${m.directLineLabel})` : '';
+    const body = stripInternalTags(m.body).trim();
+    return `### ${sender}${line} · ${time}\n\n${body}\n`;
+  }).join('\n---\n');
 }
 
 function escapeHtml(str) {
@@ -902,10 +1012,15 @@ function renderRepoSelect() {
       isManager: true
     }))
   ];
+  const ordered = sortedLeaders(leaders);
 
-  els.leaderList.innerHTML = leaders.map((l) => {
+  els.reorderLinesBtn?.classList.toggle('hidden', ordered.length <= 1);
+
+  els.leaderList.innerHTML = ordered.map((l, idx) => {
     const active = state.activeContact === l.id ? 'active' : '';
     const cls = l.isManager ? 'manager-item' : 'gaeo-item';
+    const moveUp = idx > 0 ? `<button type="button" class="queue-btn line-move line-move-up" data-move-up="${escapeHtml(l.id)}" aria-label="Move up">${ICONS.grip}</button>` : '';
+    const moveDown = idx < ordered.length - 1 ? `<button type="button" class="queue-btn line-move line-move-down" data-move-down="${escapeHtml(l.id)}" aria-label="Move down">${ICONS.grip}</button>` : '';
     return `
       <button type="button" class="leader-item ${cls} ${active}" data-contact="${escapeHtml(l.id)}">
         <div class="leader-avatar">${l.isManager ? ICONS.manager : ICONS.gaeo}</div>
@@ -913,12 +1028,15 @@ function renderRepoSelect() {
           <div class="leader-name">${escapeHtml(l.name)}</div>
           <div class="leader-role">${escapeHtml(l.role)}</div>
         </div>
+        <span class="drag-handle" aria-label="Drag handle">${ICONS.grip}</span>
+        ${state.reorderLinesMode ? `<div class="line-moves">${moveUp}${moveDown}</div>` : ''}
       </button>
     `;
   }).join('');
 
   els.leaderList.querySelectorAll('.leader-item').forEach((btn) => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', (e) => {
+      if (e.target.closest('.line-moves, .line-move, .drag-handle')) return;
       const next = btn.dataset.contact;
       state.activeContact = next;
       localStorage.setItem(STORAGE_KEYS.activeContact, next);
@@ -930,6 +1048,7 @@ function renderRepoSelect() {
           state.threads = [];
         }
       }
+      state.reorderLinesMode = false;
       renderRepoSelect();
       updatePreviewButton();
       loadArtifacts();
@@ -938,6 +1057,41 @@ function renderRepoSelect() {
       loadThreads();
     });
   });
+
+  els.leaderList.querySelectorAll('.line-move-up').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = btn.dataset.moveUp;
+      const idx = state.lineOrder.indexOf(id);
+      if (idx > 0) {
+        const order = [...state.lineOrder];
+        order.splice(idx, 1);
+        order.splice(idx - 1, 0, id);
+        saveLineOrder(order);
+        renderRepoSelect();
+      }
+    });
+  });
+  els.leaderList.querySelectorAll('.line-move-down').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = btn.dataset.moveDown;
+      const idx = state.lineOrder.indexOf(id);
+      if (idx >= 0 && idx < state.lineOrder.length - 1) {
+        const order = [...state.lineOrder];
+        order.splice(idx, 1);
+        order.splice(idx + 1, 0, id);
+        saveLineOrder(order);
+        renderRepoSelect();
+      }
+    });
+  });
+
+  if (els.toggleDirectLineBtn && els.directLineWrap) {
+    const collapsed = state.directLineCollapsed === true || state.directLineCollapsed === 'true';
+    els.directLineWrap.classList.toggle('collapsed', collapsed);
+    els.toggleDirectLineBtn.classList.toggle('collapsed', collapsed);
+  }
 }
 
 function renderThreads() {
@@ -1066,6 +1220,14 @@ async function loadMessages(issue) {
         created_at: c.created_at
       });
     }
+    const contact = activeContactInfo();
+    for (const m of msgs) {
+      if (!m.directLineId) {
+        m.directLineId = contact.id;
+        m.directLineLabel = contact.name;
+      }
+      addGlobalMessage(m);
+    }
     state.messages = msgs;
     saveJson(cacheKey, msgs);
     renderMessages();
@@ -1094,7 +1256,9 @@ function getUnifiedMessages() {
 }
 
 function renderMessages() {
-  const all = getUnifiedMessages();
+  const isGaeo = isGaeoContact();
+  const all = isGaeo ? getGaeoMessages() : getUnifiedMessages();
+  const lastUserIdx = all.findLastIndex((m) => m.role === 'user');
   gaeoBuddy.setChatActive(all.length > 0);
 
   if (!all.length) {
@@ -1104,7 +1268,7 @@ function renderMessages() {
   }
 
   els.emptyState.classList.add('hidden');
-  els.messagesList.innerHTML = all.map((m) => {
+  els.messagesList.innerHTML = all.map((m, i) => {
     const modelId = m.model || extractModelFromText(m.body);
     const modelLabel = modelId ? (MODEL_LABELS[modelId] || modelId.replace('opencode/', '')) : '';
     const roleLabel = m.senderRole || extractRoleFromText(m.body);
@@ -1155,14 +1319,19 @@ function renderMessages() {
         `).join('')}</div>`
       : '';
 
+    const canEdit = m.role === 'user' && i === lastUserIdx && !m.queued;
     return `
-      <article class="msg ${m.role} ${m.queued ? 'queued' : ''}">
+      <article class="msg ${m.role} ${m.queued ? 'queued' : ''} ${m.superseded ? 'superseded' : ''}">
         <div class="msg-meta">
           <span>${escapeHtml(senderName)}</span>
           ${m.isPlan ? '<span class="model-chip">Plan</span>' : ''}
           ${m.isAsk ? '<span class="model-chip">Ask</span>' : ''}
           ${modelLabel ? `<span class="model-chip">${escapeHtml(modelLabel)}</span>` : ''}
+          ${isGaeo ? `<span class="line-badge">${escapeHtml(m.directLineLabel || 'GAEO')}</span>` : ''}
+          ${m.stopped ? '<span class="model-chip stopped">Stopped</span>' : ''}
           <span>${m.queued ? 'Queued offline' : timeStr}</span>
+          <button type="button" class="msg-copy" data-copy-id="${escapeHtml(m.id)}" title="Copy message">${ICONS.copy}<span>Copy</span></button>
+          ${canEdit && !state.editingPromptId ? `<button type="button" class="msg-edit" data-edit-id="${escapeHtml(m.id)}" title="Edit prompt">${ICONS.edit}</button>` : ''}
         </div>
         <div class="msg-bubble">
           ${attHtml}
@@ -1247,6 +1416,38 @@ function renderMessages() {
 
   els.messagesPane.scrollTop = els.messagesPane.scrollHeight;
 }
+
+els.messagesList.addEventListener('click', async (e) => {
+  const copyBtn = e.target.closest('.msg-copy');
+  if (copyBtn) {
+    e.preventDefault();
+    const id = copyBtn.dataset.copyId;
+    const msg = findMessageById(id);
+    if (!msg) return;
+    const text = stripInternalTags(msg.body);
+    const ok = await writeClipboard(text);
+    copyBtn.classList.toggle('copied', ok);
+    copyBtn.innerHTML = ok ? `${ICONS.check}<span>Copied</span>` : `${ICONS.copy}<span>Copy</span>`;
+    if (ok) showCopyToast();
+    setTimeout(() => {
+      copyBtn.classList.remove('copied');
+      copyBtn.innerHTML = `${ICONS.copy}<span>Copy</span>`;
+    }, 1500);
+    return;
+  }
+  const editBtn = e.target.closest('.msg-edit');
+  if (!editBtn) return;
+  e.preventDefault();
+  const id = editBtn.dataset.editId;
+  const msg = findMessageById(id);
+  if (!msg) return;
+  if (state.activeRun) await stopActiveRun();
+  state.editingPromptId = id;
+  els.promptInput.value = stripInternalTags(msg.body);
+  els.promptInput.placeholder = 'Editing prompt — tap Send to re-submit';
+  els.promptInput.focus();
+  renderMessages();
+});
 
 async function hydratePrCard(card, repo, prNumber) {
   if (!navigator.onLine) {
@@ -1724,6 +1925,23 @@ async function sendPrompt(text, opts = {}) {
     return;
   }
 
+  if (state.activeRun && !opts.fromQueue) {
+    const repo = opts.repo || state.activeRepo;
+    state.promptQueue.push({
+      id: 'q-' + Date.now(),
+      text: trimmed,
+      repo,
+      role: activeContactInfo().roleTag,
+      model: state.model,
+      directLine: directLineLabelFor(state.activeContact),
+      createdAt: new Date().toISOString(),
+      status: 'pending'
+    });
+    saveJson(STORAGE_KEYS.promptQueue, state.promptQueue);
+    renderQueue();
+    return;
+  }
+
   if (isDirectMode() && !opts.forceAgent) {
     await sendDirectPrompt(trimmed, state.mode, attachments);
     return;
@@ -1772,9 +1990,25 @@ async function sendPrompt(text, opts = {}) {
   );
   els.sendBtn.disabled = true;
 
+  const owner = String(repo).split('/')[0];
+  const abortCtrl = new AbortController();
+  state.activeRun = {
+    runId: null,
+    abortController: abortCtrl,
+    aborted: false,
+    messageId: null,
+    owner,
+    repo,
+    startedAt: Date.now()
+  };
+  els.sendBtn.classList.add('hidden');
+  els.stopBtn.classList.remove('hidden');
+  els.stopBtn.disabled = false;
+
   try {
     let targetIssue = state.activeThread;
     let sentCommentId = null;
+    const fetchOpts = { signal: abortCtrl.signal };
 
     if (!issueNumber) {
       const prevDraftKey = fastChatStorageKey();
@@ -1782,8 +2016,10 @@ async function sendPrompt(text, opts = {}) {
       const title = trimmed.length > 64 ? trimmed.slice(0, 61) + '...' : trimmed;
       const created = await ghFetch(`/repos/${repo}/issues`, {
         method: 'POST',
-        body: JSON.stringify({ title, body: payloadBody })
+        body: JSON.stringify({ title, body: payloadBody }),
+        signal: abortCtrl.signal
       });
+      if (abortCtrl.signal.aborted) return;
       targetIssue = created;
       state.activeThread = created;
       state.threads = [created, ...state.threads.filter((t) => t.number !== created.number)];
@@ -1797,16 +2033,31 @@ async function sendPrompt(text, opts = {}) {
       els.chatTitle.textContent = created.title;
       els.chatSubtitle.textContent = `${repo.split('/')[1] || repo} · #${created.number} · Agent`;
       updateScheduleButton();
-      state.messages = [{ id: `issue-${created.number}`, role: 'user', body: payloadBody, created_at: created.created_at }];
+      const userMsg = {
+        id: `issue-${created.number}`,
+        role: 'user',
+        body: payloadBody,
+        created_at: created.created_at,
+        directLineId: contact.id,
+        directLineLabel: contact.name
+      };
+      state.messages = [userMsg];
+      state.activeRun.messageId = userMsg.id;
+      addGlobalMessage(userMsg);
       renderMessages();
     } else {
       const comment = await ghFetch(`/repos/${repo}/issues/${issueNumber}/comments`, {
         method: 'POST',
-        body: JSON.stringify({ body: payloadBody })
+        body: JSON.stringify({ body: payloadBody }),
+        signal: abortCtrl.signal
       });
+      if (abortCtrl.signal.aborted) return;
       sentCommentId = comment.id;
       if (state.activeThread?.number === issueNumber) {
-        state.messages.push({ id: comment.id, role: 'user', body: payloadBody, created_at: comment.created_at });
+        const userMsg = { id: comment.id, role: 'user', body: payloadBody, created_at: comment.created_at, directLineId: contact.id, directLineLabel: contact.name };
+        state.messages.push(userMsg);
+        state.activeRun.messageId = userMsg.id;
+        addGlobalMessage(userMsg);
         renderMessages();
       }
     }
@@ -1815,11 +2066,221 @@ async function sendPrompt(text, opts = {}) {
       startPollingForReply(targetIssue, sentCommentId, model);
     }
   } catch (err) {
+    if (abortCtrl.signal.aborted) {
+      hideCloudStatus();
+      state.activeRun = null;
+      els.sendBtn.disabled = false;
+      els.sendBtn.classList.remove('hidden');
+      els.stopBtn.classList.add('hidden');
+      renderQueue();
+      return;
+    }
     hideCloudStatus();
     alert(`Could not send message: ${err.message}`);
   } finally {
-    els.sendBtn.disabled = false;
+    if (!abortCtrl.signal.aborted && state.activeRun) {
+      // sendBtn stays disabled while polling; restored when the run completes or is stopped
+    } else {
+      els.sendBtn.disabled = false;
+    }
   }
+}
+
+async function stopActiveRun() {
+  if (!state.activeRun) return;
+  const run = state.activeRun;
+  run.aborted = true;
+  try { run.abortController.abort(); } catch {}
+  if (run.runId && run.owner && run.repo) {
+    try {
+      await ghFetch(`/repos/${run.owner}/${run.repo}/actions/runs/${run.runId}/cancel`, { method: 'POST' });
+    } catch { /* run may already be finished */ }
+  }
+  stopPolling();
+  hideCloudStatus();
+  if (run.messageId) {
+    const msg = state.messages.find((m) => m.id === run.messageId);
+    if (msg) {
+      msg.stopped = true;
+      msg.stoppedAt = new Date().toISOString();
+      const ck = STORAGE_KEYS.cachePrefix + `msgs_${state.activeRepo}_${(state.activeThread && state.activeThread.number) || ''}`;
+      try { saveJson(ck, state.messages); } catch {}
+    }
+  }
+  state.activeRun = null;
+  els.sendBtn.disabled = false;
+  els.sendBtn.classList.remove('hidden');
+  els.stopBtn.classList.add('hidden');
+  renderMessages();
+  renderQueue();
+}
+
+function completeRun() {
+  state.activeRun = null;
+  els.sendBtn.disabled = false;
+  els.sendBtn.classList.remove('hidden');
+  els.stopBtn.classList.add('hidden');
+  renderQueue();
+  void processQueue();
+}
+
+function addGlobalMessage(msg) {
+  const entry = {
+    id: msg.id,
+    role: msg.role,
+    body: msg.body,
+    created_at: msg.created_at,
+    directLineId: msg.directLineId || 'gaeo',
+    directLineLabel: msg.directLineLabel || 'GAEO',
+    thread: msg.thread != null ? msg.thread : null
+  };
+  const existing = state.globalMessages.findIndex((g) => g.id === entry.id);
+  if (existing >= 0) {
+    state.globalMessages[existing] = entry;
+  } else {
+    state.globalMessages.push(entry);
+  }
+  state.globalMessages.sort((a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime());
+  try { saveJson(STORAGE_KEYS.globalMessages, state.globalMessages); } catch {}
+}
+
+function getGaeoMessages() {
+  const seen = new Set();
+  return state.globalMessages.filter((m) => {
+    if (seen.has(m.id)) return false;
+    seen.add(m.id);
+    return true;
+  });
+}
+
+async function processQueue() {
+  if (state.activeRun) return;
+  const next = state.promptQueue.find((q) => q.status === 'pending');
+  if (!next) {
+    renderQueue();
+    return;
+  }
+  if (!navigator.onLine) {
+    renderQueue();
+    return;
+  }
+  next.status = 'running';
+  saveJson(STORAGE_KEYS.promptQueue, state.promptQueue);
+  renderQueue();
+  try {
+    await sendPrompt(next.text, {
+      repo: next.repo,
+      role: next.role,
+      model: next.model,
+      forceAgent: true
+    });
+  } catch { /* handled in sendPrompt */ }
+  next.status = 'done';
+  saveJson(STORAGE_KEYS.promptQueue, state.promptQueue);
+  renderQueue();
+}
+
+function renderQueue() {
+  if (!els.queueWrap || !els.queueList || !els.queueCount) return;
+  const pending = state.promptQueue.filter((q) => q.status === 'pending').length;
+  const total = state.promptQueue.length;
+  if (total === 0) {
+    els.queueWrap.classList.add('hidden');
+    els.queueCount.textContent = '0';
+    return;
+  }
+  const collapsed = state.queueCollapsed === true;
+  els.queueWrap.classList.toggle('hidden', false);
+  els.queueWrap.querySelector('.queue-list').classList.toggle('hidden', collapsed);
+  els.queueToggleBtn?.classList.toggle('collapsed', collapsed);
+  if (els.queueChevron) els.queueChevron.style.transform = collapsed ? 'rotate(-90deg)' : '';
+  els.queueCount.textContent = String(pending);
+  els.queueList.innerHTML = state.promptQueue.map((q, idx) => {
+    const active = q.status === 'running';
+    const done = q.status === 'done';
+    const label = q.directLine || directLineLabelFor(q.role === 'gaeo' ? 'gaeo' : 'manager:' + (q.repo || ''));
+    const up = idx > 0 && q.status === 'pending' ? `<button type="button" class="queue-btn" data-q-up="${escapeHtml(q.id)}" aria-label="Move up">${ICONS.grip}</button>` : '';
+    const down = idx < state.promptQueue.length - 1 && q.status === 'pending' ? `<button type="button" class="queue-btn" data-q-down="${escapeHtml(q.id)}" aria-label="Move down">${ICONS.grip}</button>` : '';
+    return `
+      <article class="queue-item ${active ? 'running' : ''} ${done ? 'done' : ''}" data-qid="${escapeHtml(q.id)}">
+        <span class="drag-handle" aria-label="Drag handle">${ICONS.grip}</span>
+        <div class="queue-text">${escapeHtml(q.text)}</div>
+        <div class="queue-meta">${escapeHtml(label)} · ${q.createdAt ? new Date(q.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</div>
+        <div class="queue-controls">
+          ${!done ? `<button type="button" class="queue-btn" data-q-edit="${escapeHtml(q.id)}" title="Edit">${ICONS.edit}</button>` : ''}
+          ${up}${down}
+          <button type="button" class="queue-btn danger" data-q-remove="${escapeHtml(q.id)}" title="Remove">${ICONS.trash}</button>
+          ${q.status === 'pending' ? `<button type="button" class="queue-btn push" data-q-push="${escapeHtml(q.id)}">Push Through</button>` : ''}
+        </div>
+      </article>
+    `;
+  }).join('');
+
+  els.queueList.querySelectorAll('[data-q-edit]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.qEdit;
+      const item = state.promptQueue.find((q) => q.id === id);
+      if (!item) return;
+      state.promptQueue = state.promptQueue.filter((q) => q.id !== id);
+      saveJson(STORAGE_KEYS.promptQueue, state.promptQueue);
+      els.promptInput.value = item.text;
+      els.promptInput.placeholder = 'Editing queued prompt — tap Send';
+      els.promptInput.focus();
+      renderQueue();
+    });
+  });
+  els.queueList.querySelectorAll('[data-q-remove]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.promptQueue = state.promptQueue.filter((q) => q.id !== btn.dataset.qRemove);
+      saveJson(STORAGE_KEYS.promptQueue, state.promptQueue);
+      renderQueue();
+    });
+  });
+  els.queueList.querySelectorAll('[data-q-push]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.qPush;
+      const item = state.promptQueue.find((q) => q.id === id);
+      if (!item) return;
+      if (!navigator.onLine) {
+        setCloudStatus('Cannot push through while offline.');
+        setTimeout(hideCloudStatus, 2500);
+        return;
+      }
+      state.promptQueue = state.promptQueue.filter((q) => q.id !== id);
+      saveJson(STORAGE_KEYS.promptQueue, state.promptQueue);
+      if (state.activeRun) await stopActiveRun();
+      await sendPrompt(item.text, { repo: item.repo, role: item.role, model: item.model, forceAgent: true });
+      renderQueue();
+    });
+  });
+  els.queueList.querySelectorAll('[data-q-up]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = btn.dataset.qUp;
+      const idx = state.promptQueue.findIndex((q) => q.id === id);
+      if (idx > 0) {
+        const arr = state.promptQueue;
+        const item = arr.splice(idx, 1)[0];
+        arr.splice(idx - 1, 0, item);
+        saveJson(STORAGE_KEYS.promptQueue, arr);
+        renderQueue();
+      }
+    });
+  });
+  els.queueList.querySelectorAll('[data-q-down]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = btn.dataset.qDown;
+      const idx = state.promptQueue.findIndex((q) => q.id === id);
+      if (idx >= 0 && idx < state.promptQueue.length - 1) {
+        const arr = state.promptQueue;
+        const item = arr.splice(idx, 1)[0];
+        arr.splice(idx + 1, 0, item);
+        saveJson(STORAGE_KEYS.promptQueue, arr);
+        renderQueue();
+      }
+    });
+  });
 }
 
 function setCloudStatus(text, runUrl = null) {
@@ -1860,6 +2321,7 @@ function startPollingForReply(issue, afterCommentId, model) {
       setCloudStatus('Still running — tap Refresh to check later.');
       clearInterval(state.pollTimer);
       state.pollTimer = null;
+      completeRun();
       return;
     }
 
@@ -1870,7 +2332,15 @@ function startPollingForReply(issue, afterCommentId, model) {
       ]);
 
       const latestRun = runsData?.workflow_runs?.[0];
-      if (latestRun) {
+      if (latestRun && state.activeRun) {
+        if (!state.activeRun.runId) {
+          state.activeRun.runId = latestRun.id;
+          if (state.activeRun.aborted) {
+            try {
+              await ghFetch(`/repos/${state.activeRun.owner}/${state.activeRun.repo}/actions/runs/${latestRun.id}/cancel`, { method: 'POST' });
+            } catch { /* already finished */ }
+          }
+        }
         if (latestRun.status === 'queued') {
           setCloudStatus(`Queued (${contactName} · ${modelName})...`, latestRun.html_url);
         } else if (latestRun.status === 'in_progress') {
@@ -1888,10 +2358,13 @@ function startPollingForReply(issue, afterCommentId, model) {
       if (botReply) {
         stopPolling();
         await loadMessages(issue);
+        completeRun();
+        return;
       } else if (latestRun && latestRun.status === 'completed' && latestRun.conclusion !== 'success') {
         setCloudStatus(`Run ended: ${latestRun.conclusion}`, latestRun.html_url);
         clearInterval(state.pollTimer);
         state.pollTimer = null;
+        completeRun();
       }
     } catch { /* retry next tick */ }
   }, 4000);
@@ -2047,6 +2520,47 @@ els.refreshChatBtn.addEventListener('click', () => {
 });
 els.scheduleToggleBtn.addEventListener('click', toggleScheduleLabel);
 els.flushOutboxBtn.addEventListener('click', flushOutbox);
+els.stopBtn.addEventListener('click', async () => {
+  await stopActiveRun();
+  setCloudStatus('Stopped.');
+  setTimeout(hideCloudStatus, 1500);
+});
+els.queueToggleBtn.addEventListener('click', () => {
+  state.queueCollapsed = !state.queueCollapsed;
+  saveJson(STORAGE_KEYS.queueCollapsed, state.queueCollapsed);
+  renderQueue();
+});
+els.queueFlushBtn.addEventListener('click', async () => {
+  if (state.activeRun) return;
+  await processQueue();
+});
+els.toggleDirectLineBtn.addEventListener('click', () => {
+  state.directLineCollapsed = !state.directLineCollapsed;
+  saveJson(STORAGE_KEYS.directLineCollapsed, state.directLineCollapsed);
+  if (els.directLineWrap) {
+    els.directLineWrap.classList.toggle('collapsed', state.directLineCollapsed);
+    els.toggleDirectLineBtn.classList.toggle('collapsed', state.directLineCollapsed);
+  }
+});
+els.reorderLinesBtn.addEventListener('click', () => {
+  state.reorderLinesMode = !state.reorderLinesMode;
+  renderRepoSelect();
+});
+els.copyChatBtn.addEventListener('click', async () => {
+  const messages = isGaeoContact() ? getGaeoMessages() : getUnifiedMessages();
+  if (!messages.length) {
+    setCloudStatus('Nothing to copy yet.');
+    setTimeout(hideCloudStatus, 2000);
+    return;
+  }
+  const ok = await writeClipboard(formatChatMarkdown());
+  if (ok) {
+    showCopyToast();
+  } else {
+    setCloudStatus('Copy failed.');
+    setTimeout(hideCloudStatus, 2000);
+  }
+});
 els.openSettingsBtn.addEventListener('click', () => { closeDrawer(); openSettings(); });
 document.querySelectorAll('[data-settings-tab]').forEach((tab) => {
   tab.addEventListener('click', () => {
@@ -2176,9 +2690,9 @@ els.promptInput.addEventListener('input', () => {
 });
 
 els.promptInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey) {
+  if (e.key === 'Enter') {
     e.preventDefault();
-    els.composerForm.requestSubmit();
+    insertAtCursor(els.promptInput, '\n');
   }
 });
 
@@ -2195,12 +2709,60 @@ els.promptInput.addEventListener('paste', async (e) => {
   }
 });
 
+function replaceEditingPrompt(id, newText) {
+  let msg = state.messages.find((m) => m.id === id && m.role === 'user');
+  let inThread = true;
+  if (!msg) {
+    msg = state.fastMessages.find((m) => m.id === id && m.role === 'user');
+    inThread = false;
+  }
+  if (!msg) return false;
+  msg.superseded = true;
+  msg.body = newText;
+  msg.created_at = new Date().toISOString();
+  const arr = inThread ? state.messages : state.fastMessages;
+  const idx = arr.indexOf(msg);
+  arr.length = idx + 1;
+  if (inThread) {
+    const ck = STORAGE_KEYS.cachePrefix + `msgs_${state.activeRepo}_${(state.activeThread && state.activeThread.number) || ''}`;
+    try { saveJson(ck, state.messages); } catch {}
+  } else {
+    saveJson(fastChatStorageKey(), state.fastMessages);
+  }
+  renderMessages();
+  return true;
+}
+
 els.composerForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const text = els.promptInput.value;
   if (!text.trim() && !state.pendingAttachments.length) return;
   els.promptInput.value = '';
   els.promptInput.style.height = 'auto';
+  updatePlaceholder();
+
+  if (state.editingPromptId) {
+    const id = state.editingPromptId;
+    state.editingPromptId = null;
+    replaceEditingPrompt(id, text);
+  }
+
+  if (state.activeRun) {
+    state.promptQueue.push({
+      id: 'q-' + Date.now(),
+      text,
+      repo: state.activeRepo,
+      role: activeContactInfo().roleTag,
+      model: state.model,
+      directLine: directLineLabelFor(state.activeContact),
+      createdAt: new Date().toISOString(),
+      status: 'pending'
+    });
+    saveJson(STORAGE_KEYS.promptQueue, state.promptQueue);
+    renderQueue();
+    return;
+  }
+
   await sendPrompt(text);
 });
 
@@ -2703,8 +3265,9 @@ loadArtifacts();
 pullSyncedArtifacts();
 updateModeUi();
 updatePlaceholder();
-updateNetworkUi();
-loadThreads();
-if (!state.token) {
-  openSettings();
-}
+  updateNetworkUi();
+  loadThreads();
+  renderQueue();
+  if (!state.token) {
+    openSettings();
+  }

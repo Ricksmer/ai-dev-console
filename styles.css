@@ -2197,3 +2197,239 @@ body.auth-locked .artifacts-shell {
     bottom: 10px;
   }
 }
+
+/* Send group: Send / Stop toggle */
+.send-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.stop-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 10px;
+  background: var(--danger);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #fff;
+  font-size: 13px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.stop-btn:active { opacity: 0.85; transform: scale(0.95); }
+.stop-btn svg { width: 15px; height: 15px; }
+
+/* Prompt Queue Drawer */
+.queue-wrap {
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.queue-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--border);
+}
+.queue-bar svg { width: 12px; height: 12px; flex-shrink: 0; }
+.queue-count {
+  min-width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  margin-right: 8px;
+}
+.queue-label { font-size: 12.5px; color: var(--text); }
+.queue-flush-btn {
+  font-size: 11.5px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  cursor: pointer;
+  margin-left: auto;
+}
+.queue-flush-btn:hover { background: var(--surface-3); }
+.queue-list { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; }
+.queue-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.queue-item.dragging { opacity: 0.5; border-style: dashed; }
+.queue-item input.edit-inline {
+  flex: 1;
+  font-size: 13px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+.queue-item .drag-handle {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  color: var(--muted);
+  border-radius: 6px;
+}
+.queue-item .drag-handle:active { cursor: grabbing; background: var(--surface-3); }
+.queue-item .drag-handle svg { width: 13px; height: 13px; stroke-width: 1.6; }
+.queue-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-right: 6px;
+}
+.queue-meta {
+  font-size: 11px;
+  color: var(--muted);
+  margin-right: 6px;
+}
+.queue-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.queue-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 7px;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.queue-btn:hover { background: var(--surface-3); }
+.queue-btn.danger { color: var(--muted); }
+.queue-btn.danger:hover { color: var(--danger); }
+.queue-btn.push {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+  font-size: 11px;
+  padding: 0 8px;
+  width: auto;
+}
+.queue-btn.push:hover { opacity: 0.9; }
+
+/* Collapsible Direct Line + reorder mode */
+.direct-line-wrap.collapsed { display: none; }
+#toggleDirectLineBtn svg { transition: transform 0.2s; }
+#toggleDirectLineBtn.collapsed svg { transform: rotate(-90deg); }
+.lines-reorder .line-move { display: inline-flex; }
+.line-move {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 11.5px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 3px;
+}
+.line-move:hover { background: var(--surface-3); }
+.leader-item .drag-handle {
+  display: none;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  color: var(--muted);
+  cursor: grab;
+  margin-left: 6px;
+}
+.lines-reorder .leader-item .drag-handle { display: grid; }
+.leader-item .drag-handle:active { cursor: grabbing; background: var(--surface-3); }
+.leader-item .drag-handle svg { width: 12px; height: 12px; stroke-width: 1.6; }
+
+/* Direct Line badge on messages (Gaeo unified history) */
+.line-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 9.5px;
+  font-weight: 650;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--muted);
+  margin-left: 6px;
+}
+.line-badge.gaeo { color: var(--accent); border-color: rgba(184, 255, 59, 0.35); }
+
+/* Per-message copy button */
+.msg-copy {
+  margin-left: 10px;
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 7px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.msg-copy:hover { color: var(--text); background: var(--surface-3); }
+.msg-copy.copied { color: var(--accent); border-color: rgba(184, 255, 59, 0.45); }
+.msg-copy.copied svg { stroke: var(--accent); }
+
+/* Copy toast */
+.copy-toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(24px, env(safe-area-inset-bottom, 10px));
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: #0b1116;
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  z-index: 60;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+}
+.copy-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.copy-toast.hidden { display: none !important; }
+
+.model-chip.stopped { border-color: var(--danger); color: var(--danger); }
+
+.msg.superseded { opacity: 0.6; }
+.msg.superseded .msg-bubble { text-decoration: line-through; }

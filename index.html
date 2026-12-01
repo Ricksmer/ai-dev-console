@@ -13,7 +13,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
-  <link rel="stylesheet" href="styles.css?v=39" />
+  <link rel="stylesheet" href="styles.css?v=40" />
 </head>
 
 <body class="auth-locked">
@@ -137,7 +137,7 @@
             </svg>
             <span class="hide-sm">Preview</span>
           </button>
-          <a id="openArtifactsBtn" href="./artifacts.html?v=39" class="pill-btn topbar-icon-pill"
+          <a id="openArtifactsBtn" href="./artifacts.html?v=40" class="pill-btn topbar-icon-pill"
             title="Open Artifacts Graph &amp; Folders" aria-label="Open Artifacts">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
               stroke-linecap="round" stroke-linejoin="round">
@@ -406,19 +406,38 @@
             </button>
           </div>
 
-          <div id="cloudModelPill" class="control-pill flex-pill">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-              stroke-linecap="round" stroke-linejoin="round">
-              <rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect>
-              <rect x="9" y="9" width="6" height="6"></rect>
-            </svg>
-            <select id="modelSelect" class="pill-select" aria-label="Select model">
-              <option value="opencode/deepseek-v4.1-flash-free">DeepSeek V4.1 · GAEO / Managers</option>
-              <option value="opencode/flint-40b-free">Flint 40B · Backend / Arch</option>
-              <option value="opencode/nemotron-3.5-super-vl-free">Nemotron Super · Frontend / UI</option>
-              <option value="opencode/mimo-v2.6-flash-free">MiMo V2.6 · QA / Docs</option>
-              <option value="opencode/nemotron-3.5-lightning-free">Nemotron Lightning · Fast</option>
-            </select>
+          <div class="composer-model-group">
+            <div id="cloudModelPill" class="control-pill flex-pill">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect>
+                <rect x="9" y="9" width="6" height="6"></rect>
+              </svg>
+              <select id="modelSelect" class="pill-select" aria-label="Select model">
+                <option value="opencode/nemotron-3.5-super-vl-free">Nemotron 3.5 Super</option>
+                <option value="opencode/flint-40b-free">Flint 40B</option>
+                <option value="opencode/mimo-v2.6-flash-free">MiMo V2.6 Flash</option>
+                <option value="opencode/hy4-flash-free">HY4 Flash</option>
+                <option value="opencode/nemotron-3.5-lightning-free">Nemotron 3.5 Lightning</option>
+                <option value="opencode/beam-free">Beam</option>
+                <option value="opencode/big-pickle">Big Pickle</option>
+              </select>
+            </div>
+            <button id="openModelsBtn" type="button" class="icon-btn models-guide-btn" title="Models Guide &amp; Picker" aria-label="Open Models Guide">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+                <rect x="9" y="9" width="6" height="6"></rect>
+                <line x1="9" y1="1" x2="9" y2="4"></line>
+                <line x1="15" y1="1" x2="15" y2="4"></line>
+                <line x1="9" y1="20" x2="9" y2="23"></line>
+                <line x1="15" y1="20" x2="15" y2="23"></line>
+                <line x1="20" y1="9" x2="23" y2="9"></line>
+                <line x1="20" y1="14" x2="23" y2="14"></line>
+                <line x1="1" y1="9" x2="4" y2="9"></line>
+                <line x1="1" y1="14" x2="4" y2="14"></line>
+              </svg>
+            </button>
           </div>
         </div>
 
@@ -592,6 +611,16 @@
             <textarea id="previewUrlsInput" class="text-input mono" rows="3"
               placeholder="Ricksmer/ai-dev-console = https://..."></textarea>
           </div>
+          <div class="settings-group">
+            <div class="settings-label-row">
+              <label class="field-label">Chat Email Notifications</label>
+              <span class="settings-chip">GitHub</span>
+            </div>
+            <div class="settings-inline-row">
+              <button id="muteEmailsBtn" type="button" class="secondary-btn compact" style="flex:1;">Mute Repo Emails</button>
+              <a class="secondary-btn compact" href="https://github.com/settings/notifications" target="_blank" rel="noopener" style="text-decoration:none;">GitHub Settings</a>
+            </div>
+          </div>
         </div>
 
         <!-- Tab 2: AI Engine -->
@@ -599,8 +628,11 @@
           <div class="settings-group">
             <label class="field-label" for="fastProviderSelect">Ask / Plan Engine</label>
             <select id="fastProviderSelect" class="select-input">
-              <option value="groq">Groq · Llama 3.3 70B (Online)</option>
-              <option value="gemini">Gemini · 4 Hydrogen (Online)</option>
+              <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (Online · Auto-Fallback)</option>
+              <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Online · High Quota)</option>
+              <option value="gemini-4-argon">Gemini 4 Argon (Online · Deep Coding)</option>
+              <option value="gemini-4-neon">Gemini 4 Neon (Online · Frontier)</option>
+              <option value="groq">Groq · Llama 3.3 70B (Online · Fast)</option>
               <option value="ollama-gemma12">Local Ollama · Gemma 4 12B</option>
               <option value="ollama-qwen7">Local Ollama · Qwen 2.5 Coder 7B</option>
               <option value="ollama-gemma26">Local Ollama · Gemma 4 26B</option>
@@ -760,6 +792,26 @@
     </div>
   </div>
 
+  <!-- Models Guide & Picker Modal -->
+  <div id="modelsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modelsHeading">
+    <div class="modal-card modal-wide modal-models">
+      <div class="modal-header">
+        <div>
+          <h2 id="modelsHeading">Models Guide</h2>
+          <div class="modal-sub">Pick a model for Agent (Cloud) or Ask / Plan mode</div>
+        </div>
+        <button id="closeModelsBtn" type="button" class="icon-btn" aria-label="Close models guide">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div id="modelsCatalogBody" class="modal-body models-catalog-body"></div>
+    </div>
+  </div>
+
   <!-- Desktop Preview Modal -->
   <div id="previewModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="previewHeading">
     <div class="modal-card modal-preview">
@@ -821,7 +873,7 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=39"></script>
+  <script type="module" src="app.js?v=40"></script>
   <script>
     setTimeout(function () {
       if (document.body.classList.contains('auth-locked') && !document.getElementById('ownerAuthGate')) {

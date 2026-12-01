@@ -5,16 +5,16 @@ import {
   decryptBinaryBytes,
   bytesToBase64,
   base64ToBytes
-} from './vaultCrypto.js?v=37';
+} from './vaultCrypto.js?v=40';
 import {
   ALLOWED_ARTIFACT_EXTS,
   fileExt,
   isAllowedArtifactFile,
   buildArtifactFromFile
-} from './mediaHelper.js?v=37';
-import { saveFileBlob, getFileBlob, deleteFileBlob, clearFileBlobs } from './fileStore.js?v=37';
-import { renderActualFile } from './fileViewer.js?v=37';
-import { enforceOwnerGate } from './authGate.js?v=37';
+} from './mediaHelper.js?v=40';
+import { saveFileBlob, getFileBlob, deleteFileBlob, clearFileBlobs } from './fileStore.js?v=40';
+import { renderActualFile } from './fileViewer.js?v=40';
+import { enforceOwnerGate } from './authGate.js?v=40';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
@@ -2040,14 +2040,14 @@ Only include genuinely meaningful connections (max 16).`;
       }
       lastStatus = res.status;
       if (res.status === 401 || res.status === 403) throw new Error('Invalid Gemini key in Settings');
-      return res.status === 404 ? '404' : 'err';
+      return [404, 429, 500, 502, 503].includes(res.status) ? 'retry' : 'err';
     };
     for (const m of geminiCandidates) {
       const r = await attempt(m);
       if (r === 'ok') { succeeded = true; break; }
       if (r === 'err') break;
     }
-    if (!succeeded && lastStatus === 404) {
+    if (!succeeded && [404, 429, 500, 502, 503].includes(lastStatus)) {
       const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(ep.key)}`).catch(() => null);
       if (listRes?.ok) {
         const ld = await listRes.json();
@@ -2364,6 +2364,9 @@ els.uploadFileInput.addEventListener('change', async () => {
   if (added > 0) {
     centerViewportOnSphere();
     wakePhysics(1.2);
+    if (navigator.onLine && state.token && state.syncRepo) {
+      syncVaultWithGitHub('sync');
+    }
   }
   showStatus(added ? `Added ${added} file(s)${skipped ? ` (ignored ${skipped} code/md/unsupported file(s))` : ''}` : 'Only PDF, Word, sheets, slides, text, photos, SVGs, and videos are allowed.');
 });
@@ -2425,6 +2428,9 @@ els.uploadFolderInput.addEventListener('change', async () => {
   if (imported > 0) {
     autoArrangeLayout();
     showStatus(`Linked ${imported} document/media artifact(s) (ignored ${skipped} code/md/other files).`);
+    if (navigator.onLine && state.token && state.syncRepo) {
+      syncVaultWithGitHub('sync');
+    }
   } else {
     showStatus('No PDF, Word, sheet, slide, photo, SVG, or video files found (code & .md files are ignored).');
   }
@@ -2568,7 +2574,56 @@ function decodeBase64Utf8(b64) {
   return new TextDecoder().decode(bytes);
 }
 
-async function syncVaultWithGitHub(mode = 'push') {
+function mergeVaultDataIntoState(remoteData) {
+  if (!remoteData || !Array.isArray(remoteData.artifacts)) return 0;
+  const beforeCount = state.artifacts.length;
+
+  // Union folders
+  const folderSet = new Set(state.folders);
+  for (const f of (remoteData.folders || [])) {
+    if (f) folderSet.add(f);
+  }
+  state.folders = [...folderSet];
+  if (!state.folders.includes('General')) state.folders.unshift('General');
+
+  // Merge artifacts by id (keep all local + all remote, preserving remoteFilePath/mediaDataUrl)
+  const byId = new Map();
+  for (const a of state.artifacts) byId.set(a.id, { ...a });
+  let addedFromRemote = 0;
+  for (const r of remoteData.artifacts) {
+    if (!r?.id) continue;
+    const local = byId.get(r.id);
+    if (!local) {
+      byId.set(r.id, { ...r });
+      addedFromRemote++;
+    } else {
+      byId.set(r.id, {
+        ...r,
+        ...local,
+        remoteFilePath: local.remoteFilePath || r.remoteFilePath,
+        fileMime: local.fileMime || r.fileMime,
+        mediaDataUrl: local.mediaDataUrl || r.mediaDataUrl,
+        content: (local.content && local.content.length >= (r.content || '').length) ? local.content : (r.content || local.content)
+      });
+    }
+  }
+  state.artifacts = [...byId.values()];
+
+  // Merge edges (deduplicate by from/to pair)
+  const edgeKeys = new Set(state.edges.map((e) => `${e.from}|${e.to}`));
+  for (const e of (remoteData.edges || [])) {
+    if (!e?.from || !e?.to) continue;
+    const k1 = `${e.from}|${e.to}`;
+    const k2 = `${e.to}|${e.from}`;
+    if (!edgeKeys.has(k1) && !edgeKeys.has(k2) && byId.has(e.from) && byId.has(e.to)) {
+      state.edges.push(e);
+      edgeKeys.add(k1);
+    }
+  }
+  return addedFromRemote || Math.max(0, state.artifacts.length - beforeCount);
+}
+
+async function syncVaultWithGitHub(mode = 'sync') {
   if (!navigator.onLine) {
     showStatus('Offline — changes stay saved locally until you reconnect.');
     return;
@@ -2591,7 +2646,7 @@ async function syncVaultWithGitHub(mode = 'push') {
 
   try {
     // Hard security gate: verify Sync Repo is strictly PRIVATE before uploading any files
-    const repoCheck = await fetch(`https://api.github.com/repos/${state.syncRepo}`, { headers });
+    const repoCheck = await fetch(`https://api.github.com/repos/${state.syncRepo}`, { headers, cache: 'no-store' });
     if (!repoCheck.ok) {
       throw new Error(`Sync repo "${state.syncRepo}" not found or inaccessible (${repoCheck.status})`);
     }
@@ -2600,7 +2655,7 @@ async function syncVaultWithGitHub(mode = 'push') {
       throw new Error(`Blocked for your security: "${state.syncRepo}" is PUBLIC. Set a PRIVATE Sync Repo in Settings.`);
     }
 
-    const getRes = await fetch(apiUrl, { headers });
+    const getRes = await fetch(apiUrl, { headers, cache: 'no-store' });
     let remoteSha = null;
     let remoteData = null;
 
@@ -2616,28 +2671,24 @@ async function syncVaultWithGitHub(mode = 'push') {
     }
 
     const hasRemoteNodes = !!(remoteData && Array.isArray(remoteData.artifacts) && remoteData.artifacts.length > 0);
-    if (mode === 'pull' || (!state.artifacts.length && hasRemoteNodes)) {
+    if (mode === 'pull') {
       if (hasRemoteNodes) {
-        const localTs = Number(localStorage.getItem('devconsole_vault_ts_' + state.activeRepo) || 0);
-        const remoteTs = Number(remoteData.updatedAt || 0);
-        if (remoteTs > localTs || !state.artifacts.length) {
-          state.folders = Array.isArray(remoteData.folders) && remoteData.folders.length ? remoteData.folders : [...DEFAULT_FOLDERS];
-          state.artifacts = remoteData.artifacts;
-          state.edges = Array.isArray(remoteData.edges) ? remoteData.edges : [];
-          localStorage.setItem('devconsole_vault_ts_' + state.activeRepo, String(remoteTs || Date.now()));
-          seedSpherePositionsIfNeeded();
-          saveAll();
-          renderAll();
-          centerViewportOnSphere();
-          wakePhysics(1.0);
-          showStatus(`Loaded ${state.artifacts.length} artifact(s) from ${state.syncRepo}`);
+        const mergedNew = mergeVaultDataIntoState(remoteData);
+        localStorage.setItem('devconsole_vault_ts_' + state.activeRepo, String(remoteData.updatedAt || Date.now()));
+        seedSpherePositionsIfNeeded();
+        saveAll();
+        renderAll();
+        centerViewportOnSphere();
+        wakePhysics(1.0);
+        if (mergedNew > 0 || state.artifacts.length > 0) {
+          showStatus(`Synced ${state.artifacts.length} artifact(s) from ${state.syncRepo}`);
         }
       } else if (!state.artifacts.length) {
-        // Active workspace is empty (or has an empty remote vault) — check other configured workspaces so nodes never seem "gone"
+        // Active workspace is empty — check other configured workspaces so nodes never seem "gone"
         for (const otherRepo of state.repos) {
           if (otherRepo === state.activeRepo) continue;
           const otherPath = vaultPathForRepo(otherRepo);
-          const otherRes = await fetch(`https://api.github.com/repos/${state.syncRepo}/contents/${otherPath}`, { headers });
+          const otherRes = await fetch(`https://api.github.com/repos/${state.syncRepo}/contents/${otherPath}`, { headers, cache: 'no-store' });
           if (otherRes.ok) {
             const oJson = await otherRes.json();
             if (oJson?.content) {
@@ -2667,6 +2718,19 @@ async function syncVaultWithGitHub(mode = 'push') {
       return;
     }
 
+    // Two-way merge BEFORE pushing so tapping Sync on phone ALWAYS pulls new files uploaded on PC!
+    let pulledCount = 0;
+    if (hasRemoteNodes) {
+      pulledCount = mergeVaultDataIntoState(remoteData);
+      if (pulledCount > 0) {
+        seedSpherePositionsIfNeeded();
+        saveAll();
+        renderAll();
+        centerViewportOnSphere();
+        wakePhysics(1.0);
+      }
+    }
+
     // Never overwrite or create an empty remote vault when tapping Sync on an empty workspace
     if (!state.artifacts.length) {
       await syncVaultWithGitHub('pull');
@@ -2691,7 +2755,7 @@ async function syncVaultWithGitHub(mode = 'push') {
     }
     if (syncedBinaries > 0) saveAll();
 
-    // Push local vault (end-to-end AES-256-GCM encrypted when Vault Passphrase is set)
+    // Push merged vault (end-to-end AES-256-GCM encrypted when Vault Passphrase is set)
     const now = Date.now();
     const rawPayload = {
       workspace: state.activeRepo,
@@ -2719,12 +2783,11 @@ async function syncVaultWithGitHub(mode = 'push') {
       throw new Error(err.message || `GitHub ${putRes.status}`);
     }
     localStorage.setItem('devconsole_vault_ts_' + state.activeRepo, String(now));
-    const fileNote = syncedBinaries > 0 ? ` (+ ${syncedBinaries} raw file${syncedBinaries === 1 ? '' : 's'})` : '';
-    showStatus(
-      state.vaultPass
-        ? `Encrypted and synced ${state.artifacts.length} artifact(s)${fileNote} to private repo.`
-        : `Synced ${state.artifacts.length} artifact(s)${fileNote} to private repo.`
-    );
+    const parts = [];
+    if (pulledCount > 0) parts.push(`pulled ${pulledCount} new`);
+    if (syncedBinaries > 0) parts.push(`uploaded ${syncedBinaries} file${syncedBinaries === 1 ? '' : 's'}`);
+    const extra = parts.length ? ` (${parts.join(', ')})` : '';
+    showStatus(`Synced ${state.artifacts.length} artifact(s)${extra}.`);
   } catch (err) {
     if (mode !== 'pull' || /passphrase|Blocked/i.test(err.message)) {
       showStatus(err.message, 6000);
@@ -2735,7 +2798,7 @@ async function syncVaultWithGitHub(mode = 'push') {
   }
 }
 
-els.syncVaultBtn.addEventListener('click', () => syncVaultWithGitHub('push'));
+els.syncVaultBtn.addEventListener('click', () => syncVaultWithGitHub('sync'));
 
 els.connectModeBtn.addEventListener('click', () => {
   state.connectMode = !state.connectMode;

@@ -17,11 +17,11 @@ on:
         required: true
         type: choice
         options:
-          - opencode/deepseek-v4.1-flash-free
           - opencode/nemotron-3.5-super-vl-free
-          - opencode/mimo-v2.6-flash-free
           - opencode/flint-40b-free
-        default: opencode/deepseek-v4.1-flash-free
+          - opencode/mimo-v2.6-flash-free
+          - opencode/hy4-flash-free
+        default: opencode/nemotron-3.5-super-vl-free
 
 concurrency:
   group: gaeo-console-${{ github.event.issue.number || github.event_name }}

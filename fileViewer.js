@@ -5,7 +5,7 @@
 // - XLSX/XLS/CSV/TSV: Multi-sheet spreadsheet viewer via SheetJS
 // - Images, SVGs, Videos, Text: Direct native full-resolution view (no metadata summary)
 
-import { fileExt } from './mediaHelper.js?v=37';
+import { fileExt } from './mediaHelper.js?v=40';
 
 const CDN = {
   pdfjs: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',

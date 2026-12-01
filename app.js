@@ -1,14 +1,14 @@
-import { decryptVaultPayload } from './vaultCrypto.js?v=37';
-import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=37';
-import { saveFileBlob } from './fileStore.js?v=37';
-import { initGaeoBuddy } from './gaeoBuddy.js?v=37';
+import { decryptVaultPayload } from './vaultCrypto.js?v=40';
+import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=40';
+import { saveFileBlob } from './fileStore.js?v=40';
+import { initGaeoBuddy } from './gaeoBuddy.js?v=40';
 import {
   enforceOwnerGate,
   verifyOwnerGitHubToken,
   hasAppPasscode,
   setAppPasscode,
   lockSessionNow
-} from './authGate.js?v=37';
+} from './authGate.js?v=40';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
@@ -41,20 +41,56 @@ const DEFAULT_PREVIEW_URLS = {
 const DEFAULT_SYNC_REPO = 'Ricksmer/gitutor-agent';
 
 const MODEL_LABELS = {
-  'opencode/deepseek-v4.1-flash-free': 'DeepSeek V4.1',
-  'opencode/nemotron-3.5-lightning-free': 'Nemotron Lightning',
-  'opencode/nemotron-3.5-super-vl-free': 'Nemotron Super',
-  'opencode/mimo-v2.6-flash-free': 'MiMo V2.6',
+  'opencode/nemotron-3.5-super-vl-free': 'Nemotron 3.5 Super',
   'opencode/flint-40b-free': 'Flint 40B',
+  'opencode/mimo-v2.6-flash-free': 'MiMo V2.6 Flash',
+  'opencode/hy4-flash-free': 'HY4 Flash',
+  'opencode/nemotron-3.5-lightning-free': 'Nemotron Lightning',
+  'opencode/beam-free': 'Beam',
+  'opencode/big-pickle': 'Big Pickle',
+  'opencode/deepseek-v4.1-flash-free': 'DeepSeek V4.1',
   'groq/llama-3.3-70b-versatile': 'Llama 3.3 70B',
   'groq/meta-llama/llama-4-scout-17b-16e-instruct': 'Llama 4 Scout Vision',
   'gemini/gemini-4-hydrogen': 'Gemini 4 Hydrogen',
+  'gemini/gemini-4-argon': 'Gemini 4 Argon',
+  'gemini/gemini-4-neon': 'Gemini 4 Neon',
   'gemini/gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite',
-  'gemini/gemini-2.5-flash': 'Gemini Flash',
+  'gemini/gemini-3.1-flash-lite': 'Gemini 3.1 Flash-Lite',
   'ollama/gemma4:12b': 'Gemma 4 12B (Local)',
   'ollama/qwen2.5-coder:7b': 'Qwen 2.5 Coder 7B (Local)',
   'ollama/gemma4:26b': 'Gemma 4 26B (Local)'
 };
+
+const MODEL_GUIDE_CATALOG = [
+  {
+    group: 'Unlimited Cloud Models (Agent Mode)',
+    items: [
+      { id: 'opencode/nemotron-3.5-super-vl-free', kind: 'agent', name: 'Nemotron 3.5 Super', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Default all-rounder for GAEO. Strong full-stack coding, UI/layout reasoning, and clean PR execution.' },
+      { id: 'opencode/flint-40b-free', kind: 'agent', name: 'Flint 40B', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Dense 40B model built for heavy backend logic, multi-file refactors, and complex architecture.' },
+      { id: 'opencode/mimo-v2.6-flash-free', kind: 'agent', name: 'MiMo V2.6 Flash', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Fast, sharp coder ideal for rapid iterations, bug hunting, and writing automated tests.' },
+      { id: 'opencode/hy4-flash-free', kind: 'agent', name: 'HY4 Flash', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Well-balanced general model for clean explanations, structured planning, and everyday coding.' },
+      { id: 'opencode/nemotron-3.5-lightning-free', kind: 'agent', name: 'Nemotron 3.5 Lightning', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Lowest latency cloud model for quick edits, summaries, and lightweight repository tasks.' },
+      { id: 'opencode/beam-free', kind: 'agent', name: 'Beam', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Methodical step-by-step debugger and code reviewer with concise, disciplined diffs.' }
+    ]
+  },
+  {
+    group: 'High-Power Cloud Models (Ask & Plan · Quota-Limited)',
+    items: [
+      { id: 'gemini-4-hydrogen', kind: 'fast', name: 'Gemini 4 Hydrogen', tier: 'High Power · Quota', tierCls: 'tier-power', desc: 'Google’s balanced Gemini 4 daily driver (1M context + vision). Auto-falls back if Google returns 503 overload.' },
+      { id: 'gemini-4-argon', kind: 'fast', name: 'Gemini 4 Argon', tier: 'Frontier · Quota', tierCls: 'tier-power', desc: 'Stronger interactive coding and deep research reasoning with 1M context. Stricter rate limits.' },
+      { id: 'gemini-4-neon', kind: 'fast', name: 'Gemini 4 Neon', tier: 'Frontier · Strict', tierCls: 'tier-power', desc: 'Maximum intelligence for tough architecture decisions and complex multi-step plans. Tightest quota.' },
+      { id: 'gemini-3.5-flash-lite', kind: 'fast', name: 'Gemini 3.5 Flash-Lite', tier: 'Fast · High Quota', tierCls: 'tier-power', desc: 'Ultra-fast 1M-context Gemini model with the highest daily quota and highest uptime during peak hours.' },
+      { id: 'groq', kind: 'fast', name: 'Groq · Llama 3.3 70B', tier: 'Fast · High Quota', tierCls: 'tier-power', desc: 'Blazing-fast 70B open model on Groq LPUs. Great instant Ask/Plan backup when Gemini is busy.' }
+    ]
+  },
+  {
+    group: 'Local Models on Your PC (Ollama · Unlimited)',
+    items: [
+      { id: 'ollama-gemma12', kind: 'fast', name: 'Gemma 4 12B (Local)', tier: 'Local · Unlimited', tierCls: 'tier-unlimited', desc: 'Private, offline reasoning & planning running locally on your PC via Ollama.' },
+      { id: 'ollama-qwen7', kind: 'fast', name: 'Qwen 2.5 Coder 7B (Local)', tier: 'Local · Unlimited', tierCls: 'tier-unlimited', desc: 'Fits 100% in your RTX 3060 GPU VRAM for fast, unlimited local coding.' }
+    ]
+  }
+];
 
 const OLLAMA_PROVIDER_MODELS = {
   'ollama-gemma12': 'gemma4:12b',
@@ -62,8 +98,20 @@ const OLLAMA_PROVIDER_MODELS = {
   'ollama-gemma26': 'gemma4:26b'
 };
 
+const GEMINI_PROVIDER_MODELS = {
+  'gemini': 'gemini-4-hydrogen',
+  'gemini-4-hydrogen': 'gemini-4-hydrogen',
+  'gemini-4-argon': 'gemini-4-argon',
+  'gemini-4-neon': 'gemini-4-neon',
+  'gemini-3.5-flash-lite': 'gemini-3.5-flash-lite'
+};
+
 function isLocalOllamaProvider(provider = state.fastProvider) {
   return Boolean(OLLAMA_PROVIDER_MODELS[provider]);
+}
+
+function isGeminiProvider(provider = state.fastProvider) {
+  return Boolean(GEMINI_PROVIDER_MODELS[provider]);
 }
 
 const GAEO_PERSONA = 'You are GAEO, Ricksmer\'s personal AI assistant and chief of staff with full visibility across every project and floor. You coordinate his project managers, summarize cross-project status, plan work, and speak concisely in plain English. If Ricksmer asks to create a brand-new project or GitHub repository, include a single action tag on its own line in this exact format: [create_repo name="short-repo-slug" private="true" description="Short description" task="Initial build prompt"] so he can confirm and create it in one tap.';
@@ -109,9 +157,9 @@ const state = {
   syncRepo: localStorage.getItem(STORAGE_KEYS.syncRepo) || DEFAULT_SYNC_REPO,
   vaultPass: localStorage.getItem(STORAGE_KEYS.vaultPass) || '',
   repoVisibility: {},
-  model: localStorage.getItem(STORAGE_KEYS.model) || 'opencode/deepseek-v4.1-flash-free',
+  model: localStorage.getItem(STORAGE_KEYS.model) || 'opencode/nemotron-3.5-super-vl-free',
   mode: normalizeMode(localStorage.getItem(STORAGE_KEYS.mode) || 'agent'),
-  fastProvider: localStorage.getItem(STORAGE_KEYS.fastProvider) || 'groq',
+  fastProvider: localStorage.getItem(STORAGE_KEYS.fastProvider) || 'gemini-4-hydrogen',
   fastKey: localStorage.getItem(STORAGE_KEYS.fastKey) || '',
   threads: [],
   activeThread: null,
@@ -163,6 +211,11 @@ const els = {
   modeAgentBtn: document.getElementById('modeAgentBtn'),
   cloudModelPill: document.getElementById('cloudModelPill'),
   modelSelect: document.getElementById('modelSelect'),
+  openModelsBtn: document.getElementById('openModelsBtn'),
+  modelsModal: document.getElementById('modelsModal'),
+  closeModelsBtn: document.getElementById('closeModelsBtn'),
+  modelsCatalogBody: document.getElementById('modelsCatalogBody'),
+  muteEmailsBtn: document.getElementById('muteEmailsBtn'),
   composerForm: document.getElementById('composerForm'),
   composerAttachments: document.getElementById('composerAttachments'),
   chatFileInput: document.getElementById('chatFileInput'),
@@ -523,7 +576,7 @@ async function ghFetch(path, options = {}) {
   };
   if (state.token) headers.Authorization = `Bearer ${state.token}`;
   if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
-  const res = await fetch(`https://api.github.com${path}`, { ...options, headers });
+  const res = await fetch(`https://api.github.com${path}`, { cache: 'no-store', ...options, headers });
   if (!res.ok) {
     let msg = `GitHub API ${res.status}`;
     try {
@@ -770,7 +823,9 @@ function updateModeUi() {
     ? (isLocal
       ? (MODEL_LABELS[`ollama/${OLLAMA_PROVIDER_MODELS[state.fastProvider]}`] || 'Local Ollama')
       : (state.fastKey
-        ? (state.fastProvider === 'gemini' ? 'Gemini 4 Hydrogen' : 'Llama 3.3 70B')
+        ? (isGeminiProvider()
+          ? (MODEL_LABELS[`gemini/${GEMINI_PROVIDER_MODELS[state.fastProvider]}`] || 'Gemini 4 Hydrogen')
+          : 'Llama 3.3 70B')
         : (isPlan ? 'Cloud Planner' : 'Add Ask key in Settings')))
     : (MODEL_LABELS[state.model] || state.model);
 
@@ -1377,14 +1432,19 @@ function saveAttachmentsToArtifacts(attachments) {
 
 let cachedWorkingGeminiModel = null;
 
-async function callGeminiWithFallback(apiKey, body) {
+async function callGeminiWithFallback(apiKey, body, preferredModel = 'gemini-4-hydrogen') {
   const candidates = [];
-  if (cachedWorkingGeminiModel) candidates.push(cachedWorkingGeminiModel);
-  for (const m of ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']) {
+  if (preferredModel) candidates.push(preferredModel);
+  if (cachedWorkingGeminiModel && !candidates.includes(cachedWorkingGeminiModel)) {
+    candidates.push(cachedWorkingGeminiModel);
+  }
+  for (const m of ['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-4-argon']) {
     if (!candidates.includes(m)) candidates.push(m);
   }
 
-  const tryModel = async (model) => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  const tryModel = async (model, allowRetry = true) => {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const res = await fetch(url, {
       method: 'POST',
@@ -1405,23 +1465,29 @@ async function callGeminiWithFallback(apiKey, body) {
       const errJson = await res.json();
       detail = errJson?.error?.message || '';
     } catch { /* noop */ }
+    // Brief retry once on transient 503/500/502 overload before falling back to next model
+    if (allowRetry && [500, 502, 503].includes(res.status)) {
+      await sleep(550);
+      return tryModel(model, false);
+    }
     return { ok: false, status: res.status, detail };
   };
 
   let lastErr = null;
   for (const m of candidates) {
-    const r = await tryModel(m);
+    const r = await tryModel(m, m === candidates[0]);
     if (r.ok) return r;
     lastErr = r;
     if (r.status === 401 || r.status === 403) {
       throw new Error('Invalid Gemini API key — check Settings → AI');
     }
-    if (r.status !== 404) {
+    // On 404, 429 (quota), 500, 502, 503 (overloaded): automatically fall back to next healthy model!
+    if (![404, 429, 500, 502, 503].includes(r.status)) {
       throw new Error(`Gemini API ${r.status}${r.detail ? `: ${r.detail}` : ''}`);
     }
   }
 
-  // Dynamic model discovery if all default names 404 for this key's tier/region
+  // Dynamic model discovery if all default names are unavailable or overloaded
   try {
     const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
     if (listRes.ok) {
@@ -1430,27 +1496,26 @@ async function callGeminiWithFallback(apiKey, body) {
         .filter((x) => Array.isArray(x.supportedGenerationMethods) && x.supportedGenerationMethods.includes('generateContent'))
         .map((x) => String(x.name || '').replace(/^models\//, ''))
         .filter((n) => /^gemini-/i.test(n) && !/embedding|tts|image|imagen|veo|live|audio/i.test(n));
-      // Prefer newest flash/hydrogen/argon/neon/pro models first
       avail.sort((a, b) => {
         const score = (s) => (
           (/gemini-4/i.test(s) ? 50 : /gemini-3/i.test(s) ? 40 : /gemini-2\.5/i.test(s) ? 30 : 10) +
           (/hydrogen|flash/i.test(s) ? 8 : 0) +
-          (/lite/i.test(s) ? -2 : 0) +
+          (/lite/i.test(s) ? 4 : 0) +
           (/preview|exp/i.test(s) ? -1 : 0)
         );
         return score(b) - score(a);
       });
-      for (const m of avail.slice(0, 4)) {
+      for (const m of avail.slice(0, 5)) {
         if (candidates.includes(m)) continue;
-        const r = await tryModel(m);
+        const r = await tryModel(m, false);
         if (r.ok) return r;
         lastErr = r;
-        if (r.status !== 404) break;
+        if (![404, 429, 500, 502, 503].includes(r.status)) break;
       }
     }
   } catch { /* ignore discovery network error */ }
 
-  throw new Error(`Gemini API ${lastErr?.status || 404}${lastErr?.detail ? `: ${lastErr.detail}` : ''}`);
+  throw new Error(`Gemini API ${lastErr?.status || 503}${lastErr?.detail ? `: ${lastErr.detail}` : ' (temporarily overloaded — try Gemini 3.5 Flash-Lite or Groq in Models Guide)'}`);
 }
 
 async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
@@ -1529,7 +1594,9 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
       ? 'ollama'
       : (cleanFastKey.startsWith('AIza')
         ? 'gemini'
-        : (cleanFastKey.startsWith('gsk_') ? 'groq' : state.fastProvider));
+        : (cleanFastKey.startsWith('gsk_')
+          ? 'groq'
+          : (isGeminiProvider() ? 'gemini' : 'groq')));
 
     if (resolvedProvider === 'ollama') {
       const localModel = OLLAMA_PROVIDER_MODELS[state.fastProvider] || 'gemma4:12b';
@@ -1570,7 +1637,8 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents
       };
-      const geminiResult = await callGeminiWithFallback(cleanFastKey, payload);
+      const preferredGemini = GEMINI_PROVIDER_MODELS[state.fastProvider] || 'gemini-4-hydrogen';
+      const geminiResult = await callGeminiWithFallback(cleanFastKey, payload, preferredGemini);
       modelTag = `gemini/${geminiResult.model}`;
       replyText = geminiResult.text || 'No response.';
     } else {
@@ -2169,11 +2237,11 @@ on:
         required: true
         type: choice
         options:
-          - opencode/deepseek-v4.1-flash-free
           - opencode/nemotron-3.5-super-vl-free
-          - opencode/mimo-v2.6-flash-free
           - opencode/flint-40b-free
-        default: opencode/deepseek-v4.1-flash-free
+          - opencode/mimo-v2.6-flash-free
+          - opencode/hy4-flash-free
+        default: opencode/nemotron-3.5-super-vl-free
 
 concurrency:
   group: gaeo-\${{ github.event.issue.number || github.event_name }}
@@ -2480,6 +2548,133 @@ els.previewGoBtn.addEventListener('click', () => {
   }
 });
 window.addEventListener('resize', applyPreviewScale);
+
+// ---------- Models Guide & Picker + GitHub Email Notification Mute ----------
+
+function renderModelsGuide() {
+  if (!els.modelsCatalogBody) return;
+  const activeAgent = state.model;
+  const activeFast = state.fastProvider === 'gemini' ? 'gemini-4-hydrogen' : state.fastProvider;
+
+  els.modelsCatalogBody.innerHTML = MODEL_GUIDE_CATALOG.map((section) => `
+    <div>
+      <div class="models-section-head">${escapeHtml(section.group)}</div>
+      <div class="models-grid">
+        ${section.items.map((m) => {
+          const isActive = m.kind === 'agent' ? activeAgent === m.id : activeFast === m.id;
+          const modeTag = m.kind === 'agent' ? 'Agent Mode' : 'Ask / Plan';
+          return `
+            <div class="model-guide-card ${isActive ? 'active-model' : ''}">
+              <div class="model-card-top">
+                <span class="model-card-name">${escapeHtml(m.name)}</span>
+                <span class="model-tier-pill ${m.tierCls}">${escapeHtml(m.tier)}</span>
+              </div>
+              <div class="model-card-desc">${escapeHtml(m.desc)}</div>
+              <div class="model-card-foot">
+                <span class="model-card-mode">${modeTag}</span>
+                <button type="button" class="${isActive ? 'secondary-btn' : 'primary-btn'} compact pick-guide-model-btn" data-m-kind="${m.kind}" data-m-id="${escapeHtml(m.id)}">
+                  ${isActive ? 'Selected' : 'Use'}
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `).join('');
+
+  els.modelsCatalogBody.querySelectorAll('.pick-guide-model-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const kind = btn.dataset.mKind;
+      const id = btn.dataset.mId;
+      if (kind === 'agent') {
+        state.model = id;
+        localStorage.setItem(STORAGE_KEYS.model, id);
+        if (els.modelSelect) els.modelSelect.value = id;
+        state.mode = 'agent';
+        localStorage.setItem(STORAGE_KEYS.mode, 'agent');
+      } else {
+        state.fastProvider = id;
+        localStorage.setItem(STORAGE_KEYS.fastProvider, id);
+        if (els.fastProviderSelect) els.fastProviderSelect.value = id;
+        if (state.mode === 'agent') {
+          state.mode = 'ask';
+          localStorage.setItem(STORAGE_KEYS.mode, 'ask');
+        }
+      }
+      updateModeUi();
+      updatePlaceholder();
+      renderModelsGuide();
+      setTimeout(closeModelsModal, 220);
+    });
+  });
+}
+
+function openModelsModal() {
+  renderModelsGuide();
+  els.modelsModal?.classList.remove('hidden');
+}
+
+function closeModelsModal() {
+  els.modelsModal?.classList.add('hidden');
+}
+
+async function muteGitHubRepoEmails({ silent = false } = {}) {
+  if (!state.token || !navigator.onLine) {
+    if (!silent) {
+      els.settingsStatus.textContent = 'Connect GitHub first to mute repo email notifications.';
+      els.settingsStatus.className = 'settings-status err';
+    }
+    return;
+  }
+  const reposToMute = [...new Set([...state.repos, state.syncRepo].filter(Boolean))];
+  let muted = 0;
+  for (const repo of reposToMute) {
+    try {
+      await ghFetch(`/repos/${repo}/subscription`, {
+        method: 'PUT',
+        body: JSON.stringify({ subscribed: false, ignored: true })
+      });
+      muted++;
+    } catch { /* token may not have notifications scope */ }
+  }
+  if (!silent && els.settingsStatus) {
+    if (muted > 0) {
+      els.settingsStatus.textContent = `Muted GitHub email notifications on ${muted} repo(s).`;
+      els.settingsStatus.className = 'settings-status ok';
+    } else {
+      els.settingsStatus.textContent = 'Tap GitHub Settings next to this button to uncheck Email notifications (token needs notifications scope).';
+      els.settingsStatus.className = 'settings-status err';
+    }
+  }
+}
+
+els.openModelsBtn?.addEventListener('click', openModelsModal);
+els.closeModelsBtn?.addEventListener('click', closeModelsModal);
+els.modelsModal?.addEventListener('click', (e) => {
+  if (e.target === els.modelsModal) closeModelsModal();
+});
+els.muteEmailsBtn?.addEventListener('click', () => muteGitHubRepoEmails({ silent: false }));
+
+// One-time migration off DeepSeek default to Nemotron 3.5 Super
+if (!localStorage.getItem('devconsole_migrated_model_v3')) {
+  if (state.model === 'opencode/deepseek-v4.1-flash-free') {
+    state.model = 'opencode/nemotron-3.5-super-vl-free';
+    localStorage.setItem(STORAGE_KEYS.model, state.model);
+    if (els.modelSelect) els.modelSelect.value = state.model;
+  }
+  if (state.fastProvider === 'gemini') {
+    state.fastProvider = 'gemini-4-hydrogen';
+    localStorage.setItem(STORAGE_KEYS.fastProvider, state.fastProvider);
+  }
+  localStorage.setItem('devconsole_migrated_model_v3', '1');
+}
+
+// Auto-mute repo email notifications once when connected so GAEO chats stop spamming Gmail
+if (state.token && navigator.onLine && !localStorage.getItem('devconsole_muted_emails_v1')) {
+  localStorage.setItem('devconsole_muted_emails_v1', '1');
+  muteGitHubRepoEmails({ silent: true });
+}
 
 // Ensure all default projects (Klaro, GITutor, GAEO App) exist in Direct Line
 if (!localStorage.getItem('devconsole_migrated_defaults_v2')) {

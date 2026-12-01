@@ -88,17 +88,14 @@ async def chat(req: ChatRequest, authorization: Optional[str] = Header(default=N
         else "You are GAEO, Ricksmer's personal AI assistant. Answer concisely and honestly."
     )
 
-    # Support both Google AI Studio (AIza...) and Vertex AI Express Mode (AQ....) keys
+    # Use Gemini API by default (works for both AIza... and Gemini-scoped AQ.... keys);
+    # only enable Vertex AI mode if USE_VERTEX=1 is explicitly set.
     gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if gemini_key.startswith("AQ."):
+    use_vertex = os.environ.get("USE_VERTEX", "").strip() == "1"
+    if gemini_key:
         config = LocalAgentConfig(
             api_key=gemini_key,
-            vertex=True,
-            system_instructions=system_instructions,
-        )
-    elif gemini_key:
-        config = LocalAgentConfig(
-            api_key=gemini_key,
+            vertex=use_vertex,
             system_instructions=system_instructions,
         )
     else:

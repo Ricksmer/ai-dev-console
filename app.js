@@ -39,6 +39,15 @@ const DEFAULT_PREVIEW_URLS = {
   'Ricksmer/ai-dev-console': 'https://ricksmer.github.io/ai-dev-console/'
 };
 const DEFAULT_SYNC_REPO = 'Ricksmer/gitutor-agent';
+const SELF_DEV_REPO = 'Ricksmer/ai-dev-console';
+
+function isSelfDevRepo(repo) {
+  return String(repo || '').toLowerCase() === SELF_DEV_REPO.toLowerCase();
+}
+
+function isSelfDevMode() {
+  return String(state.activeContact || '').toLowerCase() === `manager:${SELF_DEV_REPO}`.toLowerCase();
+}
 
 const MODEL_LABELS = {
   'google/gemini-4-neon': 'Gemini 4 Neon',
@@ -178,7 +187,8 @@ const ICONS = {
   up: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>',
   down: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>',
   zap: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>',
-  close: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>'
+  close: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>',
+  selfDev: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>'
 };
 
 function normalizeMode(raw) {
@@ -878,10 +888,15 @@ function updateModeUi() {
     }
   }
 
-  els.emptyHeading.textContent = contact.name;
-  els.emptySubtext.innerHTML = contact.allProjects
-    ? 'Your personal assistant across every project &amp; floor. <strong>Ask</strong> for quick answers, <strong>Plan</strong> before building, or use <strong>Agent</strong> to execute.'
-    : `Dedicated manager for <strong>${escapeHtml(projectDisplayName(contact.repo))}</strong>. <strong>Ask</strong> questions, <strong>Plan</strong> tasks, or switch to <strong>Agent</strong> to edit code and open Pull Requests.`;
+  const selfDev = isSelfDevMode();
+  document.body.classList.toggle('self-dev-mode', selfDev);
+
+  els.emptyHeading.textContent = selfDev ? 'GAEO App · Self-Dev' : contact.name;
+  els.emptySubtext.innerHTML = selfDev
+    ? 'Modifying the <strong>GAEO App itself</strong> (<code>ai-dev-console</code>) — isolated from your other repos and projects.'
+    : (contact.allProjects
+      ? 'Your personal assistant across every project &amp; floor. <strong>Ask</strong> for quick answers, <strong>Plan</strong> before building, or use <strong>Agent</strong> to execute.'
+      : `Dedicated manager for <strong>${escapeHtml(projectDisplayName(contact.repo))}</strong>. <strong>Ask</strong> questions, <strong>Plan</strong> tasks, or switch to <strong>Agent</strong> to edit code and open Pull Requests.`);
 
   // Keep the current open chat intact — never reset activeThread when toggling Ask / Plan / Agent
   state.fastMessages = loadJson(fastChatStorageKey(), []);
@@ -963,13 +978,15 @@ function getOrderedLeaders() {
       role: 'Personal Assistant · All Floors',
       isManager: false
     },
-    ...state.repos.map((repo) => ({
-      id: `manager:${repo}`,
-      name: `${projectDisplayName(repo)} Manager`,
-      role: `Floor Boss · ${repo.split('/')[1] || repo}`,
-      repo,
-      isManager: true
-    }))
+    ...state.repos
+      .filter((repo) => !isSelfDevRepo(repo))
+      .map((repo) => ({
+        id: `manager:${repo}`,
+        name: `${projectDisplayName(repo)} Manager`,
+        role: `Floor Boss · ${repo.split('/')[1] || repo}`,
+        repo,
+        isManager: true
+      }))
   ];
   const order = Array.isArray(state.directLineOrder) ? state.directLineOrder : [];
   if (!order.length) return base;
@@ -979,6 +996,25 @@ function getOrderedLeaders() {
     const ib = idxMap.has(b.id) ? idxMap.get(b.id) : 9999;
     return ia - ib;
   });
+}
+
+function switchDirectContact(next) {
+  state.activeContact = next;
+  localStorage.setItem(STORAGE_KEYS.activeContact, next);
+  if (next.startsWith('manager:')) {
+    const targetRepo = next.replace(/^manager:/, '');
+    if (targetRepo && targetRepo !== state.activeRepo) {
+      state.activeRepo = targetRepo;
+      localStorage.setItem(STORAGE_KEYS.activeRepo, targetRepo);
+      state.threads = [];
+    }
+  }
+  renderRepoSelect();
+  updatePreviewButton();
+  loadArtifacts();
+  pullSyncedArtifacts();
+  startNewChat();
+  loadThreads();
 }
 
 function moveDirectLine(id, delta) {
@@ -996,17 +1032,24 @@ function renderRepoSelect() {
   if (!state.repos.length) state.repos = [...DEFAULT_REPOS];
   if (!state.repos.includes(state.activeRepo)) state.activeRepo = state.repos[0];
 
-  // Validate activeContact still matches gaeo or one of the configured repos
-  if (state.activeContact !== 'gaeo') {
+  // Validate activeContact still matches gaeo, self-dev, or one of the configured repos
+  if (state.activeContact !== 'gaeo' && !isSelfDevMode()) {
     const r = state.activeContact.replace(/^manager:/, '');
     if (!state.repos.includes(r)) state.activeContact = 'gaeo';
   }
 
   const leaders = getOrderedLeaders();
+  const selfDevActive = isSelfDevMode();
 
   els.leaderList.innerHTML = leaders.map((l, idx) => {
     const active = state.activeContact === l.id ? 'active' : '';
     const cls = l.isManager ? 'manager-item' : 'gaeo-item';
+    const selfDevBtnHtml = l.id === 'gaeo' && !state.reorderDirectMode ? `
+      <button type="button" class="self-dev-btn ${selfDevActive ? 'active' : ''}" data-self-dev="1" title="Modify GAEO App itself (Self-Dev)" aria-label="Open GAEO App Self-Dev mode">
+        ${ICONS.selfDev}
+        <span class="self-dev-tag">DEV</span>
+      </button>
+    ` : '';
     const reorderHtml = state.reorderDirectMode ? `
       <div class="reorder-controls">
         <button type="button" class="reorder-btn" data-move-leader="${escapeHtml(l.id)}" data-delta="-1" ${idx === 0 ? 'disabled' : ''} title="Move up">${ICONS.up}</button>
@@ -1022,6 +1065,7 @@ function renderRepoSelect() {
             <div class="leader-role">${escapeHtml(l.role)}</div>
           </div>
         </button>
+        ${selfDevBtnHtml}
         ${reorderHtml}
       </div>
     `;
@@ -1031,24 +1075,13 @@ function renderRepoSelect() {
   els.reorderDirectLineBtn?.classList.toggle('active', state.reorderDirectMode);
 
   els.leaderList.querySelectorAll('.leader-item').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const next = btn.dataset.contact;
-      state.activeContact = next;
-      localStorage.setItem(STORAGE_KEYS.activeContact, next);
-      if (next.startsWith('manager:')) {
-        const targetRepo = next.replace(/^manager:/, '');
-        if (targetRepo && targetRepo !== state.activeRepo) {
-          state.activeRepo = targetRepo;
-          localStorage.setItem(STORAGE_KEYS.activeRepo, targetRepo);
-          state.threads = [];
-        }
-      }
-      renderRepoSelect();
-      updatePreviewButton();
-      loadArtifacts();
-      pullSyncedArtifacts();
-      startNewChat();
-      loadThreads();
+    btn.addEventListener('click', () => switchDirectContact(btn.dataset.contact));
+  });
+
+  els.leaderList.querySelectorAll('[data-self-dev]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      switchDirectContact(`manager:${SELF_DEV_REPO}`);
     });
   });
 

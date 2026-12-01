@@ -1263,6 +1263,74 @@ select.text-input {
 .leader-list.collapsed {
   display: none;
 }
+
+/* Unique GAEO App Self-Dev Button (next to main GAEO Direct Line) */
+.self-dev-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 48px;
+  min-width: 48px;
+  align-self: stretch;
+  border-radius: 12px;
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  background: linear-gradient(155deg, rgba(14, 24, 38, 0.92), rgba(10, 16, 28, 0.96));
+  color: #38bdf8;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s, border-color 0.14s, box-shadow 0.14s, background 0.14s;
+}
+.self-dev-btn:hover {
+  border-color: rgba(56, 189, 248, 0.72);
+  background: linear-gradient(155deg, rgba(20, 36, 56, 0.96), rgba(12, 22, 38, 0.98));
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.22);
+}
+.self-dev-btn.active {
+  border-color: #38bdf8;
+  background: linear-gradient(155deg, rgba(56, 189, 248, 0.24), rgba(99, 102, 241, 0.22));
+  color: #e0f2fe;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.34), inset 0 0 10px rgba(56, 189, 248, 0.18);
+}
+.self-dev-tag {
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1;
+}
+
+/* Distinct Techy Blueprint Background when Modifying the GAEO App Itself */
+body.self-dev-mode .main-shell,
+body.self-dev-mode .messages-stage {
+  background-color: #050912;
+  background-image:
+    radial-gradient(circle at 50% 18%, rgba(56, 189, 248, 0.14), transparent 52%),
+    radial-gradient(circle at 85% 82%, rgba(99, 102, 241, 0.12), transparent 48%),
+    linear-gradient(rgba(56, 189, 248, 0.065) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 189, 248, 0.065) 1px, transparent 1px),
+    radial-gradient(rgba(56, 189, 248, 0.18) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px, 18px 18px;
+}
+body.self-dev-mode .topbar {
+  background: rgba(6, 12, 24, 0.92);
+  border-bottom-color: rgba(56, 189, 248, 0.28);
+}
+body.self-dev-mode .chat-title {
+  color: #7dd3fc;
+}
+body.self-dev-mode .composer-wrap {
+  background: linear-gradient(180deg, rgba(5, 9, 18, 0.82) 0%, rgba(5, 9, 18, 0.98) 38%);
+  border-top-color: rgba(56, 189, 248, 0.26);
+}
+body.self-dev-mode .composer-form:focus-within {
+  border-color: rgba(56, 189, 248, 0.72);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.14);
+}
+body.self-dev-mode .mode-btn.active svg {
+  color: #38bdf8;
+}
 .reorder-controls {
   display: inline-flex;
   align-items: center;

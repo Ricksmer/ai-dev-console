@@ -840,7 +840,14 @@ a:hover { text-decoration: underline; }
 }
 .control-pill.flex-pill { flex: 1; max-width: 260px; }
 .pill-select {
-  background: transparent;
+  appearance: none;
+  -webkit-appearance: none;
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 2px center;
+  background-size: 14px 14px;
+  padding-right: 22px;
   color: var(--text);
   border: none;
   font-size: 13px;
@@ -852,6 +859,16 @@ a:hover { text-decoration: underline; }
   cursor: pointer;
 }
 .pill-select option { background: var(--surface); color: var(--text); }
+select.text-input {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 14px 14px;
+  padding-right: 34px;
+  cursor: pointer;
+}
 
 .composer-form {
   max-width: 760px;
@@ -1215,20 +1232,23 @@ a:hover { text-decoration: underline; }
 .section-collapse-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   border: none;
   background: transparent;
   padding: 2px 0;
-  color: var(--muted);
+  color: var(--text);
   cursor: pointer;
   font-family: inherit;
 }
-.section-collapse-btn:hover { color: var(--text); }
+.section-collapse-btn:hover { color: #ffffff; }
 .section-chevron {
+  color: #ffffff;
+  stroke: #ffffff;
   transition: transform 0.16s ease;
-}
-.section-chevron.open {
   transform: rotate(90deg);
+}
+.section-collapse-btn.collapsed .section-chevron {
+  transform: rotate(0deg);
 }
 .section-head-actions {
   display: inline-flex;

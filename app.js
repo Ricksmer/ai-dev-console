@@ -1379,7 +1379,60 @@ function editLatestUserPrompt(msgId, cleanText) {
   els.promptInput.focus();
 }
 
-function renderMessages() {
+let activeRevealRaf = null;
+
+function stopTypingReveal() {
+  if (activeRevealRaf) {
+    cancelAnimationFrame(activeRevealRaf);
+    activeRevealRaf = null;
+  }
+}
+
+function animateMessageReveal(msgId, fullCleanText) {
+  stopTypingReveal();
+  const article = els.messagesList.querySelector(`article[data-msg-id="${CSS.escape(String(msgId))}"]`);
+  if (!article) return;
+  const mdBox = article.querySelector('.msg-md-content');
+  if (!mdBox) return;
+
+  // Scroll gently so the START of the new assistant reply is right in view (never slam to the bottom!)
+  requestAnimationFrame(() => {
+    article.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  const tokens = String(fullCleanText || '').split(/(\s+)/);
+  if (tokens.length <= 8) return;
+
+  // Reveal smoothly over ~0.9s–2.2s depending on length
+  const step = Math.max(2, Math.ceil(tokens.length / 75));
+  let cursor = 0;
+
+  const tick = () => {
+    cursor = Math.min(tokens.length, cursor + step);
+    const partial = tokens.slice(0, cursor).join('');
+    if (cursor < tokens.length) {
+      mdBox.innerHTML = renderMarkdown(partial) + '<span class="typing-caret" aria-hidden="true"></span>';
+      activeRevealRaf = requestAnimationFrame(tick);
+    } else {
+      activeRevealRaf = null;
+      mdBox.innerHTML = renderMarkdown(fullCleanText);
+      mdBox.querySelectorAll('.copy-code-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(decodeURIComponent(btn.dataset.copy));
+            btn.innerHTML = `${ICONS.check}<span>Copied</span>`;
+            setTimeout(() => { btn.innerHTML = `${ICONS.copy}<span>Copy</span>`; }, 1500);
+          } catch { /* noop */ }
+        });
+      });
+    }
+  };
+
+  mdBox.innerHTML = '<span class="typing-caret" aria-hidden="true"></span>';
+  activeRevealRaf = requestAnimationFrame(tick);
+}
+
+function renderMessages(opts = {}) {
   const all = getUnifiedMessages();
   gaeoBuddy.setChatActive(all.length > 0);
   els.copyChatBtn?.classList.toggle('hidden', all.length === 0);
@@ -1449,21 +1502,25 @@ function renderMessages() {
       : '';
 
     return `
-      <article class="msg ${m.role} ${m.queued ? 'queued' : ''}">
+      <article class="msg ${m.role} ${m.queued ? 'queued' : ''}" data-msg-id="${escapeHtml(m.id)}">
         <div class="msg-meta">
-          <span>${escapeHtml(senderName)}</span>
-          ${m.isPlan ? '<span class="model-chip">Plan</span>' : ''}
-          ${m.isAsk ? '<span class="model-chip">Ask</span>' : ''}
-          ${modelLabel ? `<span class="model-chip">${escapeHtml(modelLabel)}</span>` : ''}
-          <span>${m.queued ? 'Queued offline' : timeStr}</span>
-          <span class="msg-actions">
-            <button type="button" class="msg-act-btn copy-msg-btn" data-copy-msg="${encodeURIComponent(clean)}" title="Copy message">${ICONS.copy}</button>
-            ${isLatestUser ? `<button type="button" class="msg-act-btn edit-latest-btn" data-edit-id="${escapeHtml(m.id)}" data-edit-text="${encodeURIComponent(clean)}" title="Edit & resend">${ICONS.edit}</button>` : ''}
-          </span>
+          <div class="msg-meta-left">
+            <span class="msg-sender" title="${escapeHtml(senderName)}">${escapeHtml(senderName)}</span>
+            ${m.isPlan ? '<span class="model-chip mode-pill">Plan</span>' : ''}
+            ${m.isAsk ? '<span class="model-chip mode-pill">Ask</span>' : ''}
+            ${modelLabel ? `<span class="model-chip" title="${escapeHtml(modelLabel)}">${escapeHtml(modelLabel)}</span>` : ''}
+          </div>
+          <div class="msg-meta-right">
+            <span class="msg-time">${m.queued ? 'Queued' : timeStr}</span>
+            <span class="msg-actions">
+              <button type="button" class="msg-act-btn copy-msg-btn" data-copy-msg="${encodeURIComponent(clean)}" title="Copy message">${ICONS.copy}</button>
+              ${isLatestUser ? `<button type="button" class="msg-act-btn edit-latest-btn" data-edit-id="${escapeHtml(m.id)}" data-edit-text="${encodeURIComponent(clean)}" title="Edit & resend">${ICONS.edit}</button>` : ''}
+            </span>
+          </div>
         </div>
         <div class="msg-bubble">
           ${attHtml}
-          ${renderMarkdown(clean)}
+          <div class="msg-md-content">${renderMarkdown(clean)}</div>
           ${prPlaceholders}
           ${previewCards}
           ${repoActionCards}
@@ -1562,7 +1619,21 @@ function renderMessages() {
     });
   });
 
-  els.messagesPane.scrollTop = els.messagesPane.scrollHeight;
+  if (opts.animateMsgId) {
+    const targetMsg = all.find((x) => String(x.id) === String(opts.animateMsgId));
+    if (targetMsg) {
+      animateMessageReveal(targetMsg.id, stripInternalTags(targetMsg.body));
+      return;
+    }
+  }
+
+  // Smart scroll: if the latest message is a long assistant reply, show its top; otherwise scroll to bottom
+  const lastArticle = els.messagesList.lastElementChild;
+  if (lastArticle && lastArticle.classList.contains('assistant') && lastArticle.offsetHeight > els.messagesPane.clientHeight * 0.65) {
+    lastArticle.scrollIntoView({ behavior: 'auto', block: 'start' });
+  } else {
+    els.messagesPane.scrollTop = els.messagesPane.scrollHeight;
+  }
 }
 
 async function hydratePrCard(card, repo, prNumber) {
@@ -1668,6 +1739,7 @@ function setGenerating(active) {
 }
 
 function stopOngoingPrompt({ keepQueue = true } = {}) {
+  stopTypingReveal();
   if (state.activeAbort) {
     try { state.activeAbort.abort(); } catch { /* noop */ }
     state.activeAbort = null;
@@ -2076,8 +2148,9 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
     };
     state.fastMessages.push(userMsg);
     const offlineReply = runOfflineDirectReply(trimmed, isPlan, contact);
+    const replyId = 'fa-' + (Date.now() + 1);
     state.fastMessages.push({
-      id: 'fa-' + (Date.now() + 1),
+      id: replyId,
       role: 'assistant',
       senderRole: contact.name,
       model: 'offline/local-search',
@@ -2087,7 +2160,7 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
       created_at: new Date().toISOString()
     });
     saveJson(fastChatStorageKey(), state.fastMessages);
-    renderMessages();
+    renderMessages({ animateMsgId: replyId });
     drainPromptQueue();
     return;
   }
@@ -2249,8 +2322,9 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
       replyText = data.choices?.[0]?.message?.content || 'No response.';
     }
 
+    const replyId = 'fa-' + Date.now();
     state.fastMessages.push({
-      id: 'fa-' + Date.now(),
+      id: replyId,
       role: 'assistant',
       senderRole: contact.name,
       model: modelTag,
@@ -2260,7 +2334,7 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
       created_at: new Date().toISOString()
     });
     saveJson(fastChatStorageKey(), state.fastMessages);
-    renderMessages();
+    renderMessages({ animateMsgId: replyId });
   } catch (err) {
     if (err?.name === 'AbortError') {
       wasAborted = true;

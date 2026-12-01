@@ -88,20 +88,30 @@ async def chat(req: ChatRequest, authorization: Optional[str] = Header(default=N
         else "You are GAEO, Ricksmer's personal AI assistant. Answer concisely and honestly."
     )
 
-    # Use Gemini API by default (works for both AIza... and Gemini-scoped AQ.... keys);
-    # only enable Vertex AI mode if USE_VERTEX=1 is explicitly set.
+    # Supports:
+    # 1) Google Cloud Vertex AI via ADC (uses your $300 GCP Free Trial credits — set USE_VERTEX_ADC=1)
+    # 2) Direct Gemini API key (AIza... or funded AQ....)
+    use_vertex_adc = os.environ.get("USE_VERTEX_ADC", "").strip() == "1"
+    gcp_project = os.environ.get("GCP_PROJECT", "").strip()
+    gcp_location = os.environ.get("GCP_LOCATION", "us-central1").strip()
     gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    use_vertex = os.environ.get("USE_VERTEX", "").strip() == "1"
     env_model = os.environ.get("ANTIGRAVITY_MODEL", "").strip()
-    candidate_models = [m for m in [env_model, "gemini-3.5-flash-lite", "gemini-4-hydrogen", "gemini-3.1-flash-lite"] if m]
+    candidate_models = [m for m in [env_model, "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-4-hydrogen"] if m]
 
     last_err = None
     for model_name in candidate_models:
-        if gemini_key:
+        if use_vertex_adc and gcp_project:
+            config = LocalAgentConfig(
+                model=model_name,
+                vertex=True,
+                project=gcp_project,
+                location=gcp_location,
+                system_instructions=system_instructions,
+            )
+        elif gemini_key:
             config = LocalAgentConfig(
                 model=model_name,
                 api_key=gemini_key,
-                vertex=use_vertex,
                 system_instructions=system_instructions,
             )
         else:

@@ -5,16 +5,16 @@ import {
   decryptBinaryBytes,
   bytesToBase64,
   base64ToBytes
-} from './vaultCrypto.js?v=40';
+} from './vaultCrypto.js?v=46';
 import {
   ALLOWED_ARTIFACT_EXTS,
   fileExt,
   isAllowedArtifactFile,
   buildArtifactFromFile
-} from './mediaHelper.js?v=40';
-import { saveFileBlob, getFileBlob, deleteFileBlob, clearFileBlobs } from './fileStore.js?v=40';
-import { renderActualFile } from './fileViewer.js?v=40';
-import { enforceOwnerGate } from './authGate.js?v=40';
+} from './mediaHelper.js?v=46';
+import { saveFileBlob, getFileBlob, deleteFileBlob, clearFileBlobs } from './fileStore.js?v=46';
+import { renderActualFile } from './fileViewer.js?v=46';
+import { enforceOwnerGate } from './authGate.js?v=46';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
@@ -89,8 +89,12 @@ const els = {
   artWorkspaceName: document.getElementById('artWorkspaceName'),
   tabFilesBtn: document.getElementById('tabFilesBtn'),
   tabGraphBtn: document.getElementById('tabGraphBtn'),
+  cacheOfflineBtn: document.getElementById('cacheOfflineBtn'),
+  cacheOfflineLabel: document.getElementById('cacheOfflineLabel'),
   syncVaultBtn: document.getElementById('syncVaultBtn'),
   syncVaultLabel: document.getElementById('syncVaultLabel'),
+  autoOrgBtn: document.getElementById('autoOrgBtn'),
+  autoOrgLabel: document.getElementById('autoOrgLabel'),
   aiConnectBtn: document.getElementById('aiConnectBtn'),
   aiConnectLabel: document.getElementById('aiConnectLabel'),
   artStatusBar: document.getElementById('artStatusBar'),
@@ -176,7 +180,23 @@ const els = {
   nodeSidePanel: document.getElementById('nodeSidePanel'),
   nodeSidePanelBody: document.getElementById('nodeSidePanelBody'),
   closeSidePanelBtn: document.getElementById('closeSidePanelBtn'),
-  sidePanelBackdrop: document.getElementById('sidePanelBackdrop')
+  sidePanelBackdrop: document.getElementById('sidePanelBackdrop'),
+  offlineLoadModal: document.getElementById('offlineLoadModal'),
+  offlineLoadTitle: document.getElementById('offlineLoadTitle'),
+  offlineLoadSub: document.getElementById('offlineLoadSub'),
+  offlineProgressFill: document.getElementById('offlineProgressFill'),
+  offlineCurrentFile: document.getElementById('offlineCurrentFile'),
+  offlinePercentText: document.getElementById('offlinePercentText'),
+  offlineLoadSummary: document.getElementById('offlineLoadSummary'),
+  closeOfflineLoadBtn: document.getElementById('closeOfflineLoadBtn'),
+  cancelOfflineLoadBtn: document.getElementById('cancelOfflineLoadBtn'),
+  doneOfflineLoadBtn: document.getElementById('doneOfflineLoadBtn'),
+  orgPreviewModal: document.getElementById('orgPreviewModal'),
+  orgPreviewStats: document.getElementById('orgPreviewStats'),
+  orgPreviewBody: document.getElementById('orgPreviewBody'),
+  closeOrgPreviewBtn: document.getElementById('closeOrgPreviewBtn'),
+  cancelOrgPreviewBtn: document.getElementById('cancelOrgPreviewBtn'),
+  confirmOrgPreviewBtn: document.getElementById('confirmOrgPreviewBtn')
 };
 
 function loadJson(key, fallback) {
@@ -2923,6 +2943,463 @@ els.deleteNodeBtn.addEventListener('click', () => {
   closeInspector();
   renderAll();
 });
+
+// ---------- Offline Preload All (Download & Cache Every Artifact + Viewers) ----------
+
+const OFFLINE_VIEWER_LIBS = [
+  'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',
+  'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js',
+  'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',
+  'https://cdn.jsdelivr.net/npm/docx-preview@0.1.15/dist/docx-preview.js',
+  'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'
+];
+
+let offlineLoadCancelled = false;
+let offlineLoadRunning = false;
+
+function closeOfflineLoadModal() {
+  if (offlineLoadRunning) offlineLoadCancelled = true;
+  els.offlineLoadModal?.classList.add('hidden');
+}
+
+async function runOfflinePreloadAll() {
+  if (!state.artifacts.length) {
+    showStatus('No artifacts in this workspace to load offline.');
+    return;
+  }
+  offlineLoadCancelled = false;
+  offlineLoadRunning = true;
+
+  els.offlineLoadTitle.textContent = 'Loading Artifacts for Offline';
+  els.offlineLoadSub.textContent = navigator.onLine
+    ? 'Downloading all files and document viewers to this device for 100% offline access...'
+    : 'You are currently offline — checking which files are already cached on this device...';
+  els.offlineProgressFill.style.width = '0%';
+  els.offlineCurrentFile.textContent = 'Preparing viewers...';
+  els.offlinePercentText.textContent = '0%';
+  els.offlineLoadSummary.classList.add('hidden');
+  els.offlineLoadSummary.textContent = '';
+  els.cancelOfflineLoadBtn.classList.remove('hidden');
+  els.doneOfflineLoadBtn.classList.add('hidden');
+  els.offlineLoadModal.classList.remove('hidden');
+
+  const totalSteps = state.artifacts.length + (navigator.onLine ? 1 : 0);
+  let doneSteps = 0;
+  const updateProgress = (label) => {
+    const pct = totalSteps > 0 ? Math.min(100, Math.round((doneSteps / totalSteps) * 100)) : 100;
+    els.offlineProgressFill.style.width = `${pct}%`;
+    els.offlinePercentText.textContent = `${pct}%`;
+    els.offlineCurrentFile.textContent = label;
+  };
+
+  // Step 1: Pre-cache PDF/DOCX/PPTX/XLSX viewer libraries so documents render with zero internet
+  if (navigator.onLine && 'caches' in window) {
+    updateProgress('Caching PDF, Word, Slides & Excel viewers...');
+    try {
+      const libCache = await caches.open('gaeo-offline-libs-v1');
+      await Promise.all(
+        OFFLINE_VIEWER_LIBS.map(async (url) => {
+          const hit = await libCache.match(url);
+          if (!hit) {
+            const res = await fetch(url, { mode: 'cors' }).catch(() => null);
+            if (res && res.ok) await libCache.put(url, res.clone());
+          }
+        })
+      );
+    } catch { /* non-fatal */ }
+    doneSteps++;
+    updateProgress('Viewers cached');
+  }
+
+  // Step 2: Check / download every artifact binary into IndexedDB
+  let alreadyCached = 0;
+  let downloaded = 0;
+  let textOnly = 0;
+  let unavailable = 0;
+
+  for (let i = 0; i < state.artifacts.length; i++) {
+    if (offlineLoadCancelled) break;
+    const item = state.artifacts[i];
+    updateProgress(`${i + 1}/${state.artifacts.length}: ${item.name}`);
+
+    const stored = await getFileBlob(item.id).catch(() => null);
+    if (stored?.blob) {
+      alreadyCached++;
+    } else if (!item.remoteFilePath && !item.mediaDataUrl && item.content) {
+      // Pure text note — already stored in localStorage
+      textOnly++;
+    } else if (navigator.onLine) {
+      const blob = await ensureArtifactBlob(item).catch(() => null);
+      if (blob) downloaded++;
+      else if (item.mediaDataUrl || item.content) textOnly++;
+      else unavailable++;
+    } else {
+      if (item.mediaDataUrl || item.content) textOnly++;
+      else unavailable++;
+    }
+
+    doneSteps++;
+    updateProgress(`${i + 1}/${state.artifacts.length}: ${item.name}`);
+  }
+
+  offlineLoadRunning = false;
+  els.cancelOfflineLoadBtn.classList.add('hidden');
+  els.doneOfflineLoadBtn.classList.remove('hidden');
+
+  if (offlineLoadCancelled) {
+    els.offlineLoadTitle.textContent = 'Offline Load Cancelled';
+    els.offlineLoadSummary.textContent = `Saved ${downloaded} new file(s) before cancelling (${alreadyCached + textOnly} already ready offline).`;
+  } else {
+    els.offlineLoadTitle.textContent = 'Ready for Offline';
+    els.offlineProgressFill.style.width = '100%';
+    els.offlinePercentText.textContent = '100%';
+    els.offlineCurrentFile.textContent = 'All files processed';
+    const readyCount = downloaded + alreadyCached + textOnly;
+    const parts = [];
+    if (downloaded) parts.push(`${downloaded} downloaded`);
+    if (alreadyCached) parts.push(`${alreadyCached} already cached`);
+    if (textOnly) parts.push(`${textOnly} notes/inline ready`);
+    if (unavailable) parts.push(`${unavailable} need PC sync first`);
+    els.offlineLoadSummary.textContent = `${readyCount} of ${state.artifacts.length} artifact(s) ready to open offline (${parts.join(' · ')}).`;
+  }
+  els.offlineLoadSummary.classList.remove('hidden');
+}
+
+els.cacheOfflineBtn?.addEventListener('click', runOfflinePreloadAll);
+els.closeOfflineLoadBtn?.addEventListener('click', closeOfflineLoadModal);
+els.cancelOfflineLoadBtn?.addEventListener('click', closeOfflineLoadModal);
+els.doneOfflineLoadBtn?.addEventListener('click', closeOfflineLoadModal);
+
+// ---------- Auto-Organize (Auto Folders + Naming + Branching + Confirmation Summary) ----------
+
+let pendingOrgPlan = null;
+
+const ORG_STOP_WORDS = new Set([
+  'the', 'and', 'for', 'with', 'from', 'that', 'this', 'your', 'about', 'into', 'file', 'files',
+  'doc', 'docs', 'pdf', 'pptx', 'docx', 'xlsx', 'png', 'jpg', 'jpeg', 'webp', 'mp4', 'final',
+  'copy', 'new', 'draft', 'version', 'rev', 'img', 'image', 'screenshot', 'screen', 'chat', 'uploads'
+]);
+
+function titleCaseWord(w) {
+  if (!w) return '';
+  if (/^[A-Z0-9]{2,5}$/.test(w)) return w;
+  return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+}
+
+function tokenizeArtifactForOrg(a) {
+  const raw = `${a.name || ''} ${(a.content || '').slice(0, 320)}`;
+  return raw
+    .replace(/\.[a-z0-9]{1,5}\b/gi, ' ')
+    .replace(/[^a-zA-Z0-9\s-]/g, ' ')
+    .split(/[\s-]+/)
+    .map((w) => w.trim())
+    .filter((w) => w.length >= 3 && !ORG_STOP_WORDS.has(w.toLowerCase()) && !/^\d+$/.test(w));
+}
+
+function fallbackCategoryFolder(a) {
+  const ext = fileExt(a.name || '');
+  if (a.mediaType === 'image' || a.mediaType === 'svg' || a.mediaType === 'video' || ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'mp4', 'webm', 'mov'].includes(ext)) {
+    return 'Visual Media';
+  }
+  if (['ppt', 'pptx'].includes(ext)) return 'Presentations';
+  if (['xls', 'xlsx', 'csv', 'tsv'].includes(ext)) return 'Data & Sheets';
+  if (['pdf', 'doc', 'docx', 'rtf'].includes(ext)) return 'Documents';
+  return 'Notes & Specs';
+}
+
+function buildLocalOrgPlan() {
+  const items = state.artifacts;
+  const docFreq = new Map();
+  const itemTokens = new Map();
+
+  for (const a of items) {
+    const uniq = [...new Set(tokenizeArtifactForOrg(a).map((t) => t.toLowerCase()))];
+    itemTokens.set(a.id, uniq);
+    for (const t of uniq) docFreq.set(t, (docFreq.get(t) || 0) + 1);
+  }
+
+  // Group files that share a specific topic keyword (appears in 2..60% of files)
+  const assignments = new Map();
+  const topicBuckets = new Map();
+
+  for (const a of items) {
+    const tokens = itemTokens.get(a.id) || [];
+    let bestTopic = null;
+    let bestScore = 0;
+    for (const t of tokens) {
+      const df = docFreq.get(t) || 0;
+      if (df >= 2 && df <= Math.max(2, Math.ceil(items.length * 0.65))) {
+        const inName = (a.name || '').toLowerCase().includes(t) ? 3 : 1;
+        const score = df * inName + (t.length >= 5 ? 1 : 0);
+        if (score > bestScore) {
+          bestScore = score;
+          bestTopic = t;
+        }
+      }
+    }
+    const folderName = bestTopic ? `${titleCaseWord(bestTopic)} Hub` : fallbackCategoryFolder(a);
+    assignments.set(a.id, folderName);
+    if (!topicBuckets.has(folderName)) topicBuckets.set(folderName, []);
+    topicBuckets.get(folderName).push(a);
+  }
+
+  // Build smart branches: link hub file inside each folder to its siblings + cross-folder keyword matches
+  const existingKeys = new Set(state.edges.map((e) => `${e.from}|${e.to}`));
+  const branches = [];
+  const addBranch = (from, to, label) => {
+    if (!from || !to || from === to) return;
+    const k1 = `${from}|${to}`;
+    const k2 = `${to}|${from}`;
+    if (existingKeys.has(k1) || existingKeys.has(k2)) return;
+    existingKeys.add(k1);
+    branches.push({ from, to, label });
+  };
+
+  for (const [folderName, list] of topicBuckets.entries()) {
+    if (list.length < 2) continue;
+    // Hub = richest content or PDF/DOCX/PPTX spec
+    const sorted = [...list].sort((x, y) => (y.content?.length || 0) - (x.content?.length || 0));
+    const hub = sorted[0];
+    for (let i = 1; i < sorted.length; i++) {
+      const child = sorted[i];
+      const ext = fileExt(child.name || '');
+      const label = ['ppt', 'pptx'].includes(ext)
+        ? 'slides for'
+        : (['xls', 'xlsx', 'csv'].includes(ext)
+          ? 'data for'
+          : (child.mediaType === 'image' || child.mediaType === 'video' ? 'visual for' : `in ${folderName.replace(/\s+Hub$/, '')}`));
+      addBranch(hub.id, child.id, label);
+    }
+  }
+
+  return { assignments, branches, source: 'Smart Local Organizer' };
+}
+
+async function buildAiOrgPlan() {
+  const cleanKey = String(state.fastKey || '').trim().replace(/^["']|["']$/g, '');
+  if (!navigator.onLine || !cleanKey || /^(ghp_|github_pat_)/i.test(cleanKey)) return null;
+
+  const manifest = state.artifacts.map((a) => ({
+    id: a.id,
+    name: a.name,
+    folder: a.folder || 'General',
+    type: a.mediaType || fileExt(a.name || '') || 'note',
+    snippet: String(a.content || '').replace(/\s+/g, ' ').trim().slice(0, 140)
+  }));
+
+  const prompt = `Organize these workspace artifacts into clean, logical, auto-named folders (2 to 6 folders max) and propose helpful graph branches/connections between related files.
+Return STRICT JSON ONLY (no markdown fences) in this exact format:
+{"assignments":[{"id":"...","folder":"Clean Folder Name"}],"branches":[{"from":"id1","to":"id2","label":"2-3 word relation"}]}
+
+Artifacts:
+${JSON.stringify(manifest)}`;
+
+  let rawText = '';
+  if (cleanKey.startsWith('AIza')) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(cleanKey)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.2, responseMimeType: 'application/json' }
+      })
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    rawText = data.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
+  } else if (cleanKey.startsWith('gsk_')) {
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cleanKey}` },
+      body: JSON.stringify({
+        model: 'llama-3.3-70b-versatile',
+        temperature: 0.2,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    rawText = data.choices?.[0]?.message?.content || '';
+  } else {
+    return null;
+  }
+
+  const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) return null;
+  const parsed = JSON.parse(jsonMatch[0]);
+  const validIds = new Set(state.artifacts.map((a) => a.id));
+  const assignments = new Map();
+  for (const row of (parsed.assignments || [])) {
+    if (validIds.has(row.id) && typeof row.folder === 'string' && row.folder.trim()) {
+      assignments.set(row.id, row.folder.trim().slice(0, 32));
+    }
+  }
+  for (const a of state.artifacts) {
+    if (!assignments.has(a.id)) assignments.set(a.id, a.folder || fallbackCategoryFolder(a));
+  }
+
+  const existingKeys = new Set(state.edges.map((e) => `${e.from}|${e.to}`));
+  const branches = [];
+  for (const b of (parsed.branches || [])) {
+    if (!validIds.has(b.from) || !validIds.has(b.to) || b.from === b.to) continue;
+    const k1 = `${b.from}|${b.to}`;
+    const k2 = `${b.to}|${b.from}`;
+    if (existingKeys.has(k1) || existingKeys.has(k2)) continue;
+    existingKeys.add(k1);
+    branches.push({ from: b.from, to: b.to, label: String(b.label || 'relates to').trim().slice(0, 28) });
+  }
+  return { assignments, branches, source: 'AI Auto-Organizer' };
+}
+
+function openOrgPreviewModal(plan) {
+  pendingOrgPlan = plan;
+  const byFolder = new Map();
+  let movedCount = 0;
+
+  for (const a of state.artifacts) {
+    const nextFolder = plan.assignments.get(a.id) || a.folder || 'General';
+    const prevFolder = a.folder || 'General';
+    const moved = nextFolder !== prevFolder;
+    if (moved) movedCount++;
+    if (!byFolder.has(nextFolder)) byFolder.set(nextFolder, []);
+    byFolder.get(nextFolder).push({ artifact: a, prevFolder, nextFolder, moved });
+  }
+
+  const folderEntries = [...byFolder.entries()].sort((a, b) => b[1].length - a[1].length);
+  els.orgPreviewStats.textContent = `${plan.source} · ${state.artifacts.length} file(s) → ${folderEntries.length} folder(s) · ${movedCount} moved · ${plan.branches.length} new branch(es)`;
+
+  const byId = new Map(state.artifacts.map((a) => [a.id, a]));
+  const foldersHtml = folderEntries.map(([folderName, rows]) => `
+    <div class="org-folder-card">
+      <div class="org-folder-head">
+        <span class="org-folder-name">${ICONS.folder}<span>${escapeHtml(folderName)}</span></span>
+        <span class="org-folder-count">${rows.length} file${rows.length === 1 ? '' : 's'}</span>
+      </div>
+      ${rows.map((r) => `
+        <div class="org-file-row">
+          <span class="org-file-name" title="${escapeHtml(r.artifact.name)}">${escapeHtml(r.artifact.name)}</span>
+          <span class="org-file-move ${r.moved ? 'moved' : ''}">${r.moved ? `${escapeHtml(r.prevFolder)} → ${escapeHtml(r.nextFolder)}` : 'Unchanged'}</span>
+        </div>
+      `).join('')}
+    </div>
+  `).join('');
+
+  const branchesHtml = plan.branches.length
+    ? `
+      <div>
+        <div class="org-section-title">Proposed New Branches (${plan.branches.length})</div>
+        <div class="org-branch-list">
+          ${plan.branches.slice(0, 24).map((b) => {
+            const a1 = byId.get(b.from);
+            const a2 = byId.get(b.to);
+            return `
+              <div class="org-branch-row">
+                <span>${escapeHtml(a1?.name || b.from)}</span>
+                <span class="org-branch-label">${escapeHtml(b.label)}</span>
+                <span>${escapeHtml(a2?.name || b.to)}</span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `
+    : `<div class="help-text">No additional branches needed — existing graph connections already cover these links.</div>`;
+
+  els.orgPreviewBody.innerHTML = `
+    <div>
+      <div class="org-section-title">Proposed Folder Structure (${folderEntries.length})</div>
+      <div style="display:flex;flex-direction:column;gap:8px;">${foldersHtml}</div>
+    </div>
+    ${branchesHtml}
+  `;
+  els.orgPreviewModal.classList.remove('hidden');
+}
+
+function closeOrgPreviewModal() {
+  pendingOrgPlan = null;
+  els.orgPreviewModal?.classList.add('hidden');
+}
+
+function applyOrgPlan() {
+  if (!pendingOrgPlan) return;
+  const plan = pendingOrgPlan;
+  closeOrgPreviewModal();
+
+  const newFolders = new Set(['General']);
+  for (const a of state.artifacts) {
+    const nextFolder = plan.assignments.get(a.id) || a.folder || 'General';
+    a.folder = nextFolder;
+    newFolders.add(nextFolder);
+  }
+  state.folders = [...newFolders];
+
+  for (const b of plan.branches) {
+    state.edges.push({
+      id: 'edge-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+      from: b.from,
+      to: b.to,
+      label: b.label || 'relates to'
+    });
+  }
+
+  // Group nodes cleanly by folder around the graph center so branches look structured
+  const groups = new Map();
+  for (const a of state.artifacts) {
+    const f = a.folder || 'General';
+    if (!groups.has(f)) groups.set(f, []);
+    groups.get(f).push(a);
+  }
+  const groupList = [...groups.values()];
+  const ringR = Math.max(240, groupList.length * 75);
+  groupList.forEach((nodes, gIdx) => {
+    const angle = (gIdx / Math.max(1, groupList.length)) * Math.PI * 2 - Math.PI / 2;
+    const cx = GRAPH_CX + Math.cos(angle) * ringR;
+    const cy = GRAPH_CY + Math.sin(angle) * ringR;
+    nodes.forEach((node, nIdx) => {
+      const subAngle = (nIdx / Math.max(1, nodes.length)) * Math.PI * 2;
+      const subR = nIdx === 0 ? 0 : Math.min(180, 95 + Math.floor(nIdx / 5) * 65);
+      node.x = Math.round(cx + Math.cos(subAngle) * subR);
+      node.y = Math.round(cy + Math.sin(subAngle) * subR);
+    });
+  });
+
+  saveAll();
+  renderAll();
+  centerViewportOnSphere();
+  wakePhysics(0.8);
+  showStatus(`Organized ${state.artifacts.length} file(s) into ${groups.size} folder(s) with ${plan.branches.length} new branch(es).`);
+  if (navigator.onLine && state.token && state.syncRepo) {
+    syncVaultWithGitHub('sync');
+  }
+}
+
+async function runAutoOrganize() {
+  if (state.artifacts.length < 2) {
+    showStatus('Add at least 2 artifacts to auto-organize into folders & branches.');
+    return;
+  }
+  els.autoOrgBtn.disabled = true;
+  if (els.autoOrgLabel) els.autoOrgLabel.textContent = 'Analyzing...';
+  showStatus('Analyzing artifacts to build folder & branch summary...', 0);
+  try {
+    let plan = null;
+    try {
+      plan = await buildAiOrgPlan();
+    } catch { /* fallback to local organizer */ }
+    if (!plan) plan = buildLocalOrgPlan();
+    els.artStatusBar.classList.add('hidden');
+    openOrgPreviewModal(plan);
+  } finally {
+    els.autoOrgBtn.disabled = false;
+    if (els.autoOrgLabel) els.autoOrgLabel.textContent = 'Organize';
+  }
+}
+
+els.autoOrgBtn?.addEventListener('click', runAutoOrganize);
+els.closeOrgPreviewBtn?.addEventListener('click', closeOrgPreviewModal);
+els.cancelOrgPreviewBtn?.addEventListener('click', closeOrgPreviewModal);
+els.confirmOrgPreviewBtn?.addEventListener('click', applyOrgPlan);
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});

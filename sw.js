@@ -1,4 +1,5 @@
-const CACHE_NAME = 'gaeo-v45';
+const CACHE_NAME = 'gaeo-v46';
+const OFFLINE_LIB_CACHE = 'gaeo-offline-libs-v1';
 const APP_ASSETS = [
   './',
   './index.html',
@@ -27,16 +28,29 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== OFFLINE_LIB_CACHE).map((k) => caches.delete(k)))
     )
   );
   self.clients.claim();
 });
 
 // Always revalidate with network when online (prevents mixed stale JS modules from HTTP cache),
-// falling back to cached assets only when offline.
+// falling back to cached assets when offline. Also cache jsDelivr viewer libs for offline PDF/DOCX/PPTX/XLSX.
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
+  if (url.hostname === 'cdn.jsdelivr.net') {
+    event.respondWith(
+      caches.open(OFFLINE_LIB_CACHE).then((cache) =>
+        cache.match(event.request).then((hit) =>
+          hit || fetch(event.request).then((res) => {
+            if (res.ok || res.type === 'opaque') cache.put(event.request, res.clone());
+            return res;
+          })
+        )
+      )
+    );
+    return;
+  }
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(

@@ -2676,6 +2676,9 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
         throw new Error(errData?.detail || `Antigravity Bridge error (${res.status})`);
       }
       const data = await res.json();
+      if (data.ok === false) {
+        throw new Error(data.error || 'Antigravity Bridge returned an error');
+      }
       replyText = data.text || 'No response.';
     } else if (resolvedProvider === 'ollama') {
       const localModel = OLLAMA_PROVIDER_MODELS[state.fastProvider] || 'gemma4:12b';

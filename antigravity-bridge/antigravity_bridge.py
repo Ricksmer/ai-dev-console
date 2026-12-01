@@ -111,7 +111,8 @@ async def chat(req: ChatRequest, authorization: Optional[str] = Header(default=N
             async for token in response:
                 chunks.append(str(token))
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Antigravity SDK error: {exc}") from exc
+        # Return HTTP 200 JSON error so Cloudflare Tunnel never replaces it with an HTML 502 page
+        return {"ok": False, "error": f"Antigravity SDK error: {exc}"}
 
     reply_text = "".join(chunks).strip() or "No response."
     return {

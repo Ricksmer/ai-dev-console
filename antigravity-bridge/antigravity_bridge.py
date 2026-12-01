@@ -30,11 +30,10 @@ ALLOWED_ORIGINS = [
     "http://127.0.0.1:5500",
 ]
 
-app = FastAPI(title="GAEO Antigravity Bridge", version="1.0.0")
+app = FastAPI(title="GAEO Antigravity Bridge", version="1.0.1")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=ALLOWED_ORIGINS,
-    allow_origin_regex=r"^http://(localhost|127\.0\.0\.1)(:\d+)?$",
+    allow_origins=["*"],
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
@@ -106,10 +105,13 @@ async def chat(req: ChatRequest, authorization: Optional[str] = Header(default=N
         config = LocalAgentConfig(system_instructions=system_instructions)
 
     chunks: List[str] = []
-    async with Agent(config) as agent:
-        response = await agent.chat(prompt)
-        async for token in response:
-            chunks.append(str(token))
+    try:
+        async with Agent(config) as agent:
+            response = await agent.chat(prompt)
+            async for token in response:
+                chunks.append(str(token))
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Antigravity SDK error: {exc}") from exc
 
     reply_text = "".join(chunks).strip() or "No response."
     return {

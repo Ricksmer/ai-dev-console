@@ -325,6 +325,12 @@ const els = {
   vaultPassInput: document.getElementById('vaultPassInput'),
   fastProviderSelect: document.getElementById('fastProviderSelect'),
   fastKeyInput: document.getElementById('fastKeyInput'),
+  resetTimerCountdownChip: document.getElementById('resetTimerCountdownChip'),
+  resetHoursInput: document.getElementById('resetHoursInput'),
+  resetMinsInput: document.getElementById('resetMinsInput'),
+  saveResetTimerBtn: document.getElementById('saveResetTimerBtn'),
+  stopResetTimerBtn: document.getElementById('stopResetTimerBtn'),
+  resetTimerHint: document.getElementById('resetTimerHint'),
   appPasscodeInput: document.getElementById('appPasscodeInput'),
   savePasscodeBtn: document.getElementById('savePasscodeBtn'),
   settingsStatus: document.getElementById('settingsStatus'),
@@ -2309,7 +2315,10 @@ function updateQuotaBarUi() {
   }
   els.quotaBarWrap.classList.remove('hidden');
   const niceName = MODEL_LABELS[modelId] || MODEL_LABELS[`gemini/${modelId}`] || MODEL_LABELS[`groq/${GROQ_PROVIDER_MODELS[modelId]}`] || modelId;
-  if (els.quotaBarLabel) els.quotaBarLabel.textContent = `${niceName} · daily tokens left`;
+  if (els.quotaBarLabel) {
+    const resetSuffix = getResetTimerShortLabel();
+    els.quotaBarLabel.textContent = `${niceName} · daily tokens left${resetSuffix ? ` · Reset in ${resetSuffix}` : ''}`;
+  }
   if (els.quotaBarPct) els.quotaBarPct.textContent = `${pct}%`;
   if (els.quotaBarFill) {
     els.quotaBarFill.style.width = `${pct}%`;
@@ -3903,9 +3912,109 @@ if (state.previewUrls && (!state.previewUrls['Ricksmer/gitutor-agent'] || /gitut
   saveJson(STORAGE_KEYS.previewUrls, state.previewUrls);
 }
 
+// ---------- 5-Hour Repeating Quota Reset Alert Timer ----------
+
+const FIVE_HOURS_MS = 5 * 60 * 60 * 1000;
+const RESET_TIMER_KEY = 'devconsole_5h_reset_v1';
+const DEFAULT_ANCHOR_RESET_MS = new Date('2026-12-02T06:10:00+08:00').getTime();
+
+function loadResetTimerState() {
+  const saved = loadJson(RESET_TIMER_KEY, null);
+  if (saved && typeof saved.nextResetAt === 'number') return saved;
+  // Pre-seed to Ricksmer's current 4h 45m reset window (rolling forward by 5h if already past)
+  let next = DEFAULT_ANCHOR_RESET_MS;
+  const now = Date.now();
+  while (next <= now) next += FIVE_HOURS_MS;
+  const init = { enabled: true, nextResetAt: next };
+  saveJson(RESET_TIMER_KEY, init);
+  return init;
+}
+
+let resetTimerState = loadResetTimerState();
+
+function formatDurationHm(ms) {
+  const clamped = Math.max(0, ms);
+  const totalMins = Math.ceil(clamped / 60000);
+  const h = Math.floor(totalMins / 60);
+  const m = totalMins % 60;
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+function getResetTimerShortLabel() {
+  if (!resetTimerState?.enabled || !resetTimerState.nextResetAt) return '';
+  return formatDurationHm(resetTimerState.nextResetAt - Date.now());
+}
+
+function updateResetTimerUi() {
+  const on = Boolean(resetTimerState?.enabled && resetTimerState.nextResetAt);
+  if (els.resetTimerCountdownChip) {
+    els.resetTimerCountdownChip.textContent = on ? `In ${getResetTimerShortLabel()}` : 'Off';
+    els.resetTimerCountdownChip.classList.toggle('active-chip', on);
+  }
+  if (els.stopResetTimerBtn) {
+    els.stopResetTimerBtn.classList.toggle('hidden', !on);
+  }
+  if (els.resetTimerHint) {
+    if (on) {
+      const nextStr = new Date(resetTimerState.nextResetAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      els.resetTimerHint.textContent = `Next reset alert at ${nextStr} (repeats every 5 hours).`;
+    } else {
+      els.resetTimerHint.textContent = 'Notifies you when your 5-hour Pro quota resets, then repeats every 5 hours.';
+    }
+  }
+  updateQuotaBarUi();
+}
+
+function tickResetTimer() {
+  if (!resetTimerState?.enabled || !resetTimerState.nextResetAt) return;
+  const now = Date.now();
+  if (now >= resetTimerState.nextResetAt) {
+    // Advance in 5-hour steps until next future boundary
+    let next = resetTimerState.nextResetAt;
+    while (next <= now) next += FIVE_HOURS_MS;
+    resetTimerState.nextResetAt = next;
+    saveJson(RESET_TIMER_KEY, resetTimerState);
+    const nextStr = new Date(next).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    notifyTaskFinished(
+      '5-Hour Limit Reset',
+      `Your 5-hour model quota just refreshed! Next reset at ${nextStr}.`,
+      { forceOsNotify: true, alwaysToast: true, tag: 'gaeo-5h-reset' }
+    );
+  }
+  updateResetTimerUi();
+}
+
+els.saveResetTimerBtn?.addEventListener('click', async () => {
+  const h = Math.max(0, Math.min(5, Number(els.resetHoursInput?.value || 0)));
+  const m = Math.max(0, Math.min(59, Number(els.resetMinsInput?.value || 0)));
+  const totalMs = (h * 60 + m) * 60 * 1000;
+  const nextResetAt = Date.now() + (totalMs > 0 ? totalMs : FIVE_HOURS_MS);
+  resetTimerState = { enabled: true, nextResetAt };
+  saveJson(RESET_TIMER_KEY, resetTimerState);
+  if (!state.notifyEnabled && ('Notification' in window) && Notification.permission !== 'denied') {
+    await toggleNotifications();
+  }
+  updateResetTimerUi();
+  const nextStr = new Date(nextResetAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  showGaeoToast('5-Hour Reset Alert Set', `Next alert at ${nextStr}, repeating every 5 hours.`);
+});
+
+els.stopResetTimerBtn?.addEventListener('click', () => {
+  resetTimerState = { enabled: false, nextResetAt: null };
+  saveJson(RESET_TIMER_KEY, resetTimerState);
+  updateResetTimerUi();
+  showGaeoToast('5-Hour Alert Paused', 'You can restart it anytime in Settings → AI.');
+});
+
+setInterval(tickResetTimer, 15000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) tickResetTimer();
+});
+
 enforceOwnerGate();
 syncMobileModelVisibility();
 updateNotifyUi();
+updateResetTimerUi();
 renderRepoSelect();
 updatePreviewButton();
 loadArtifacts();

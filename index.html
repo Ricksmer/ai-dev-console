@@ -13,7 +13,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
-  <link rel="stylesheet" href="styles.css?v=49" />
+  <link rel="stylesheet" href="styles.css?v=50" />
 </head>
 
 <body class="auth-locked">
@@ -763,6 +763,20 @@
             <input id="fastKeyInput" type="password" class="text-input mono" placeholder="gsk_... or AIza..."
               autocomplete="off" />
           </div>
+
+          <div class="settings-group">
+            <div class="settings-label-row">
+              <label class="field-label">5-Hour Limit Reset Alert</label>
+              <span id="resetTimerCountdownChip" class="settings-chip">Off</span>
+            </div>
+            <div class="settings-inline-row">
+              <input id="resetHoursInput" type="number" min="0" max="5" class="text-input mono" placeholder="4h" aria-label="Hours until reset" style="max-width:74px;" />
+              <input id="resetMinsInput" type="number" min="0" max="59" class="text-input mono" placeholder="45m" aria-label="Minutes until reset" style="max-width:74px;" />
+              <button id="saveResetTimerBtn" type="button" class="secondary-btn compact" style="flex:1;">Start 5h Alert</button>
+              <button id="stopResetTimerBtn" type="button" class="secondary-btn compact hidden">Stop</button>
+            </div>
+            <div id="resetTimerHint" class="settings-owner-sub">Notifies you when your 5-hour Pro quota resets, then repeats every 5 hours.</div>
+          </div>
         </div>
 
         <!-- Tab 3: Sync & Vault -->
@@ -958,7 +972,7 @@
 
   <div id="gaeoToast" class="gaeo-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="app.js?v=49"></script>
+  <script type="module" src="app.js?v=50"></script>
   <script>
     setTimeout(function () {
       if (document.body.classList.contains('auth-locked') && !document.getElementById('ownerAuthGate')) {

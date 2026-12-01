@@ -93,19 +93,33 @@ async def chat(req: ChatRequest, authorization: Optional[str] = Header(default=N
     # 2) Direct Gemini API key (AIza... or funded AQ....)
     use_vertex_adc = os.environ.get("USE_VERTEX_ADC", "").strip() == "1"
     gcp_project = os.environ.get("GCP_PROJECT", "").strip()
-    gcp_location = os.environ.get("GCP_LOCATION", "us-central1").strip()
+    gcp_location = os.environ.get("GCP_LOCATION", "global").strip() or "global"
     gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
     env_model = os.environ.get("ANTIGRAVITY_MODEL", "").strip()
-    candidate_models = [m for m in [env_model, "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-4-hydrogen"] if m]
+    candidate_models = [
+        m for m in [
+            env_model,
+            "gemini-3.8-flash",
+            "gemini-3.5-flash-lite",
+            "gemini-2.5-flash",
+            "gemini-2.5-pro",
+        ] if m
+    ]
+    vertex_locations = list(dict.fromkeys(["global", gcp_location, "us-central1"]))
 
     last_err = None
-    for model_name in candidate_models:
+    attempts = (
+        [(m, loc) for loc in vertex_locations for m in candidate_models]
+        if (use_vertex_adc and gcp_project)
+        else [(m, None) for m in candidate_models]
+    )
+    for model_name, loc in attempts:
         if use_vertex_adc and gcp_project:
             config = LocalAgentConfig(
                 model=model_name,
                 vertex=True,
                 project=gcp_project,
-                location=gcp_location,
+                location=loc,
                 system_instructions=system_instructions,
             )
         elif gemini_key:

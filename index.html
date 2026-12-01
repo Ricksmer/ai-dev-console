@@ -13,7 +13,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
-  <link rel="stylesheet" href="styles.css?v=48" />
+  <link rel="stylesheet" href="styles.css?v=49" />
 </head>
 
 <body class="auth-locked">
@@ -92,7 +92,12 @@
       </button>
 
       <div class="sidebar-section-head">
-        <span class="micro-label">Chats</span>
+        <button id="toggleChatsBtn" type="button" class="section-collapse-btn" aria-expanded="true" title="Collapse or expand Chats">
+          <svg class="section-chevron open" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
+          <span class="micro-label">Chats</span>
+        </button>
         <div class="section-head-actions">
           <button id="reorderChatsBtn" type="button" class="icon-btn small" title="Reorder chats" aria-label="Reorder chats">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -147,7 +152,15 @@
             <div id="chatSubtitle" class="topbar-sub">GAEO · Ready</div>
           </div>
         </div>
-        <div class="topbar-actions">
+        <div class="topbar-actions-wrap">
+          <button id="topbarMoreBtn" type="button" class="icon-btn topbar-more-btn" title="Tools &amp; Actions" aria-label="Open tools menu" aria-expanded="false">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="5" r="1.5"></circle>
+              <circle cx="12" cy="12" r="1.5"></circle>
+              <circle cx="12" cy="19" r="1.5"></circle>
+            </svg>
+          </button>
+          <div id="topbarActions" class="topbar-actions">
           <button id="openPreviewBtn" type="button" class="pill-btn topbar-icon-pill" title="Open Desktop Preview"
             aria-label="Open Desktop Preview">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -184,6 +197,7 @@
               <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
               <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
             </svg>
+            <span class="topbar-menu-label">Copy Chat</span>
           </button>
           <button id="notifyBtn" class="icon-btn notify-btn" title="Enable background finish notifications" aria-label="Toggle notifications">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
@@ -191,6 +205,7 @@
               <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
               <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
             </svg>
+            <span class="topbar-menu-label">Notifications</span>
             <span id="notifyDot" class="notify-dot hidden"></span>
           </button>
           <button id="lockAppBtn" class="icon-btn" title="Lock GAEO" aria-label="Lock GAEO">
@@ -199,6 +214,7 @@
               <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
               <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
             </svg>
+            <span class="topbar-menu-label">Lock App</span>
           </button>
           <button id="refreshChatBtn" class="icon-btn" title="Refresh" aria-label="Refresh messages">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
@@ -206,7 +222,9 @@
               <polyline points="23 4 23 10 17 10"></polyline>
               <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
             </svg>
+            <span class="topbar-menu-label">Refresh</span>
           </button>
+          </div>
         </div>
       </header>
 
@@ -489,6 +507,13 @@
                 </optgroup>
               </select>
             </div>
+            <button id="webSearchBtn" type="button" class="icon-btn models-guide-btn web-toggle-btn active" title="Web Search &amp; Live Scraping ON (tap to toggle)" aria-label="Toggle live web search and scraping" aria-pressed="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="2" y1="12" x2="22" y2="12"></line>
+                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+              </svg>
+            </button>
             <button id="openModelsBtn" type="button" class="icon-btn models-guide-btn" title="Models Guide &amp; Picker" aria-label="Open Models Guide">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                 stroke-linecap="round" stroke-linejoin="round">
@@ -504,6 +529,17 @@
                 <line x1="1" y1="14" x2="4" y2="14"></line>
               </svg>
             </button>
+          </div>
+        </div>
+
+        <!-- Remaining Token / Quota Percentage Bar (shown only for non-unlimited models) -->
+        <div id="quotaBarWrap" class="quota-bar-wrap hidden" title="Estimated daily token quota remaining for this model">
+          <div class="quota-bar-meta">
+            <span id="quotaBarLabel">Daily quota remaining</span>
+            <span id="quotaBarPct" class="quota-bar-pct">100%</span>
+          </div>
+          <div class="quota-bar-track">
+            <div id="quotaBarFill" class="quota-bar-fill" style="width: 100%;"></div>
           </div>
         </div>
 
@@ -778,34 +814,6 @@
           </div>
         </div>
 
-        <!-- Tab 4: Security -->
-        <div class="settings-panel" data-settings-panel="security">
-          <div class="settings-owner-row">
-            <div>
-              <div class="settings-owner-title">Owner Access</div>
-              <div class="settings-owner-sub">Locked exclusively to <strong>@Ricksmer</strong></div>
-            </div>
-            <span class="settings-chip active-chip">Active</span>
-          </div>
-
-          <div class="settings-group">
-            <div class="settings-label-row">
-              <label class="field-label" for="appPasscodeInput">App Passcode</label>
-              <span class="settings-chip">Optional PIN</span>
-            </div>
-            <div class="settings-inline-row">
-              <input id="appPasscodeInput" type="password" class="text-input mono" placeholder="Blank clears PIN"
-                autocomplete="new-password" />
-              <button id="savePasscodeBtn" type="button" class="secondary-btn compact">Set Lock</button>
-            </div>
-          </div>
-
-          <div class="settings-danger-row">
-            <button id="clearCacheBtn" type="button" class="secondary-btn danger-outline-btn"
-              title="Erase tokens, keys, and local data on this device">Wipe This Device</button>
-          </div>
-        </div>
-
         <div id="settingsStatus" class="settings-status"></div>
       </div>
 
@@ -929,6 +937,7 @@
           </button>
         </div>
       </div>
+      <div id="previewProjectTabs" class="preview-project-tabs"></div>
       <div class="preview-url-bar">
         <input id="previewUrlBarInput" type="url" class="text-input mono"
           placeholder="Enter live preview URL (https://...pages.dev or onrender.com)" />
@@ -949,7 +958,7 @@
 
   <div id="gaeoToast" class="gaeo-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="app.js?v=48"></script>
+  <script type="module" src="app.js?v=49"></script>
   <script>
     setTimeout(function () {
       if (document.body.classList.contains('auth-locked') && !document.getElementById('ownerAuthGate')) {

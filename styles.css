@@ -2610,3 +2610,197 @@ body.auth-locked .artifacts-shell {
   from { opacity: 0; transform: translateY(-10px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* Mobile Topbar Collapsible Popup Menu */
+.topbar-actions-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.topbar-more-btn {
+  display: none;
+}
+.topbar-menu-label {
+  display: none;
+}
+@media (max-width: 720px) {
+  .topbar-more-btn {
+    display: inline-flex;
+  }
+  .topbar-more-btn.active {
+    background: rgba(184, 255, 59, 0.14);
+    color: var(--accent);
+  }
+  .topbar-actions {
+    display: none;
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 95;
+    min-width: 210px;
+    padding: 6px;
+    border-radius: 14px;
+    background: rgba(12, 15, 20, 0.98);
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.72);
+    flex-direction: column;
+    align-items: stretch;
+    gap: 3px;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+  .topbar-actions.open {
+    display: flex;
+    animation: toastSlideIn 0.16s ease;
+  }
+  .topbar-actions > button,
+  .topbar-actions > a {
+    width: 100%;
+    height: 40px;
+    justify-content: flex-start;
+    padding: 0 12px;
+    gap: 10px;
+    border-radius: 10px;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 550;
+  }
+  .topbar-actions > button:hover,
+  .topbar-actions > a:hover {
+    background: var(--surface-3);
+  }
+  .topbar-actions .hide-sm,
+  .topbar-actions .topbar-menu-label {
+    display: inline;
+  }
+  .topbar-actions .icon-count-dot {
+    position: static;
+    margin-left: auto;
+  }
+  .topbar-actions .notify-dot {
+    position: static;
+    margin-left: auto;
+  }
+}
+
+/* Collapsible Chats + Show All (5 recent cap) */
+.thread-list.collapsed {
+  display: none;
+}
+.show-more-chats-btn {
+  width: 100%;
+  margin-top: 6px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: color 0.14s, border-color 0.14s, background 0.14s;
+}
+.show-more-chats-btn:hover {
+  color: var(--accent);
+  border-color: rgba(184, 255, 59, 0.45);
+  background: rgba(184, 255, 59, 0.06);
+}
+
+/* Remaining Token / Quota Percentage Bar */
+.quota-bar-wrap {
+  max-width: 760px;
+  margin: 0 auto 7px;
+  padding: 5px 10px 6px;
+  border-radius: 11px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.quota-bar-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.quota-bar-pct {
+  font-family: var(--mono);
+  font-weight: 700;
+  color: var(--accent);
+}
+.quota-bar-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.quota-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #86d616, #b8ff3b);
+  transition: width 0.25s ease;
+}
+.quota-bar-fill.warn {
+  background: linear-gradient(90deg, #d97706, #fbbf24);
+}
+.quota-bar-fill.low {
+  background: linear-gradient(90deg, #dc2626, #f87171);
+}
+.model-card-quota {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 2px;
+}
+.model-card-quota-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* Web Search Toggle Button */
+.web-toggle-btn {
+  color: var(--muted);
+}
+.web-toggle-btn.active {
+  color: var(--accent);
+  border-color: rgba(184, 255, 59, 0.45);
+  background: rgba(184, 255, 59, 0.1);
+}
+
+/* Preview Modal Project Switcher Tabs */
+.preview-project-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px 0;
+  background: var(--surface);
+  overflow-x: auto;
+}
+.preview-proj-tab {
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+.preview-proj-tab.active {
+  background: rgba(184, 255, 59, 0.14);
+  border-color: rgba(184, 255, 59, 0.48);
+  color: var(--accent);
+}

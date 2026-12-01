@@ -35,7 +35,7 @@ const DEFAULT_REPOS = [
 ];
 const DEFAULT_PREVIEW_URLS = {
   'Ricksmer/Klaro-Cabatingan-Ricksmer-G1': 'https://klaro-preview.pages.dev',
-  'Ricksmer/gitutor-agent': 'https://gitutor-preview.pages.dev',
+  'Ricksmer/gitutor-agent': 'https://gitutor.onrender.com',
   'Ricksmer/ai-dev-console': 'https://ricksmer.github.io/ai-dev-console/'
 };
 const DEFAULT_SYNC_REPO = 'Ricksmer/gitutor-agent';
@@ -228,9 +228,13 @@ const state = {
   directLineOrder: loadJson('devconsole_direct_order', []),
   reorderDirectMode: false,
   reorderChatsMode: false,
+  chatsCollapsed: localStorage.getItem('devconsole_chats_collapsed') === '1',
+  chatsExpanded: false,
   chatOrder: loadJson('devconsole_chat_order', []),
   notifyEnabled: localStorage.getItem('devconsole_notify_enabled') === '1',
-  activeAgentJob: null
+  webSearchEnabled: localStorage.getItem('devconsole_web_search') !== '0',
+  activeAgentJob: null,
+  previewActiveRepo: null
 };
 
 const els = {
@@ -241,7 +245,10 @@ const els = {
   leaderList: document.getElementById('leaderList'),
   toggleDirectLineBtn: document.getElementById('toggleDirectLineBtn'),
   reorderDirectLineBtn: document.getElementById('reorderDirectLineBtn'),
+  toggleChatsBtn: document.getElementById('toggleChatsBtn'),
   reorderChatsBtn: document.getElementById('reorderChatsBtn'),
+  topbarMoreBtn: document.getElementById('topbarMoreBtn'),
+  topbarActions: document.getElementById('topbarActions'),
   openNewRepoBtn: document.getElementById('openNewRepoBtn'),
   newChatBtn: document.getElementById('newChatBtn'),
   refreshThreadsBtn: document.getElementById('refreshThreadsBtn'),
@@ -281,7 +288,12 @@ const els = {
   modelSelect: document.getElementById('modelSelect'),
   fastModelPill: document.getElementById('fastModelPill'),
   fastModelSelect: document.getElementById('fastModelSelect'),
+  webSearchBtn: document.getElementById('webSearchBtn'),
   openModelsBtn: document.getElementById('openModelsBtn'),
+  quotaBarWrap: document.getElementById('quotaBarWrap'),
+  quotaBarLabel: document.getElementById('quotaBarLabel'),
+  quotaBarPct: document.getElementById('quotaBarPct'),
+  quotaBarFill: document.getElementById('quotaBarFill'),
   modelsModal: document.getElementById('modelsModal'),
   closeModelsBtn: document.getElementById('closeModelsBtn'),
   modelsCatalogBody: document.getElementById('modelsCatalogBody'),
@@ -325,6 +337,7 @@ const els = {
   previewOpenExtBtn: document.getElementById('previewOpenExtBtn'),
   closePreviewBtn: document.getElementById('closePreviewBtn'),
   previewUrlBarInput: document.getElementById('previewUrlBarInput'),
+  previewProjectTabs: document.getElementById('previewProjectTabs'),
   previewGoBtn: document.getElementById('previewGoBtn'),
   previewStageWrap: document.getElementById('previewStageWrap'),
   previewScaleBox: document.getElementById('previewScaleBox'),
@@ -562,10 +575,35 @@ function loadPreviewUrl(cleanUrl) {
     .finally(() => clearTimeout(timer));
 }
 
-function openPreviewModal(url, title = 'Desktop Preview') {
-  const cleanUrl = String(url || '').trim();
+function renderPreviewProjectTabs(selectedRepo) {
+  if (!els.previewProjectTabs) return;
+  const allRepos = [...new Set([...state.repos, SELF_DEV_REPO])];
+  els.previewProjectTabs.innerHTML = allRepos.map((repo) => {
+    const active = repo === selectedRepo ? 'active' : '';
+    const label = isSelfDevRepo(repo) ? 'GAEO App' : projectDisplayName(repo);
+    return `<button type="button" class="preview-proj-tab ${active}" data-prev-repo="${escapeHtml(repo)}">${escapeHtml(label)}</button>`;
+  }).join('');
+
+  els.previewProjectTabs.querySelectorAll('.preview-proj-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const repo = btn.dataset.prevRepo;
+      state.previewActiveRepo = repo;
+      const url = previewUrlForRepo(repo);
+      els.previewHeading.textContent = `${isSelfDevRepo(repo) ? 'GAEO App' : projectDisplayName(repo)} · Preview`;
+      els.previewUrlBarInput.value = url;
+      renderPreviewProjectTabs(repo);
+      loadPreviewUrl(url);
+    });
+  });
+}
+
+function openPreviewModal(url, title = 'Desktop Preview', repo = null) {
+  const targetRepo = repo || activeContactInfo().repo || state.activeRepo;
+  state.previewActiveRepo = targetRepo;
+  const cleanUrl = String(url || previewUrlForRepo(targetRepo) || '').trim();
   els.previewHeading.textContent = title;
   els.previewUrlBarInput.value = cleanUrl;
+  renderPreviewProjectTabs(targetRepo);
   els.previewModal.classList.remove('hidden');
   requestAnimationFrame(applyPreviewScale);
   loadPreviewUrl(cleanUrl);
@@ -927,6 +965,8 @@ function updateModeUi() {
   }
 
   updateScheduleButton();
+  updateQuotaBarUi();
+  updateWebSearchBtnUi();
   renderThreads();
   renderMessages();
 }
@@ -1137,16 +1177,30 @@ function moveChatOrder(key, delta) {
   renderThreads();
 }
 
+function applyChatsCollapse() {
+  if (!els.threadList) return;
+  els.threadList.classList.toggle('collapsed', state.chatsCollapsed);
+  if (els.toggleChatsBtn) {
+    els.toggleChatsBtn.classList.toggle('collapsed', state.chatsCollapsed);
+    els.toggleChatsBtn.setAttribute('aria-expanded', String(!state.chatsCollapsed));
+  }
+}
+
 function renderThreads() {
   els.reorderChatsBtn?.classList.toggle('active', state.reorderChatsMode);
+  applyChatsCollapse();
   const list = getOrderedThreads();
   if (!list.length) {
     els.threadList.innerHTML = `<div style="padding:12px 6px;font-size:12.5px;color:var(--muted);">No chats yet. Start a new chat above.</div>`;
     return;
   }
 
+  const MAX_RECENT_CHATS = 5;
+  const hasMore = list.length > MAX_RECENT_CHATS;
+  const visibleList = (state.chatsExpanded || state.reorderChatsMode) ? list : list.slice(0, MAX_RECENT_CHATS);
+
   const showLineBadge = isGaeoContact();
-  els.threadList.innerHTML = list
+  const itemsHtml = visibleList
     .map((issue, idx) => {
       const repo = issue._repo || state.activeRepo;
       const tKey = threadKey(issue);
@@ -1157,7 +1211,7 @@ function renderThreads() {
       const reorderHtml = state.reorderChatsMode ? `
         <div class="reorder-controls">
           <button type="button" class="reorder-btn" data-move-chat="${escapeHtml(tKey)}" data-delta="-1" ${idx === 0 ? 'disabled' : ''} title="Move up">${ICONS.up}</button>
-          <button type="button" class="reorder-btn" data-move-chat="${escapeHtml(tKey)}" data-delta="1" ${idx === list.length - 1 ? 'disabled' : ''} title="Move down">${ICONS.down}</button>
+          <button type="button" class="reorder-btn" data-move-chat="${escapeHtml(tKey)}" data-delta="1" ${idx === visibleList.length - 1 ? 'disabled' : ''} title="Move down">${ICONS.down}</button>
         </div>
       ` : '';
       return `
@@ -1177,6 +1231,17 @@ function renderThreads() {
       `;
     })
     .join('');
+
+  const moreBtnHtml = (hasMore && !state.reorderChatsMode)
+    ? `<button type="button" id="toggleShowMoreChatsBtn" class="show-more-chats-btn">${state.chatsExpanded ? 'Show recent (5)' : `Show all (${list.length})`}</button>`
+    : '';
+
+  els.threadList.innerHTML = itemsHtml + moreBtnHtml;
+
+  els.threadList.querySelector('#toggleShowMoreChatsBtn')?.addEventListener('click', () => {
+    state.chatsExpanded = !state.chatsExpanded;
+    renderThreads();
+  });
 
   els.threadList.querySelectorAll('.thread-item').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -2157,9 +2222,178 @@ function saveAttachmentsToArtifacts(attachments) {
   }
 }
 
+// ---------- Daily Token Quota Tracker (for non-unlimited models) & Live Web Scraper ----------
+
+const MODEL_DAILY_TOKEN_BUDGET = {
+  'gemini-3.5-flash-lite': 1000000,
+  'gemini-4-hydrogen': 500000,
+  'gemini-4-argon': 250000,
+  'gemini-4-neon': 100000,
+  'groq': 100000,
+  'groq-qwen': 100000,
+  'groq-gemma': 100000,
+  'google/gemini-4-neon': 100000,
+  'google/gemini-4-argon': 250000,
+  'google/gemini-4-hydrogen': 500000,
+  'anthropic/claude-sonnet-4-6': 200000,
+  'anthropic/claude-opus-4-6': 100000,
+  'openai/gpt-5.3-codex': 200000
+};
+
+function todayQuotaKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function loadQuotaStore() {
+  const store = loadJson('devconsole_quota_v1', { day: todayQuotaKey(), models: {} });
+  if (store.day !== todayQuotaKey()) {
+    return { day: todayQuotaKey(), models: {} };
+  }
+  return store;
+}
+
+function saveQuotaStore(store) {
+  saveJson('devconsole_quota_v1', store);
+}
+
+function normalizeQuotaModelId(id) {
+  if (!id) return '';
+  if (id === 'gemini') return 'gemini-4-hydrogen';
+  return id;
+}
+
+function isQuotaTrackedModel(modelId) {
+  const key = normalizeQuotaModelId(modelId);
+  return Object.prototype.hasOwnProperty.call(MODEL_DAILY_TOKEN_BUDGET, key);
+}
+
+function recordTokenUsage(modelId, tokensUsed, exactRemaining = null, exactLimit = null) {
+  const key = normalizeQuotaModelId(modelId);
+  if (!isQuotaTrackedModel(key)) return;
+  const store = loadQuotaStore();
+  const prev = store.models[key] || { used: 0, limit: MODEL_DAILY_TOKEN_BUDGET[key] };
+  if (typeof exactLimit === 'number' && exactLimit > 0 && typeof exactRemaining === 'number' && exactRemaining >= 0) {
+    prev.limit = exactLimit;
+    prev.used = Math.max(0, exactLimit - exactRemaining);
+  } else if (typeof tokensUsed === 'number' && tokensUsed > 0) {
+    prev.used = (prev.used || 0) + tokensUsed;
+  }
+  store.models[key] = prev;
+  saveQuotaStore(store);
+  updateQuotaBarUi();
+}
+
+function getRemainingQuotaPct(modelId) {
+  const key = normalizeQuotaModelId(modelId);
+  if (!isQuotaTrackedModel(key)) return null;
+  const store = loadQuotaStore();
+  const rec = store.models[key];
+  const limit = rec?.limit || MODEL_DAILY_TOKEN_BUDGET[key];
+  const used = rec?.used || 0;
+  return Math.max(0, Math.min(100, Math.round(((limit - used) / limit) * 100)));
+}
+
+function activeSelectedModelIdForQuota() {
+  if (state.mode === 'agent') return state.model;
+  if (!navigator.onLine || isLocalOllamaProvider()) return null;
+  return normalizeQuotaModelId(state.fastProvider);
+}
+
+function updateQuotaBarUi() {
+  if (!els.quotaBarWrap) return;
+  const modelId = activeSelectedModelIdForQuota();
+  const pct = getRemainingQuotaPct(modelId);
+  if (pct === null) {
+    els.quotaBarWrap.classList.add('hidden');
+    return;
+  }
+  els.quotaBarWrap.classList.remove('hidden');
+  const niceName = MODEL_LABELS[modelId] || MODEL_LABELS[`gemini/${modelId}`] || MODEL_LABELS[`groq/${GROQ_PROVIDER_MODELS[modelId]}`] || modelId;
+  if (els.quotaBarLabel) els.quotaBarLabel.textContent = `${niceName} · daily tokens left`;
+  if (els.quotaBarPct) els.quotaBarPct.textContent = `${pct}%`;
+  if (els.quotaBarFill) {
+    els.quotaBarFill.style.width = `${pct}%`;
+    els.quotaBarFill.classList.toggle('warn', pct <= 35 && pct > 15);
+    els.quotaBarFill.classList.toggle('low', pct <= 15);
+  }
+}
+
+function updateWebSearchBtnUi() {
+  if (!els.webSearchBtn) return;
+  const on = state.webSearchEnabled && navigator.onLine;
+  els.webSearchBtn.classList.toggle('active', on);
+  els.webSearchBtn.setAttribute('aria-pressed', String(on));
+  els.webSearchBtn.title = on
+    ? 'Live Web Search & Scraping ON (tap to toggle)'
+    : 'Live Web Search & Scraping OFF (tap to enable)';
+}
+
+async function fetchWithTimeoutText(url, ms = 5500, signal = undefined) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  const onAbort = () => ctrl.abort();
+  signal?.addEventListener('abort', onAbort, { once: true });
+  try {
+    const res = await fetch(url, { signal: ctrl.signal, headers: { Accept: 'text/plain, application/json, */*' } });
+    if (!res.ok) return '';
+    return await res.text();
+  } catch {
+    return '';
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', onAbort);
+  }
+}
+
+async function fetchWebContextForPrompt(promptText, provider, signal = undefined) {
+  if (!state.webSearchEnabled || !navigator.onLine) return '';
+  const text = String(promptText || '');
+  const urls = [...new Set(text.match(/https?:\/\/[^\s)<>"]+/gi) || [])].slice(0, 2);
+  const chunks = [];
+
+  // 1. Live URL Scraping (works for both Gemini & Groq via Jina Reader)
+  if (urls.length) {
+    setCloudStatus(`Reading ${urls.length === 1 ? 'web page' : `${urls.length} web pages`}...`);
+    const scraped = await Promise.all(urls.map(async (u) => {
+      const cleanUrl = u.replace(/[.,;!?]+$/, '');
+      const md = await fetchWithTimeoutText(`https://r.jina.ai/${cleanUrl}`, 6000, signal);
+      if (!md || md.length < 40) return '';
+      return `=== Live Scraped Page: ${cleanUrl} ===\n${md.slice(0, 4200)}`;
+    }));
+    for (const s of scraped) if (s) chunks.push(s);
+  }
+
+  // 2. Live Web Search for Groq (Gemini uses native Google Search Grounding directly!)
+  const wantsSearch = provider !== 'gemini' && (
+    /^\/?(web|search)\b/i.test(text) ||
+    /\b(latest|today|current|news|price|weather|release|version|2025|2026|search the web|look up|scrape|website|docs for)\b/i.test(text)
+  );
+  if (wantsSearch && !chunks.length) {
+    setCloudStatus('Searching the live web...');
+    const q = text.replace(/^\/?(web|search)\s*:?\s*/i, '').trim().slice(0, 180);
+    const searchText = await fetchWithTimeoutText(`https://s.jina.ai/${encodeURIComponent(q)}`, 6000, signal);
+    if (searchText && searchText.length > 60) {
+      chunks.push(`=== Live Web Search Results for "${q}" ===\n${searchText.slice(0, 4200)}`);
+    } else {
+      const ddgRaw = await fetchWithTimeoutText(`https://api.duckduckgo.com/?q=${encodeURIComponent(q)}&format=json&no_html=1`, 4000, signal);
+      try {
+        const ddg = JSON.parse(ddgRaw);
+        const bits = [];
+        if (ddg.AbstractText) bits.push(`${ddg.Heading || q}: ${ddg.AbstractText} (${ddg.AbstractURL || ''})`);
+        for (const t of (ddg.RelatedTopics || []).slice(0, 4)) {
+          if (t?.Text) bits.push(`- ${t.Text}`);
+        }
+        if (bits.length) chunks.push(`=== Live Web Summary for "${q}" ===\n${bits.join('\n')}`);
+      } catch { /* ignore */ }
+    }
+  }
+
+  return chunks.join('\n\n');
+}
+
 let cachedWorkingGeminiModel = null;
 
-async function callGeminiWithFallback(apiKey, body, preferredModel = 'gemini-3.5-flash-lite', signal = undefined) {
+async function callGeminiWithFallback(apiKey, body, preferredModel = 'gemini-3.5-flash-lite', signal = undefined, useWebGrounding = false) {
   const candidates = [];
   if (preferredModel) candidates.push(preferredModel);
   if (cachedWorkingGeminiModel && !candidates.includes(cachedWorkingGeminiModel)) {
@@ -2176,21 +2410,34 @@ async function callGeminiWithFallback(apiKey, body, preferredModel = 'gemini-3.5
     }
   });
 
-  const tryModel = async (model, allowRetry = true) => {
+  const tryModel = async (model, allowRetry = true, withTools = useWebGrounding) => {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const reqBody = withTools ? { ...body, tools: [{ google_search: {} }] } : body;
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      body: JSON.stringify(reqBody),
       signal
     });
     if (res.ok) {
       const data = await res.json();
       cachedWorkingGeminiModel = model;
+      let text = data.candidates?.[0]?.content?.parts?.map((p) => p.text).filter(Boolean).join('') || '';
+      const chunks = data.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+      const sources = chunks
+        .map((c) => c.web)
+        .filter((w) => w?.uri)
+        .slice(0, 4);
+      if (sources.length) {
+        const linksMd = sources.map((w) => `- [${w.title || w.uri}](${w.uri})`).join('\n');
+        text += `\n\n**Sources:**\n${linksMd}`;
+      }
+      const totalTokens = data.usageMetadata?.totalTokenCount || 0;
       return {
         ok: true,
         model,
-        text: data.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || ''
+        text,
+        totalTokens
       };
     }
     let detail = '';
@@ -2198,10 +2445,13 @@ async function callGeminiWithFallback(apiKey, body, preferredModel = 'gemini-3.5
       const errJson = await res.json();
       detail = errJson?.error?.message || '';
     } catch { /* noop */ }
-    // Brief retry once on transient 503/500/502 overload before falling back to next model
+    // If google_search tool isn't supported on this model, retry cleanly without tools
+    if (withTools && res.status === 400) {
+      return tryModel(model, allowRetry, false);
+    }
     if (allowRetry && [500, 502, 503].includes(res.status)) {
       await sleep(350);
-      return tryModel(model, false);
+      return tryModel(model, false, withTools);
     }
     return { ok: false, status: res.status, detail };
   };
@@ -2323,15 +2573,29 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
   try {
     const projectsBrief = await fetchProjectsBriefForContact(contact);
     const artifactsBlock = compileActiveArtifacts(14000);
+    const cleanFastKey = String(state.fastKey || '').trim().replace(/^["']|["']$/g, '');
+    if (!useLocalOllama && /^(ghp_|github_pat_|gho_|ghu_)/i.test(cleanFastKey)) {
+      throw new Error('Your Ask/Plan key looks like a GitHub token. Add a Groq (gsk_...) or Gemini (AIza...) key in Settings → AI.');
+    }
+    const resolvedProvider = useLocalOllama
+      ? 'ollama'
+      : (cleanFastKey.startsWith('AIza')
+        ? 'gemini'
+        : (cleanFastKey.startsWith('gsk_')
+          ? 'groq'
+          : (isGeminiProvider() ? 'gemini' : 'groq')));
+
+    const webBlock = await fetchWebContextForPrompt(trimmed, resolvedProvider, ctrl.signal);
     const modeInstruction = isPlan
       ? `You are in PLAN mode (read-only — you cannot edit files). ${STRICT_HONESTY_RULE} Produce a crisp, actionable implementation plan with: 1) Goal, 2) Exact files to create or update, 3) Step-by-step tasks, 4) Edge cases & how to test.`
-      : `You are in ASK mode (fast, read-only Q&A — you cannot edit files). ${STRICT_HONESTY_RULE} Answer clearly and concisely. If Ricksmer asks to edit files or open a PR, mention he can switch to Agent mode.`;
+      : `You are in ASK mode (fast, read-only Q&A — you cannot edit files). ${STRICT_HONESTY_RULE} Answer clearly and concisely. If live web data or scraped page content is provided below, use it accurately and cite the URL. If Ricksmer asks to edit files or open a PR, mention he can switch to Agent mode.`;
 
     const systemPrompt = [
       contact.persona,
       modeInstruction,
       projectsBrief,
-      artifactsBlock ? `Uploaded Context Artifacts:\n${artifactsBlock}` : ''
+      artifactsBlock ? `Uploaded Context Artifacts:\n${artifactsBlock}` : '',
+      webBlock ? `Live Web / Scraped Context:\n${webBlock}` : ''
     ].filter(Boolean).join('\n\n');
 
     const recent = getUnifiedMessages().slice(-12).map((m) => ({
@@ -2347,17 +2611,6 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
 
     let replyText = '';
     let modelTag = '';
-    const cleanFastKey = String(state.fastKey || '').trim().replace(/^["']|["']$/g, '');
-    if (!useLocalOllama && /^(ghp_|github_pat_|gho_|ghu_)/i.test(cleanFastKey)) {
-      throw new Error('Your Ask/Plan key looks like a GitHub token. Add a Groq (gsk_...) or Gemini (AIza...) key in Settings → AI.');
-    }
-    const resolvedProvider = useLocalOllama
-      ? 'ollama'
-      : (cleanFastKey.startsWith('AIza')
-        ? 'gemini'
-        : (cleanFastKey.startsWith('gsk_')
-          ? 'groq'
-          : (isGeminiProvider() ? 'gemini' : 'groq')));
 
     if (resolvedProvider === 'ollama') {
       const localModel = OLLAMA_PROVIDER_MODELS[state.fastProvider] || 'gemma4:12b';
@@ -2401,9 +2654,10 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
         contents
       };
       const preferredGemini = GEMINI_PROVIDER_MODELS[state.fastProvider] || 'gemini-3.5-flash-lite';
-      const geminiResult = await callGeminiWithFallback(cleanFastKey, payload, preferredGemini, ctrl.signal);
+      const geminiResult = await callGeminiWithFallback(cleanFastKey, payload, preferredGemini, ctrl.signal, state.webSearchEnabled && navigator.onLine);
       modelTag = `gemini/${geminiResult.model}`;
       replyText = geminiResult.text || 'No response.';
+      recordTokenUsage(geminiResult.model, geminiResult.totalTokens || Math.ceil((trimmed.length + replyText.length) / 3));
     } else {
       const useVision = visionImages.length > 0;
       const groqModel = useVision
@@ -2437,8 +2691,12 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
         signal: ctrl.signal
       });
       if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? 'Invalid Groq API key — check Settings' : `Groq API ${res.status}`);
+      const remTok = Number(res.headers.get('x-ratelimit-remaining-tokens'));
+      const limTok = Number(res.headers.get('x-ratelimit-limit-tokens'));
       const data = await res.json();
       replyText = data.choices?.[0]?.message?.content || 'No response.';
+      const usedTok = data.usage?.total_tokens || Math.ceil((trimmed.length + replyText.length) / 3);
+      recordTokenUsage(state.fastProvider || 'groq', usedTok, Number.isFinite(remTok) && remTok >= 0 ? remTok : null, Number.isFinite(limTok) && limTok > 0 ? limTok : null);
     }
 
     const replyId = 'fa-' + Date.now();
@@ -2972,9 +3230,48 @@ els.reorderDirectLineBtn?.addEventListener('click', () => {
   }
   renderRepoSelect();
 });
+els.toggleChatsBtn?.addEventListener('click', () => {
+  state.chatsCollapsed = !state.chatsCollapsed;
+  localStorage.setItem('devconsole_chats_collapsed', state.chatsCollapsed ? '1' : '0');
+  applyChatsCollapse();
+});
 els.reorderChatsBtn?.addEventListener('click', () => {
   state.reorderChatsMode = !state.reorderChatsMode;
+  if (state.reorderChatsMode && state.chatsCollapsed) {
+    state.chatsCollapsed = false;
+    localStorage.setItem('devconsole_chats_collapsed', '0');
+  }
   renderThreads();
+});
+els.webSearchBtn?.addEventListener('click', () => {
+  state.webSearchEnabled = !state.webSearchEnabled;
+  localStorage.setItem('devconsole_web_search', state.webSearchEnabled ? '1' : '0');
+  updateWebSearchBtnUi();
+  showGaeoToast(
+    state.webSearchEnabled ? 'Live Web ON' : 'Live Web OFF',
+    state.webSearchEnabled
+      ? 'GAEO can now search the web and scrape pasted URLs when online.'
+      : 'Web search & URL scraping paused.'
+  );
+});
+function closeTopbarMenu() {
+  els.topbarActions?.classList.remove('open');
+  els.topbarMoreBtn?.classList.remove('active');
+  els.topbarMoreBtn?.setAttribute('aria-expanded', 'false');
+}
+els.topbarMoreBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const isOpen = els.topbarActions?.classList.toggle('open');
+  els.topbarMoreBtn.classList.toggle('active', Boolean(isOpen));
+  els.topbarMoreBtn.setAttribute('aria-expanded', String(Boolean(isOpen)));
+});
+els.topbarActions?.addEventListener('click', () => {
+  closeTopbarMenu();
+});
+document.addEventListener('click', (e) => {
+  if (els.topbarActions?.classList.contains('open') && !els.topbarActions.contains(e.target) && e.target !== els.topbarMoreBtn) {
+    closeTopbarMenu();
+  }
 });
 els.copyChatBtn?.addEventListener('click', copyEntireChat);
 els.notifyBtn?.addEventListener('click', toggleNotifications);
@@ -3428,7 +3725,7 @@ els.previewModeMobileBtn.addEventListener('click', () => {
 els.previewGoBtn.addEventListener('click', () => {
   const u = els.previewUrlBarInput.value.trim();
   if (/^https?:\/\//i.test(u)) {
-    const repo = activeContactInfo().repo || state.activeRepo;
+    const repo = state.previewActiveRepo || activeContactInfo().repo || state.activeRepo;
     state.previewUrls = { ...(state.previewUrls || {}), [repo]: u };
     saveJson(STORAGE_KEYS.previewUrls, state.previewUrls);
     loadPreviewUrl(u);
@@ -3453,6 +3750,18 @@ function renderModelsGuide() {
         ${section.items.map((m) => {
     const isActive = m.kind === 'agent' ? activeAgent === m.id : activeFast === m.id;
     const modeTag = m.kind === 'agent' ? 'Agent Mode' : 'Ask / Plan';
+    const remPct = getRemainingQuotaPct(m.id);
+    const quotaHtml = remPct !== null ? `
+            <div class="model-card-quota">
+              <div class="model-card-quota-row">
+                <span>Daily tokens left</span>
+                <span class="quota-bar-pct">${remPct}%</span>
+              </div>
+              <div class="quota-bar-track">
+                <div class="quota-bar-fill ${remPct <= 15 ? 'low' : (remPct <= 35 ? 'warn' : '')}" style="width: ${remPct}%;"></div>
+              </div>
+            </div>
+          ` : '';
     return `
             <div class="model-guide-card ${isActive ? 'active-model' : ''}">
               <div class="model-card-top">
@@ -3460,6 +3769,7 @@ function renderModelsGuide() {
                 <span class="model-tier-pill ${m.tierCls}">${escapeHtml(m.tier)}</span>
               </div>
               <div class="model-card-desc">${escapeHtml(m.desc)}</div>
+              ${quotaHtml}
               <div class="model-card-foot">
                 <span class="model-card-mode">${modeTag}</span>
                 <button type="button" class="${isActive ? 'secondary-btn' : 'primary-btn'} compact pick-guide-model-btn" data-m-kind="${m.kind}" data-m-id="${escapeHtml(m.id)}">
@@ -3587,6 +3897,12 @@ if ('serviceWorker' in navigator) {
 if (els.savePasscodeBtn) {
   els.savePasscodeBtn.textContent = hasAppPasscode() ? 'Update Lock' : 'Set Lock';
 }
+// Migrate GITutor preview URL to live Render deployment if still pointing to placeholder pages.dev
+if (state.previewUrls && (!state.previewUrls['Ricksmer/gitutor-agent'] || /gitutor-preview\.pages\.dev/i.test(state.previewUrls['Ricksmer/gitutor-agent']))) {
+  state.previewUrls['Ricksmer/gitutor-agent'] = 'https://gitutor.onrender.com';
+  saveJson(STORAGE_KEYS.previewUrls, state.previewUrls);
+}
+
 enforceOwnerGate();
 syncMobileModelVisibility();
 updateNotifyUi();

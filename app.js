@@ -1,14 +1,14 @@
-import { decryptVaultPayload } from './vaultCrypto.js?v=40';
-import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=40';
-import { saveFileBlob } from './fileStore.js?v=40';
-import { initGaeoBuddy } from './gaeoBuddy.js?v=40';
+import { decryptVaultPayload } from './vaultCrypto.js?v=41';
+import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=41';
+import { saveFileBlob } from './fileStore.js?v=41';
+import { initGaeoBuddy } from './gaeoBuddy.js?v=41';
 import {
   enforceOwnerGate,
   verifyOwnerGitHubToken,
   hasAppPasscode,
   setAppPasscode,
   lockSessionNow
-} from './authGate.js?v=40';
+} from './authGate.js?v=41';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
@@ -50,12 +50,14 @@ const MODEL_LABELS = {
   'opencode/big-pickle': 'Big Pickle',
   'opencode/deepseek-v4.1-flash-free': 'DeepSeek V4.1',
   'groq/llama-3.3-70b-versatile': 'Llama 3.3 70B',
+  'groq/qwen/qwen3-32b': 'Qwen 3 32B',
   'groq/meta-llama/llama-4-scout-17b-16e-instruct': 'Llama 4 Scout Vision',
   'gemini/gemini-4-hydrogen': 'Gemini 4 Hydrogen',
   'gemini/gemini-4-argon': 'Gemini 4 Argon',
   'gemini/gemini-4-neon': 'Gemini 4 Neon',
   'gemini/gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite',
   'gemini/gemini-3.1-flash-lite': 'Gemini 3.1 Flash-Lite',
+  'offline/local-search': 'Offline Local Assistant',
   'ollama/gemma4:12b': 'Gemma 4 12B (Local)',
   'ollama/qwen2.5-coder:7b': 'Qwen 2.5 Coder 7B (Local)',
   'ollama/gemma4:26b': 'Gemma 4 26B (Local)'
@@ -63,34 +65,47 @@ const MODEL_LABELS = {
 
 const MODEL_GUIDE_CATALOG = [
   {
-    group: 'Unlimited Cloud Models (Agent Mode)',
+    group: 'Ask & Plan · Fast & High-Quota (Online)',
     items: [
-      { id: 'opencode/nemotron-3.5-super-vl-free', kind: 'agent', name: 'Nemotron 3.5 Super', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Default all-rounder for GAEO. Strong full-stack coding, UI/layout reasoning, and clean PR execution.' },
-      { id: 'opencode/flint-40b-free', kind: 'agent', name: 'Flint 40B', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Dense 40B model built for heavy backend logic, multi-file refactors, and complex architecture.' },
-      { id: 'opencode/mimo-v2.6-flash-free', kind: 'agent', name: 'MiMo V2.6 Flash', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Fast, sharp coder ideal for rapid iterations, bug hunting, and writing automated tests.' },
-      { id: 'opencode/hy4-flash-free', kind: 'agent', name: 'HY4 Flash', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Well-balanced general model for clean explanations, structured planning, and everyday coding.' },
-      { id: 'opencode/nemotron-3.5-lightning-free', kind: 'agent', name: 'Nemotron 3.5 Lightning', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Lowest latency cloud model for quick edits, summaries, and lightweight repository tasks.' },
-      { id: 'opencode/beam-free', kind: 'agent', name: 'Beam', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Methodical step-by-step debugger and code reviewer with concise, disciplined diffs.' }
+      { id: 'gemini-3.5-flash-lite', kind: 'fast', name: 'Gemini 3.5 Flash-Lite', tier: 'Fast · High Quota', tierCls: 'tier-unlimited', desc: 'Fastest 1M-context Gemini model for instant Ask & Plan replies with the highest uptime and quota.' },
+      { id: 'groq', kind: 'fast', name: 'Groq · Llama 3.3 70B', tier: 'Ultra Fast · High Quota', tierCls: 'tier-unlimited', desc: 'Sub-second 70B open model on Groq LPUs. Great for fast brainstorming, Q&A, and planning.' },
+      { id: 'groq-qwen', kind: 'fast', name: 'Groq · Qwen 3 32B', tier: 'Fast · Coder', tierCls: 'tier-unlimited', desc: 'Alibaba Qwen 3 32B running on Groq for crisp coding explanations, debugging, and structured plans.' },
+      { id: 'groq-gemma', kind: 'fast', name: 'Groq · Llama 4 Scout', tier: 'Fast · Vision', tierCls: 'tier-unlimited', desc: 'Fast multimodal vision model on Groq for analyzing uploaded screenshots and images.' },
+      { id: 'gemini-4-hydrogen', kind: 'fast', name: 'Gemini 4 Hydrogen', tier: 'High Power · Quota', tierCls: 'tier-power', desc: 'Google’s balanced Gemini 4 daily driver (1M context + vision). Auto-falls back if overloaded.' },
+      { id: 'gemini-4-argon', kind: 'fast', name: 'Gemini 4 Argon', tier: 'Frontier · Quota', tierCls: 'tier-power', desc: 'Stronger interactive coding and deep research reasoning with 1M context. Stricter rate limits.' },
+      { id: 'gemini-4-neon', kind: 'fast', name: 'Gemini 4 Neon', tier: 'Frontier · Strict', tierCls: 'tier-power', desc: 'Maximum intelligence for tough architecture decisions and complex multi-step plans.' }
     ]
   },
   {
-    group: 'High-Power Cloud Models (Ask & Plan · Quota-Limited)',
+    group: 'Agent Mode · Unlimited Cloud Models',
     items: [
-      { id: 'gemini-4-hydrogen', kind: 'fast', name: 'Gemini 4 Hydrogen', tier: 'High Power · Quota', tierCls: 'tier-power', desc: 'Google’s balanced Gemini 4 daily driver (1M context + vision). Auto-falls back if Google returns 503 overload.' },
-      { id: 'gemini-4-argon', kind: 'fast', name: 'Gemini 4 Argon', tier: 'Frontier · Quota', tierCls: 'tier-power', desc: 'Stronger interactive coding and deep research reasoning with 1M context. Stricter rate limits.' },
-      { id: 'gemini-4-neon', kind: 'fast', name: 'Gemini 4 Neon', tier: 'Frontier · Strict', tierCls: 'tier-power', desc: 'Maximum intelligence for tough architecture decisions and complex multi-step plans. Tightest quota.' },
-      { id: 'gemini-3.5-flash-lite', kind: 'fast', name: 'Gemini 3.5 Flash-Lite', tier: 'Fast · High Quota', tierCls: 'tier-power', desc: 'Ultra-fast 1M-context Gemini model with the highest daily quota and highest uptime during peak hours.' },
-      { id: 'groq', kind: 'fast', name: 'Groq · Llama 3.3 70B', tier: 'Fast · High Quota', tierCls: 'tier-power', desc: 'Blazing-fast 70B open model on Groq LPUs. Great instant Ask/Plan backup when Gemini is busy.' }
+      { id: 'opencode/nemotron-3.5-super-vl-free', kind: 'agent', name: 'Nemotron 3.5 Super', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Default all-rounder for GAEO Agent. Strong full-stack coding, UI/layout reasoning, and clean PRs.' },
+      { id: 'opencode/flint-40b-free', kind: 'agent', name: 'Flint 40B', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Dense 40B engineering model for heavy backend logic, multi-file refactors, and architecture.' },
+      { id: 'opencode/mimo-v2.6-flash-free', kind: 'agent', name: 'MiMo V2.6 Flash', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Fast, sharp coder ideal for rapid iterations, bug fixes, and writing automated tests.' },
+      { id: 'opencode/hy4-flash-free', kind: 'agent', name: 'HY4 Flash', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Balanced general-purpose cloud model for clean explanations and structured code changes.' },
+      { id: 'opencode/nemotron-3.5-lightning-free', kind: 'agent', name: 'Nemotron 3.5 Lightning', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Lowest latency cloud model for quick edits, summaries, and lightweight repository tasks.' },
+      { id: 'opencode/beam-free', kind: 'agent', name: 'Beam', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Methodical step-by-step debugger and code reviewer with disciplined diffs.' }
     ]
   },
   {
     group: 'Local Models on Your PC (Ollama · Unlimited)',
+    localOnly: true,
     items: [
       { id: 'ollama-gemma12', kind: 'fast', name: 'Gemma 4 12B (Local)', tier: 'Local · Unlimited', tierCls: 'tier-unlimited', desc: 'Private, offline reasoning & planning running locally on your PC via Ollama.' },
       { id: 'ollama-qwen7', kind: 'fast', name: 'Qwen 2.5 Coder 7B (Local)', tier: 'Local · Unlimited', tierCls: 'tier-unlimited', desc: 'Fits 100% in your RTX 3060 GPU VRAM for fast, unlimited local coding.' }
     ]
   }
 ];
+
+const GROQ_PROVIDER_MODELS = {
+  'groq': 'llama-3.3-70b-versatile',
+  'groq-qwen': 'qwen/qwen3-32b',
+  'groq-gemma': 'meta-llama/llama-4-scout-17b-16e-instruct'
+};
+
+function isMobileDevice() {
+  return window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 820;
+}
 
 const OLLAMA_PROVIDER_MODELS = {
   'ollama-gemma12': 'gemma4:12b',
@@ -114,7 +129,9 @@ function isGeminiProvider(provider = state.fastProvider) {
   return Boolean(GEMINI_PROVIDER_MODELS[provider]);
 }
 
-const GAEO_PERSONA = 'You are GAEO, Ricksmer\'s personal AI assistant and chief of staff with full visibility across every project and floor. You coordinate his project managers, summarize cross-project status, plan work, and speak concisely in plain English. If Ricksmer asks to create a brand-new project or GitHub repository, include a single action tag on its own line in this exact format: [create_repo name="short-repo-slug" private="true" description="Short description" task="Initial build prompt"] so he can confirm and create it in one tap.';
+const STRICT_HONESTY_RULE = 'STRICT HONESTY RULE: Never claim, imply, or exaggerate that a feature, bug fix, commit, or file has already been implemented or deployed unless you directly see proof in the provided context. In Ask and Plan modes you CANNOT edit files or run code — clearly separate what currently exists from what is proposed, and say honestly if you cannot verify a file.';
+
+const GAEO_PERSONA = `You are GAEO, Ricksmer's personal AI assistant and chief of staff with full visibility across every project and floor. You coordinate his project managers, summarize cross-project status, plan work, and speak concisely in plain English. ${STRICT_HONESTY_RULE} If Ricksmer asks to create a brand-new project or GitHub repository, include a single action tag on its own line in this exact format: [create_repo name="short-repo-slug" private="true" description="Short description" task="Initial build prompt"] so he can confirm and create it in one tap.`;
 
 function projectDisplayName(repo) {
   const leaf = (repo || '').split('/')[1] || repo || 'Project';
@@ -126,7 +143,7 @@ function projectDisplayName(repo) {
 
 function managerPersonaFor(repo) {
   const proj = projectDisplayName(repo);
-  return `You are the ${proj} Manager — the dedicated floor boss for the ${proj} project (${repo}), reporting to Ricksmer and GAEO. You own this project's architecture, backlog, code quality, and Pull Requests. Stay strictly focused on ${proj} and speak concisely in plain English.`;
+  return `You are the ${proj} Manager — the dedicated floor boss for the ${proj} project (${repo}), reporting to Ricksmer and GAEO. You own this project's architecture, backlog, code quality, and Pull Requests. Stay strictly focused on ${proj} and speak concisely in plain English. ${STRICT_HONESTY_RULE}`;
 }
 
 const ICONS = {
@@ -137,7 +154,11 @@ const ICONS = {
   pr: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="3"></circle><circle cx="6" cy="6" r="3"></circle><path d="M13 6h3a2 2 0 0 1 2 2v7"></path><line x1="6" y1="9" x2="6" y2="21"></line></svg>',
   external: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>',
   edit: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>',
-  trash: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>'
+  trash: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>',
+  up: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>',
+  down: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>',
+  zap: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>',
+  close: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>'
 };
 
 function normalizeMode(raw) {
@@ -159,7 +180,7 @@ const state = {
   repoVisibility: {},
   model: localStorage.getItem(STORAGE_KEYS.model) || 'opencode/nemotron-3.5-super-vl-free',
   mode: normalizeMode(localStorage.getItem(STORAGE_KEYS.mode) || 'agent'),
-  fastProvider: localStorage.getItem(STORAGE_KEYS.fastProvider) || 'gemini-4-hydrogen',
+  fastProvider: localStorage.getItem(STORAGE_KEYS.fastProvider) || 'gemini-3.5-flash-lite',
   fastKey: localStorage.getItem(STORAGE_KEYS.fastKey) || '',
   threads: [],
   activeThread: null,
@@ -169,7 +190,15 @@ const state = {
   artifacts: [],
   editingArtifactId: null,
   outbox: loadJson(STORAGE_KEYS.outbox, []),
-  pollTimer: null
+  pollTimer: null,
+  isGenerating: false,
+  activeAbort: null,
+  promptQueue: [],
+  directLineCollapsed: localStorage.getItem('devconsole_direct_collapsed') === '1',
+  directLineOrder: loadJson('devconsole_direct_order', []),
+  reorderDirectMode: false,
+  reorderChatsMode: false,
+  chatOrder: loadJson('devconsole_chat_order', [])
 };
 
 const els = {
@@ -178,6 +207,9 @@ const els = {
   menuBtn: document.getElementById('menuBtn'),
   closeSidebarBtn: document.getElementById('closeSidebarBtn'),
   leaderList: document.getElementById('leaderList'),
+  toggleDirectLineBtn: document.getElementById('toggleDirectLineBtn'),
+  reorderDirectLineBtn: document.getElementById('reorderDirectLineBtn'),
+  reorderChatsBtn: document.getElementById('reorderChatsBtn'),
   openNewRepoBtn: document.getElementById('openNewRepoBtn'),
   newChatBtn: document.getElementById('newChatBtn'),
   refreshThreadsBtn: document.getElementById('refreshThreadsBtn'),
@@ -195,6 +227,7 @@ const els = {
   artifactsCountDot: document.getElementById('artifactsCountDot'),
   scheduleToggleBtn: document.getElementById('scheduleToggleBtn'),
   scheduleToggleText: document.getElementById('scheduleToggleText'),
+  copyChatBtn: document.getElementById('copyChatBtn'),
   lockAppBtn: document.getElementById('lockAppBtn'),
   refreshChatBtn: document.getElementById('refreshChatBtn'),
   outboxBanner: document.getElementById('outboxBanner'),
@@ -217,9 +250,11 @@ const els = {
   modelsCatalogBody: document.getElementById('modelsCatalogBody'),
   muteEmailsBtn: document.getElementById('muteEmailsBtn'),
   composerForm: document.getElementById('composerForm'),
+  promptQueueBar: document.getElementById('promptQueueBar'),
   composerAttachments: document.getElementById('composerAttachments'),
   chatFileInput: document.getElementById('chatFileInput'),
   promptInput: document.getElementById('promptInput'),
+  stopBtn: document.getElementById('stopBtn'),
   sendBtn: document.getElementById('sendBtn'),
   artifactsModal: document.getElementById('artifactsModal'),
   artifactsWorkspaceLabel: document.getElementById('artifactsWorkspaceLabel'),
@@ -820,13 +855,15 @@ function updateModeUi() {
   state.fastMessages = loadJson(fastChatStorageKey(), []);
   const modeLabel = isPlan ? 'Plan' : (isAsk ? 'Ask' : 'Agent');
   const engineLabel = (isAsk || isPlan)
-    ? (isLocal
-      ? (MODEL_LABELS[`ollama/${OLLAMA_PROVIDER_MODELS[state.fastProvider]}`] || 'Local Ollama')
-      : (state.fastKey
-        ? (isGeminiProvider()
-          ? (MODEL_LABELS[`gemini/${GEMINI_PROVIDER_MODELS[state.fastProvider]}`] || 'Gemini 4 Hydrogen')
-          : 'Llama 3.3 70B')
-        : (isPlan ? 'Cloud Planner' : 'Add Ask key in Settings')))
+    ? (!navigator.onLine && !isLocal
+      ? 'Offline Local Assistant'
+      : (isLocal
+        ? (MODEL_LABELS[`ollama/${OLLAMA_PROVIDER_MODELS[state.fastProvider]}`] || 'Local Ollama')
+        : (state.fastKey
+          ? (isGeminiProvider()
+            ? (MODEL_LABELS[`gemini/${GEMINI_PROVIDER_MODELS[state.fastProvider]}`] || 'Gemini 3.5 Flash-Lite')
+            : (MODEL_LABELS[`groq/${GROQ_PROVIDER_MODELS[state.fastProvider] || 'llama-3.3-70b-versatile'}`] || 'Llama 3.3 70B'))
+          : (isPlan ? 'Offline / Cloud Planner' : 'Add Ask key or use Offline'))))
     : (MODEL_LABELS[state.model] || state.model);
 
   if (state.activeThread) {
@@ -877,17 +914,17 @@ function updatePlaceholder() {
   }
 }
 
-function renderRepoSelect() {
-  if (!state.repos.length) state.repos = [...DEFAULT_REPOS];
-  if (!state.repos.includes(state.activeRepo)) state.activeRepo = state.repos[0];
-
-  // Validate activeContact still matches gaeo or one of the configured repos
-  if (state.activeContact !== 'gaeo') {
-    const r = state.activeContact.replace(/^manager:/, '');
-    if (!state.repos.includes(r)) state.activeContact = 'gaeo';
+function applyDirectLineCollapse() {
+  if (!els.leaderList) return;
+  els.leaderList.classList.toggle('collapsed', state.directLineCollapsed);
+  if (els.toggleDirectLineBtn) {
+    els.toggleDirectLineBtn.classList.toggle('collapsed', state.directLineCollapsed);
+    els.toggleDirectLineBtn.setAttribute('aria-expanded', String(!state.directLineCollapsed));
   }
+}
 
-  const leaders = [
+function getOrderedLeaders() {
+  const base = [
     {
       id: 'gaeo',
       name: 'GAEO',
@@ -902,20 +939,64 @@ function renderRepoSelect() {
       isManager: true
     }))
   ];
+  const order = Array.isArray(state.directLineOrder) ? state.directLineOrder : [];
+  if (!order.length) return base;
+  const idxMap = new Map(order.map((id, i) => [id, i]));
+  return [...base].sort((a, b) => {
+    const ia = idxMap.has(a.id) ? idxMap.get(a.id) : 9999;
+    const ib = idxMap.has(b.id) ? idxMap.get(b.id) : 9999;
+    return ia - ib;
+  });
+}
 
-  els.leaderList.innerHTML = leaders.map((l) => {
+function moveDirectLine(id, delta) {
+  const ordered = getOrderedLeaders().map((l) => l.id);
+  const idx = ordered.indexOf(id);
+  const nextIdx = idx + delta;
+  if (idx < 0 || nextIdx < 0 || nextIdx >= ordered.length) return;
+  [ordered[idx], ordered[nextIdx]] = [ordered[nextIdx], ordered[idx]];
+  state.directLineOrder = ordered;
+  saveJson('devconsole_direct_order', ordered);
+  renderRepoSelect();
+}
+
+function renderRepoSelect() {
+  if (!state.repos.length) state.repos = [...DEFAULT_REPOS];
+  if (!state.repos.includes(state.activeRepo)) state.activeRepo = state.repos[0];
+
+  // Validate activeContact still matches gaeo or one of the configured repos
+  if (state.activeContact !== 'gaeo') {
+    const r = state.activeContact.replace(/^manager:/, '');
+    if (!state.repos.includes(r)) state.activeContact = 'gaeo';
+  }
+
+  const leaders = getOrderedLeaders();
+
+  els.leaderList.innerHTML = leaders.map((l, idx) => {
     const active = state.activeContact === l.id ? 'active' : '';
     const cls = l.isManager ? 'manager-item' : 'gaeo-item';
+    const reorderHtml = state.reorderDirectMode ? `
+      <div class="reorder-controls">
+        <button type="button" class="reorder-btn" data-move-leader="${escapeHtml(l.id)}" data-delta="-1" ${idx === 0 ? 'disabled' : ''} title="Move up">${ICONS.up}</button>
+        <button type="button" class="reorder-btn" data-move-leader="${escapeHtml(l.id)}" data-delta="1" ${idx === leaders.length - 1 ? 'disabled' : ''} title="Move down">${ICONS.down}</button>
+      </div>
+    ` : '';
     return `
-      <button type="button" class="leader-item ${cls} ${active}" data-contact="${escapeHtml(l.id)}">
-        <div class="leader-avatar">${l.isManager ? ICONS.manager : ICONS.gaeo}</div>
-        <div class="leader-info">
-          <div class="leader-name">${escapeHtml(l.name)}</div>
-          <div class="leader-role">${escapeHtml(l.role)}</div>
-        </div>
-      </button>
+      <div class="thread-item-row">
+        <button type="button" class="leader-item ${cls} ${active}" data-contact="${escapeHtml(l.id)}">
+          <div class="leader-avatar">${l.isManager ? ICONS.manager : ICONS.gaeo}</div>
+          <div class="leader-info">
+            <div class="leader-name">${escapeHtml(l.name)}</div>
+            <div class="leader-role">${escapeHtml(l.role)}</div>
+          </div>
+        </button>
+        ${reorderHtml}
+      </div>
     `;
   }).join('');
+
+  applyDirectLineCollapse();
+  els.reorderDirectLineBtn?.classList.toggle('active', state.reorderDirectMode);
 
   els.leaderList.querySelectorAll('.leader-item').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -938,29 +1019,91 @@ function renderRepoSelect() {
       loadThreads();
     });
   });
+
+  els.leaderList.querySelectorAll('[data-move-leader]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      moveDirectLine(btn.dataset.moveLeader, Number(btn.dataset.delta));
+    });
+  });
+}
+
+function threadKey(issue) {
+  return `${issue._repo || state.activeRepo}#${issue.number}`;
+}
+
+function detectThreadLineLabel(issue, repo) {
+  const body = String(issue.body || '');
+  const m = body.match(/\[role:(gaeo|manager)\]/i);
+  if (m && m[1].toLowerCase() === 'gaeo') return 'GAEO';
+  if (m && m[1].toLowerCase() === 'manager') return `${projectDisplayName(repo)} Manager`;
+  return `${projectDisplayName(repo)} Manager`;
+}
+
+function getOrderedThreads() {
+  const order = Array.isArray(state.chatOrder) ? state.chatOrder : [];
+  if (!order.length) return state.threads;
+  const idxMap = new Map(order.map((k, i) => [k, i]));
+  return [...state.threads].sort((a, b) => {
+    const ka = threadKey(a);
+    const kb = threadKey(b);
+    const hasA = idxMap.has(ka);
+    const hasB = idxMap.has(kb);
+    if (hasA && hasB) return idxMap.get(ka) - idxMap.get(kb);
+    if (hasA) return -1;
+    if (hasB) return 1;
+    return new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime();
+  });
+}
+
+function moveChatOrder(key, delta) {
+  const ordered = getOrderedThreads().map((t) => threadKey(t));
+  const idx = ordered.indexOf(key);
+  const nextIdx = idx + delta;
+  if (idx < 0 || nextIdx < 0 || nextIdx >= ordered.length) return;
+  [ordered[idx], ordered[nextIdx]] = [ordered[nextIdx], ordered[idx]];
+  state.chatOrder = ordered;
+  saveJson('devconsole_chat_order', ordered);
+  renderThreads();
 }
 
 function renderThreads() {
-  if (!state.threads.length) {
+  els.reorderChatsBtn?.classList.toggle('active', state.reorderChatsMode);
+  const list = getOrderedThreads();
+  if (!list.length) {
     els.threadList.innerHTML = `<div style="padding:12px 6px;font-size:12.5px;color:var(--muted);">No chats yet. Start a new chat above.</div>`;
     return;
   }
 
-  els.threadList.innerHTML = state.threads
-    .map((issue) => {
-      const active = state.activeThread?.number === issue.number ? 'active' : '';
+  const showLineBadge = isGaeoContact();
+  els.threadList.innerHTML = list
+    .map((issue, idx) => {
+      const repo = issue._repo || state.activeRepo;
+      const tKey = threadKey(issue);
+      const active = state.activeThread?.number === issue.number && (state.activeThread?._repo || state.activeRepo) === repo ? 'active' : '';
       const hasAuto = (issue.labels || []).some((l) => (l.name || l) === 'ai-todo');
       const time = formatShortTime(issue.updated_at);
+      const lineLabel = issue._lineLabel || detectThreadLineLabel(issue, repo);
+      const reorderHtml = state.reorderChatsMode ? `
+        <div class="reorder-controls">
+          <button type="button" class="reorder-btn" data-move-chat="${escapeHtml(tKey)}" data-delta="-1" ${idx === 0 ? 'disabled' : ''} title="Move up">${ICONS.up}</button>
+          <button type="button" class="reorder-btn" data-move-chat="${escapeHtml(tKey)}" data-delta="1" ${idx === list.length - 1 ? 'disabled' : ''} title="Move down">${ICONS.down}</button>
+        </div>
+      ` : '';
       return `
-        <button class="thread-item ${active}" data-issue="${issue.number}">
-          <div class="thread-title">${escapeHtml(issue.title)}</div>
-          <div class="thread-meta">
-            <span>#${issue.number}</span>
-            <span>·</span>
-            <span>${time}</span>
-            ${hasAuto ? '<span class="tag-auto">8 AM</span>' : ''}
-          </div>
-        </button>
+        <div class="thread-item-row">
+          <button class="thread-item ${active}" data-issue="${issue.number}" data-repo="${escapeHtml(repo)}">
+            <div class="thread-title">${escapeHtml(issue.title)}</div>
+            <div class="thread-meta">
+              ${showLineBadge ? `<span class="thread-line-pill">${escapeHtml(lineLabel)}</span>` : ''}
+              <span>#${issue.number}</span>
+              <span>·</span>
+              <span>${time}</span>
+              ${hasAuto ? '<span class="tag-auto">8 AM</span>' : ''}
+            </div>
+          </button>
+          ${reorderHtml}
+        </div>
       `;
     })
     .join('');
@@ -968,11 +1111,19 @@ function renderThreads() {
   els.threadList.querySelectorAll('.thread-item').forEach((btn) => {
     btn.addEventListener('click', () => {
       const num = Number(btn.dataset.issue);
-      const found = state.threads.find((t) => t.number === num);
+      const repo = btn.dataset.repo || state.activeRepo;
+      const found = state.threads.find((t) => t.number === num && (t._repo || state.activeRepo) === repo);
       if (found) {
         selectThread(found);
         closeDrawer();
       }
+    });
+  });
+
+  els.threadList.querySelectorAll('[data-move-chat]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      moveChatOrder(btn.dataset.moveChat, Number(btn.dataset.delta));
     });
   });
 }
@@ -987,18 +1138,46 @@ function formatShortTime(iso) {
 }
 
 async function loadThreads() {
-  const cacheKey = STORAGE_KEYS.cachePrefix + 'threads_' + state.activeRepo;
-  const cached = loadJson(cacheKey, []);
-  if (cached.length && !state.threads.length) {
-    state.threads = cached;
+  const reposToLoad = isGaeoContact() ? [...state.repos] : [state.activeRepo];
+
+  // Hydrate immediately from local cache (also works 100% offline)
+  const cachedCombined = [];
+  for (const repo of reposToLoad) {
+    const cacheKey = STORAGE_KEYS.cachePrefix + 'threads_' + repo;
+    const cached = loadJson(cacheKey, []);
+    for (const it of cached) {
+      cachedCombined.push({ ...it, _repo: repo, _lineLabel: detectThreadLineLabel(it, repo) });
+    }
+  }
+  if (cachedCombined.length) {
+    cachedCombined.sort((a, b) => new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime());
+    state.threads = cachedCombined;
+    renderThreads();
+  } else {
+    state.threads = [];
     renderThreads();
   }
 
   if (!navigator.onLine) return;
   try {
-    const items = await ghFetch(`/repos/${state.activeRepo}/issues?state=open&per_page=30&sort=updated`);
-    state.threads = items.filter((it) => !it.pull_request);
-    saveJson(cacheKey, state.threads);
+    const results = await Promise.all(
+      reposToLoad.map(async (repo) => {
+        try {
+          const items = await ghFetch(`/repos/${repo}/issues?state=open&per_page=25&sort=updated`);
+          const clean = items.filter((it) => !it.pull_request);
+          saveJson(STORAGE_KEYS.cachePrefix + 'threads_' + repo, clean);
+          return clean.map((it) => ({ ...it, _repo: repo, _lineLabel: detectThreadLineLabel(it, repo) }));
+        } catch {
+          return loadJson(STORAGE_KEYS.cachePrefix + 'threads_' + repo, []).map((it) => ({
+            ...it,
+            _repo: repo,
+            _lineLabel: detectThreadLineLabel(it, repo)
+          }));
+        }
+      })
+    );
+    const merged = results.flat().sort((a, b) => new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime());
+    state.threads = merged;
     renderThreads();
   } catch (err) {
     console.warn('Failed to load threads:', err);
@@ -1007,6 +1186,13 @@ async function loadThreads() {
 
 async function selectThread(issue) {
   stopPolling();
+  const targetRepo = issue._repo || state.activeRepo;
+  if (targetRepo && targetRepo !== state.activeRepo) {
+    state.activeRepo = targetRepo;
+    localStorage.setItem(STORAGE_KEYS.activeRepo, targetRepo);
+    loadArtifacts();
+    updatePreviewButton();
+  }
   state.activeThread = issue;
   state.fastMessages = loadJson(fastChatStorageKey(), []);
   updateModeUi();
@@ -1093,9 +1279,45 @@ function getUnifiedMessages() {
   return combined.sort((a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime());
 }
 
+function copyEntireChat() {
+  const all = getUnifiedMessages();
+  if (!all.length) return;
+  const transcript = all.map((m) => {
+    const sender = m.role === 'assistant' ? (m.senderRole || extractRoleFromText(m.body) || 'GAEO') : 'You';
+    return `${sender}:\n${stripInternalTags(m.body)}`;
+  }).join('\n\n---\n\n');
+  navigator.clipboard?.writeText(transcript).then(() => {
+    if (!els.copyChatBtn) return;
+    const prev = els.copyChatBtn.innerHTML;
+    els.copyChatBtn.innerHTML = ICONS.check;
+    els.copyChatBtn.classList.add('active');
+    setTimeout(() => {
+      els.copyChatBtn.innerHTML = prev;
+      els.copyChatBtn.classList.remove('active');
+    }, 1500);
+  }).catch(() => {});
+}
+
+function editLatestUserPrompt(msgId, cleanText) {
+  if (state.isGenerating) stopOngoingPrompt();
+  els.promptInput.value = cleanText || '';
+  els.promptInput.style.height = 'auto';
+  els.promptInput.style.height = Math.min(els.promptInput.scrollHeight, 140) + 'px';
+
+  // If this message came from fastMessages (Ask/Plan), trim it and any trailing assistant reply so re-sending replaces it cleanly
+  const fIdx = state.fastMessages.findIndex((x) => String(x.id) === String(msgId));
+  if (fIdx !== -1) {
+    state.fastMessages = state.fastMessages.slice(0, fIdx);
+    saveJson(fastChatStorageKey(), state.fastMessages);
+    renderMessages();
+  }
+  els.promptInput.focus();
+}
+
 function renderMessages() {
   const all = getUnifiedMessages();
   gaeoBuddy.setChatActive(all.length > 0);
+  els.copyChatBtn?.classList.toggle('hidden', all.length === 0);
 
   if (!all.length) {
     els.emptyState.classList.remove('hidden');
@@ -1103,8 +1325,13 @@ function renderMessages() {
     return;
   }
 
+  let lastUserIdx = -1;
+  for (let i = all.length - 1; i >= 0; i--) {
+    if (all[i].role === 'user') { lastUserIdx = i; break; }
+  }
+
   els.emptyState.classList.add('hidden');
-  els.messagesList.innerHTML = all.map((m) => {
+  els.messagesList.innerHTML = all.map((m, idx) => {
     const modelId = m.model || extractModelFromText(m.body);
     const modelLabel = modelId ? (MODEL_LABELS[modelId] || modelId.replace('opencode/', '')) : '';
     const roleLabel = m.senderRole || extractRoleFromText(m.body);
@@ -1146,6 +1373,7 @@ function renderMessages() {
 
     const senderName = m.role === 'assistant' ? (roleLabel || 'GAEO') : 'You';
     const showRunPlan = m.role === 'assistant' && m.isPlan;
+    const isLatestUser = idx === lastUserIdx;
     const attHtml = Array.isArray(m.attachments) && m.attachments.length
       ? `<div class="msg-attachments">${m.attachments.map((att) => `
           <div class="msg-att-card">
@@ -1163,6 +1391,10 @@ function renderMessages() {
           ${m.isAsk ? '<span class="model-chip">Ask</span>' : ''}
           ${modelLabel ? `<span class="model-chip">${escapeHtml(modelLabel)}</span>` : ''}
           <span>${m.queued ? 'Queued offline' : timeStr}</span>
+          <span class="msg-actions">
+            <button type="button" class="msg-act-btn copy-msg-btn" data-copy-msg="${encodeURIComponent(clean)}" title="Copy message">${ICONS.copy}</button>
+            ${isLatestUser ? `<button type="button" class="msg-act-btn edit-latest-btn" data-edit-id="${escapeHtml(m.id)}" data-edit-text="${encodeURIComponent(clean)}" title="Edit & resend">${ICONS.edit}</button>` : ''}
+          </span>
         </div>
         <div class="msg-bubble">
           ${attHtml}
@@ -1176,6 +1408,26 @@ function renderMessages() {
       </article>
     `;
   }).join('');
+
+  els.messagesList.querySelectorAll('.copy-msg-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(decodeURIComponent(btn.dataset.copyMsg));
+        btn.innerHTML = ICONS.check;
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.innerHTML = ICONS.copy;
+          btn.classList.remove('copied');
+        }, 1400);
+      } catch { /* noop */ }
+    });
+  });
+
+  els.messagesList.querySelectorAll('.edit-latest-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      editLatestUserPrompt(btn.dataset.editId, decodeURIComponent(btn.dataset.editText));
+    });
+  });
 
   els.messagesList.querySelectorAll('.run-plan-btn').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -1292,34 +1544,253 @@ async function hydratePrCard(card, repo, prNumber) {
   }
 }
 
-// ---------- Fast Direct Chat (1-4s) ----------
+// ---------- Fast Direct Chat (1-4s) + Offline Ask/Plan + Prompt Queue ----------
+
+const projectsBriefCache = new Map();
+const BRIEF_TTL_MS = 5 * 60 * 1000;
+
+async function ghFetchWithTimeout(path, ms = 2200) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  try {
+    return await ghFetch(path, { signal: ctrl.signal });
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(t);
+  }
+}
 
 async function fetchProjectsBriefForContact(contact) {
   if (!navigator.onLine) return '';
   const ordered = contact.allProjects
-    ? [state.activeRepo, ...state.repos.filter((r) => r !== state.activeRepo)].slice(0, 4)
+    ? [state.activeRepo, ...state.repos.filter((r) => r !== state.activeRepo)].slice(0, 3)
     : [contact.repo];
+  const now = Date.now();
   const briefs = await Promise.all(ordered.map(async (repo) => {
     const label = contact.allProjects
       ? (repo === state.activeRepo ? `${projectDisplayName(repo)} (${repo} — active floor)` : `${projectDisplayName(repo)} (${repo})`)
       : `${projectDisplayName(repo)} (${repo})`;
+    const cached = projectsBriefCache.get(repo);
+    if (cached && now - cached.ts < BRIEF_TTL_MS) {
+      return `Project: ${label}\n${cached.body}`;
+    }
     try {
       const [readmeRes, treeRes] = await Promise.all([
-        ghFetch(`/repos/${repo}/readme`).catch(() => null),
-        ghFetch(`/repos/${repo}/contents`).catch(() => null)
+        ghFetchWithTimeout(`/repos/${repo}/readme`, 2200),
+        ghFetchWithTimeout(`/repos/${repo}/contents`, 2200)
       ]);
       const files = Array.isArray(treeRes) ? treeRes.map((f) => `${f.name}${f.type === 'dir' ? '/' : ''}`).join(', ') : '';
       let readme = '';
       if (readmeRes?.content) {
-        const limit = ordered.length === 1 || repo === state.activeRepo ? 3200 : 1200;
+        const limit = ordered.length === 1 || repo === state.activeRepo ? 2600 : 1000;
         readme = atob(readmeRes.content.replace(/\n/g, '')).slice(0, limit);
       }
-      return `Project: ${label}\nFiles: ${files}\nREADME:\n${readme}`;
+      const body = `Files: ${files}\nREADME:\n${readme}`;
+      if (files || readme) projectsBriefCache.set(repo, { ts: now, body });
+      return `Project: ${label}\n${body}`;
     } catch {
       return `Project: ${label}`;
     }
   }));
   return briefs.join('\n\n---\n\n');
+}
+
+function setGenerating(active) {
+  state.isGenerating = Boolean(active);
+  els.stopBtn?.classList.toggle('hidden', !state.isGenerating);
+  gaeoBuddy.setThinking(state.isGenerating);
+}
+
+function stopOngoingPrompt({ keepQueue = true } = {}) {
+  if (state.activeAbort) {
+    try { state.activeAbort.abort(); } catch { /* noop */ }
+    state.activeAbort = null;
+  }
+  stopPolling();
+  setGenerating(false);
+  hideCloudStatus();
+  if (!keepQueue) {
+    state.promptQueue = [];
+    renderPromptQueue();
+  }
+}
+
+function enqueuePrompt(text, mode, attachments = []) {
+  state.promptQueue.push({
+    id: 'pq-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+    text,
+    mode,
+    attachments
+  });
+  renderPromptQueue();
+}
+
+function renderPromptQueue() {
+  if (!els.promptQueueBar) return;
+  if (!state.promptQueue.length) {
+    els.promptQueueBar.classList.add('hidden');
+    els.promptQueueBar.innerHTML = '';
+    return;
+  }
+  els.promptQueueBar.classList.remove('hidden');
+  els.promptQueueBar.innerHTML = state.promptQueue.map((item, idx) => `
+    <div class="queue-row" data-qid="${escapeHtml(item.id)}">
+      <span class="queue-badge">Q${idx + 1}</span>
+      <span class="queue-text" title="${escapeHtml(item.text)}">${escapeHtml(item.text)}</span>
+      <div class="queue-actions">
+        <button type="button" class="queue-btn" data-q-act="up" data-qid="${escapeHtml(item.id)}" ${idx === 0 ? 'disabled' : ''} title="Move up">${ICONS.up}</button>
+        <button type="button" class="queue-btn" data-q-act="down" data-qid="${escapeHtml(item.id)}" ${idx === state.promptQueue.length - 1 ? 'disabled' : ''} title="Move down">${ICONS.down}</button>
+        <button type="button" class="queue-btn" data-q-act="edit" data-qid="${escapeHtml(item.id)}" title="Edit queued prompt">${ICONS.edit}</button>
+        <button type="button" class="queue-btn push" data-q-act="push" data-qid="${escapeHtml(item.id)}" title="Push through now">${ICONS.zap}</button>
+        <button type="button" class="queue-btn" data-q-act="remove" data-qid="${escapeHtml(item.id)}" title="Remove">${ICONS.close}</button>
+      </div>
+    </div>
+  `).join('');
+
+  els.promptQueueBar.querySelectorAll('[data-q-act]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const act = btn.dataset.qAct;
+      const qid = btn.dataset.qid;
+      const idx = state.promptQueue.findIndex((x) => x.id === qid);
+      if (idx === -1) return;
+      if (act === 'up' && idx > 0) {
+        [state.promptQueue[idx - 1], state.promptQueue[idx]] = [state.promptQueue[idx], state.promptQueue[idx - 1]];
+        renderPromptQueue();
+      } else if (act === 'down' && idx < state.promptQueue.length - 1) {
+        [state.promptQueue[idx + 1], state.promptQueue[idx]] = [state.promptQueue[idx], state.promptQueue[idx + 1]];
+        renderPromptQueue();
+      } else if (act === 'remove') {
+        state.promptQueue.splice(idx, 1);
+        renderPromptQueue();
+      } else if (act === 'edit') {
+        const item = state.promptQueue[idx];
+        const edited = window.prompt('Edit queued prompt:', item.text);
+        if (edited !== null && edited.trim()) {
+          item.text = edited.trim();
+          renderPromptQueue();
+        }
+      } else if (act === 'push') {
+        const [item] = state.promptQueue.splice(idx, 1);
+        renderPromptQueue();
+        stopOngoingPrompt({ keepQueue: true });
+        await sendPrompt(item.text, {
+          forceAgent: item.mode === 'agent',
+          overrideMode: item.mode,
+          attachments: item.attachments,
+          bypassQueue: true
+        });
+      }
+    });
+  });
+}
+
+async function drainPromptQueue() {
+  if (state.isGenerating || !state.promptQueue.length) return;
+  const next = state.promptQueue.shift();
+  renderPromptQueue();
+  if (!next) return;
+  await sendPrompt(next.text, {
+    forceAgent: next.mode === 'agent',
+    overrideMode: next.mode,
+    attachments: next.attachments,
+    bypassQueue: true
+  });
+}
+
+function runOfflineDirectReply(trimmed, isPlan, contact) {
+  const reposToScan = contact.allProjects ? [...state.repos] : [contact.repo];
+  const terms = trimmed
+    .toLowerCase()
+    .replace(/[^a-z0-9\s_-]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !['the', 'and', 'for', 'with', 'that', 'this', 'from', 'what', 'how', 'can', 'you', 'are', 'our', 'about'].includes(w));
+
+  const artifactHits = [];
+  let totalArtifacts = 0;
+  for (const repo of reposToScan) {
+    const items = loadJson(STORAGE_KEYS.artifactsPrefix + repo, []);
+    totalArtifacts += items.length;
+    for (const a of items) {
+      const hay = `${a.name || ''} ${a.folder || ''} ${a.content || ''}`.toLowerCase();
+      let score = 0;
+      for (const t of terms) {
+        if (hay.includes(t)) score += (a.name || '').toLowerCase().includes(t) ? 3 : 1;
+      }
+      if (score > 0 || !terms.length) {
+        artifactHits.push({ repo, artifact: a, score });
+      }
+    }
+  }
+  artifactHits.sort((a, b) => b.score - a.score);
+
+  const threadHits = [];
+  for (const repo of reposToScan) {
+    const cachedThreads = loadJson(STORAGE_KEYS.cachePrefix + 'threads_' + repo, []);
+    for (const th of cachedThreads) {
+      const hay = `${th.title || ''} ${th.body || ''}`.toLowerCase();
+      let score = 0;
+      for (const t of terms) {
+        if (hay.includes(t)) score += 2;
+      }
+      if (score > 0) threadHits.push({ repo, thread: th, score });
+    }
+  }
+  threadHits.sort((a, b) => b.score - a.score);
+
+  const topArts = artifactHits.slice(0, 4);
+  const topThreads = threadHits.slice(0, 3);
+
+  if (isPlan) {
+    const lines = [
+      `### Offline Plan Draft (${contact.name})`,
+      `You are currently **offline**, so this plan is generated locally from your cached workspace data (${totalArtifacts} cached artifact(s) across ${reposToScan.length} project(s)). No repository files were edited.`,
+      '',
+      '### 1. Goal',
+      `- ${trimmed}`,
+      '',
+      '### 2. Relevant Cached Artifacts'
+    ];
+    if (topArts.length) {
+      for (const h of topArts) {
+        const snippet = String(h.artifact.content || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+        lines.push(`- **${projectDisplayName(h.repo)} · ${h.artifact.folder || 'General'}/${h.artifact.name}**${snippet ? ` — ${snippet}...` : ''}`);
+      }
+    } else {
+      lines.push('- No matching cached artifacts found locally for these keywords.');
+    }
+    lines.push('', '### 3. Suggested Next Steps');
+    lines.push('- Review the related artifacts and confirm exact target files.');
+    lines.push('- Refine scope or edge cases while offline.');
+    lines.push('- When back online, tap **Execute in Agent** below to run this plan on the cloud repo and open a PR.');
+    return lines.join('\n');
+  }
+
+  const lines = [
+    `**Offline Ask (${contact.name})** — running locally with zero internet (unlimited).`,
+    ''
+  ];
+  if (topArts.length) {
+    lines.push('### Matching Cached Artifacts');
+    for (const h of topArts) {
+      const snippet = String(h.artifact.content || '').replace(/\s+/g, ' ').trim().slice(0, 220);
+      lines.push(`- **${projectDisplayName(h.repo)} · ${h.artifact.folder || 'General'}/${h.artifact.name}**: ${snippet || '(Binary / media file cached locally)'}`);
+    }
+    lines.push('');
+  }
+  if (topThreads.length) {
+    lines.push('### Related Cached Chats');
+    for (const h of topThreads) {
+      lines.push(`- **${projectDisplayName(h.repo)} #${h.thread.number}**: ${h.thread.title}`);
+    }
+    lines.push('');
+  }
+  if (!topArts.length && !topThreads.length) {
+    lines.push(`No cached artifacts or chats matched \`${trimmed}\` across ${totalArtifacts} local artifact(s).`);
+    lines.push('');
+  }
+  lines.push('Note: Full LLM reasoning requires internet (or Local Ollama on your PC). Switch to **Agent** mode if you want to queue a cloud task that runs automatically once you reconnect.');
+  return lines.join('\n');
 }
 
 function renderPendingAttachments() {
@@ -1432,7 +1903,7 @@ function saveAttachmentsToArtifacts(attachments) {
 
 let cachedWorkingGeminiModel = null;
 
-async function callGeminiWithFallback(apiKey, body, preferredModel = 'gemini-4-hydrogen') {
+async function callGeminiWithFallback(apiKey, body, preferredModel = 'gemini-3.5-flash-lite', signal = undefined) {
   const candidates = [];
   if (preferredModel) candidates.push(preferredModel);
   if (cachedWorkingGeminiModel && !candidates.includes(cachedWorkingGeminiModel)) {
@@ -1442,14 +1913,20 @@ async function callGeminiWithFallback(apiKey, body, preferredModel = 'gemini-4-h
     if (!candidates.includes(m)) candidates.push(m);
   }
 
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const sleep = (ms) => new Promise((resolve, reject) => {
+    const id = setTimeout(resolve, ms);
+    if (signal) {
+      signal.addEventListener('abort', () => { clearTimeout(id); reject(new DOMException('Aborted', 'AbortError')); }, { once: true });
+    }
+  });
 
   const tryModel = async (model, allowRetry = true) => {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
+      body: JSON.stringify(body),
+      signal
     });
     if (res.ok) {
       const data = await res.json();
@@ -1467,7 +1944,7 @@ async function callGeminiWithFallback(apiKey, body, preferredModel = 'gemini-4-h
     } catch { /* noop */ }
     // Brief retry once on transient 503/500/502 overload before falling back to next model
     if (allowRetry && [500, 502, 503].includes(res.status)) {
-      await sleep(550);
+      await sleep(350);
       return tryModel(model, false);
     }
     return { ok: false, status: res.status, detail };
@@ -1481,15 +1958,13 @@ async function callGeminiWithFallback(apiKey, body, preferredModel = 'gemini-4-h
     if (r.status === 401 || r.status === 403) {
       throw new Error('Invalid Gemini API key — check Settings → AI');
     }
-    // On 404, 429 (quota), 500, 502, 503 (overloaded): automatically fall back to next healthy model!
     if (![404, 429, 500, 502, 503].includes(r.status)) {
       throw new Error(`Gemini API ${r.status}${r.detail ? `: ${r.detail}` : ''}`);
     }
   }
 
-  // Dynamic model discovery if all default names are unavailable or overloaded
   try {
-    const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+    const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`, { signal });
     if (listRes.ok) {
       const listData = await listRes.json();
       const avail = (listData.models || [])
@@ -1513,32 +1988,58 @@ async function callGeminiWithFallback(apiKey, body, preferredModel = 'gemini-4-h
         if (![404, 429, 500, 502, 503].includes(r.status)) break;
       }
     }
-  } catch { /* ignore discovery network error */ }
+  } catch (err) {
+    if (err?.name === 'AbortError') throw err;
+  }
 
   throw new Error(`Gemini API ${lastErr?.status || 503}${lastErr?.detail ? `: ${lastErr.detail}` : ' (temporarily overloaded — try Gemini 3.5 Flash-Lite or Groq in Models Guide)'}`);
 }
 
 async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
   const contact = activeContactInfo();
-  const useLocalOllama = isLocalOllamaProvider();
+  const useLocalOllama = isLocalOllamaProvider() && !isMobileDevice();
+  const isPlan = modeKind === 'plan';
+
+  // Offline Ask & Plan: run locally over cached artifacts & chats (unlimited, no key required)
+  if (!useLocalOllama && !navigator.onLine) {
+    const userMsg = {
+      id: 'f-' + Date.now(),
+      role: 'user',
+      body: trimmed,
+      attachments: attachments.map((a) => ({ name: a.name, mediaType: a.mediaType, mediaMime: a.mediaMime, mediaDataUrl: a.mediaDataUrl })),
+      created_at: new Date().toISOString()
+    };
+    state.fastMessages.push(userMsg);
+    const offlineReply = runOfflineDirectReply(trimmed, isPlan, contact);
+    state.fastMessages.push({
+      id: 'fa-' + (Date.now() + 1),
+      role: 'assistant',
+      senderRole: contact.name,
+      model: 'offline/local-search',
+      isPlan,
+      isAsk: !isPlan,
+      body: offlineReply,
+      created_at: new Date().toISOString()
+    });
+    saveJson(fastChatStorageKey(), state.fastMessages);
+    renderMessages();
+    drainPromptQueue();
+    return;
+  }
+
   if (!useLocalOllama && !state.fastKey) {
     if (modeKind === 'plan' && state.token) {
       state.mode = 'agent';
       localStorage.setItem(STORAGE_KEYS.mode, 'agent');
       updateModeUi();
       updatePlaceholder();
-      await sendPrompt(`PLAN ONLY — do NOT edit any files. Inspect the repo and return a clear step-by-step implementation plan for:\n\n${trimmed}`, { forceAgent: true, attachments });
+      await sendPrompt(`PLAN ONLY — do NOT edit any files. Inspect the repo and return a clear step-by-step implementation plan for:\n\n${trimmed}`, { forceAgent: true, attachments, bypassQueue: true });
       return;
     }
-    openSettings('Add a Groq / Gemini key or pick Local Ollama in Settings → AI.');
-    return;
-  }
-  if (!useLocalOllama && !navigator.onLine) {
-    alert('Online Ask/Plan requires internet. Switch to Local Ollama (on PC) or Agent mode to queue offline tasks.');
+    openSettings('Add a Groq or Gemini API key in Settings → AI (or use Ask/Plan offline).');
     return;
   }
 
-  const isPlan = modeKind === 'plan';
   const storedAttachments = attachments.map((a) => ({
     name: a.name,
     mediaType: a.mediaType,
@@ -1556,15 +2057,18 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
   saveJson(fastChatStorageKey(), state.fastMessages);
   renderMessages();
 
-  els.sendBtn.disabled = true;
+  const ctrl = new AbortController();
+  state.activeAbort = ctrl;
+  setGenerating(true);
   setCloudStatus(isPlan ? `${contact.name} is drafting a plan...` : `${contact.name} is thinking...`);
 
+  let wasAborted = false;
   try {
     const projectsBrief = await fetchProjectsBriefForContact(contact);
     const artifactsBlock = compileActiveArtifacts(14000);
     const modeInstruction = isPlan
-      ? 'You are in PLAN mode (do not write full code dumps). Produce a crisp, actionable implementation plan with: 1) Goal, 2) Exact files to create or update, 3) Step-by-step tasks, 4) Edge cases & how to test.'
-      : 'You are in ASK mode (quick, read-only Q&A). Answer clearly and concisely. If Ricksmer asks to edit files or open a PR, mention he can switch to Agent mode.';
+      ? `You are in PLAN mode (read-only — you cannot edit files). ${STRICT_HONESTY_RULE} Produce a crisp, actionable implementation plan with: 1) Goal, 2) Exact files to create or update, 3) Step-by-step tasks, 4) Edge cases & how to test.`
+      : `You are in ASK mode (fast, read-only Q&A — you cannot edit files). ${STRICT_HONESTY_RULE} Answer clearly and concisely. If Ricksmer asks to edit files or open a PR, mention he can switch to Agent mode.`;
 
     const systemPrompt = [
       contact.persona,
@@ -1611,10 +2115,12 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
         res = await fetch('http://localhost:11434/v1/chat/completions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: localModel, messages: messagesPayload, temperature: isPlan ? 0.3 : 0.4 })
+          body: JSON.stringify({ model: localModel, messages: messagesPayload, temperature: isPlan ? 0.3 : 0.4 }),
+          signal: ctrl.signal
         });
-      } catch {
-        throw new Error('Could not reach Local Ollama at http://localhost:11434. Start Ollama on your PC (with OLLAMA_ORIGINS=* for web) or switch to Groq/Gemini for phone.');
+      } catch (err) {
+        if (err?.name === 'AbortError') throw err;
+        throw new Error('Could not reach Local Ollama at http://localhost:11434. Start Ollama on your PC (with OLLAMA_ORIGINS=* for web) or switch to Groq/Gemini.');
       }
       if (!res.ok) throw new Error(`Local Ollama error (${res.status}) — make sure ${localModel} is pulled.`);
       const data = await res.json();
@@ -1637,13 +2143,15 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents
       };
-      const preferredGemini = GEMINI_PROVIDER_MODELS[state.fastProvider] || 'gemini-4-hydrogen';
-      const geminiResult = await callGeminiWithFallback(cleanFastKey, payload, preferredGemini);
+      const preferredGemini = GEMINI_PROVIDER_MODELS[state.fastProvider] || 'gemini-3.5-flash-lite';
+      const geminiResult = await callGeminiWithFallback(cleanFastKey, payload, preferredGemini, ctrl.signal);
       modelTag = `gemini/${geminiResult.model}`;
       replyText = geminiResult.text || 'No response.';
     } else {
       const useVision = visionImages.length > 0;
-      const groqModel = useVision ? 'meta-llama/llama-4-scout-17b-16e-instruct' : 'llama-3.3-70b-versatile';
+      const groqModel = useVision
+        ? 'meta-llama/llama-4-scout-17b-16e-instruct'
+        : (GROQ_PROVIDER_MODELS[state.fastProvider] || 'llama-3.3-70b-versatile');
       modelTag = `groq/${groqModel}`;
       const messagesPayload = [{ role: 'system', content: systemPrompt }];
       recent.forEach((m, idx) => {
@@ -1668,7 +2176,8 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
           model: groqModel,
           messages: messagesPayload,
           temperature: isPlan ? 0.3 : 0.4
-        })
+        }),
+        signal: ctrl.signal
       });
       if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? 'Invalid Groq API key — check Settings' : `Groq API ${res.status}`);
       const data = await res.json();
@@ -1688,10 +2197,18 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
     saveJson(fastChatStorageKey(), state.fastMessages);
     renderMessages();
   } catch (err) {
-    alert(`${isPlan ? 'Plan' : 'Ask'} error: ${err.message}`);
+    if (err?.name === 'AbortError') {
+      wasAborted = true;
+    } else {
+      alert(`${isPlan ? 'Plan' : 'Ask'} error: ${err.message}`);
+    }
   } finally {
+    if (state.activeAbort === ctrl) state.activeAbort = null;
+    setGenerating(false);
     hideCloudStatus();
-    els.sendBtn.disabled = false;
+    if (!wasAborted) {
+      drainPromptQueue();
+    }
   }
 }
 
@@ -1703,6 +2220,19 @@ async function sendPrompt(text, opts = {}) {
   if (!trimmed && !attachments.length) return;
   if (!trimmed && attachments.length) {
     trimmed = `Review the attached ${attachments.length === 1 ? attachments[0].name : `${attachments.length} files`}.`;
+  }
+
+  const effectiveMode = opts.forceAgent ? 'agent' : (opts.overrideMode || state.mode);
+
+  // If a response is currently generating, queue follow-up prompts instead of blocking!
+  if (state.isGenerating && !opts.bypassQueue) {
+    if (!opts.attachments && state.pendingAttachments.length) {
+      saveAttachmentsToArtifacts(attachments);
+      state.pendingAttachments = [];
+      renderPendingAttachments();
+    }
+    enqueuePrompt(trimmed, effectiveMode, attachments);
+    return;
   }
 
   // Automatically save every chat-uploaded file/photo/SVG/video into Artifacts
@@ -1724,8 +2254,8 @@ async function sendPrompt(text, opts = {}) {
     return;
   }
 
-  if (isDirectMode() && !opts.forceAgent) {
-    await sendDirectPrompt(trimmed, state.mode, attachments);
+  if ((effectiveMode === 'ask' || effectiveMode === 'plan') && !opts.forceAgent) {
+    await sendDirectPrompt(trimmed, effectiveMode, attachments);
     return;
   }
 
@@ -1844,6 +2374,7 @@ function stopPolling() {
     clearInterval(state.pollTimer);
     state.pollTimer = null;
   }
+  if (!state.activeAbort) setGenerating(false);
   hideCloudStatus();
 }
 
@@ -1852,6 +2383,7 @@ function startPollingForReply(issue, afterCommentId, model) {
   const startedAt = Date.now();
   const contactName = activeContactInfo().name;
   const modelName = MODEL_LABELS[model] || model;
+  setGenerating(true);
   setCloudStatus(`Waiting for ${contactName} (${modelName})...`);
 
   state.pollTimer = setInterval(async () => {
@@ -1860,6 +2392,7 @@ function startPollingForReply(issue, afterCommentId, model) {
       setCloudStatus('Still running — tap Refresh to check later.');
       clearInterval(state.pollTimer);
       state.pollTimer = null;
+      setGenerating(false);
       return;
     }
 
@@ -1888,10 +2421,12 @@ function startPollingForReply(issue, afterCommentId, model) {
       if (botReply) {
         stopPolling();
         await loadMessages(issue);
+        drainPromptQueue();
       } else if (latestRun && latestRun.status === 'completed' && latestRun.conclusion !== 'success') {
         setCloudStatus(`Run ended: ${latestRun.conclusion}`, latestRun.html_url);
         clearInterval(state.pollTimer);
         state.pollTimer = null;
+        setGenerating(false);
       }
     } catch { /* retry next tick */ }
   }, 4000);
@@ -1954,7 +2489,22 @@ function closeDrawer() {
   els.drawerBackdrop.classList.add('hidden');
 }
 
+function syncMobileModelVisibility() {
+  const mobile = isMobileDevice();
+  if (els.fastProviderSelect) {
+    els.fastProviderSelect.querySelectorAll('option[data-local-only="1"]').forEach((opt) => {
+      opt.hidden = mobile;
+      opt.disabled = mobile;
+    });
+  }
+  if (mobile && isLocalOllamaProvider(state.fastProvider)) {
+    state.fastProvider = 'gemini-3.5-flash-lite';
+    localStorage.setItem(STORAGE_KEYS.fastProvider, state.fastProvider);
+  }
+}
+
 function openSettings(message = '') {
+  syncMobileModelVisibility();
   els.tokenInput.value = state.token;
   els.reposInput.value = state.repos.join('\n');
   const mergedPreviews = { ...DEFAULT_PREVIEW_URLS, ...(state.previewUrls || {}) };
@@ -2103,13 +2653,33 @@ function setMode(nextMode) {
   localStorage.setItem(STORAGE_KEYS.mode, nextMode);
   updateModeUi();
   updatePlaceholder();
-  if (nextMode === 'ask' && !state.fastKey) {
-    openSettings('Add a Groq or Gemini API key in Settings to use instant Ask replies.');
+  if (nextMode === 'ask' && navigator.onLine && !isLocalOllamaProvider() && !state.fastKey) {
+    openSettings('Add a Groq or Gemini API key in Settings for online Ask (or use Ask offline anytime).');
   }
 }
 els.modeAskBtn.addEventListener('click', () => setMode('ask'));
 els.modePlanBtn.addEventListener('click', () => setMode('plan'));
 els.modeAgentBtn.addEventListener('click', () => setMode('agent'));
+
+els.toggleDirectLineBtn?.addEventListener('click', () => {
+  state.directLineCollapsed = !state.directLineCollapsed;
+  localStorage.setItem('devconsole_direct_collapsed', state.directLineCollapsed ? '1' : '0');
+  applyDirectLineCollapse();
+});
+els.reorderDirectLineBtn?.addEventListener('click', () => {
+  state.reorderDirectMode = !state.reorderDirectMode;
+  if (state.reorderDirectMode && state.directLineCollapsed) {
+    state.directLineCollapsed = false;
+    localStorage.setItem('devconsole_direct_collapsed', '0');
+  }
+  renderRepoSelect();
+});
+els.reorderChatsBtn?.addEventListener('click', () => {
+  state.reorderChatsMode = !state.reorderChatsMode;
+  renderThreads();
+});
+els.copyChatBtn?.addEventListener('click', copyEntireChat);
+els.stopBtn?.addEventListener('click', () => stopOngoingPrompt({ keepQueue: true }));
 
 // Artifacts link navigates to dedicated artifacts.html page
 els.closeArtifactsBtn.addEventListener('click', closeArtifactsModal);
@@ -2176,7 +2746,7 @@ els.promptInput.addEventListener('input', () => {
 });
 
 els.promptInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey) {
+  if (e.key === 'Enter' && !e.shiftKey && !isMobileDevice()) {
     e.preventDefault();
     els.composerForm.requestSubmit();
   }
@@ -2278,7 +2848,7 @@ jobs:
           RUN_ID: \${{ github.run_id }}
         run: |
           set -euo pipefail
-          DEFAULT_MODEL="opencode/deepseek-v4.1-flash-free"
+          DEFAULT_MODEL="opencode/nemotron-3.5-super-vl-free"
           MODEL="\${MANUAL_MODEL:-\$DEFAULT_MODEL}"
           ROLE="manager"
           TARGET_ISSUE="\${ISSUE_NUMBER:-}"
@@ -2554,9 +3124,11 @@ window.addEventListener('resize', applyPreviewScale);
 function renderModelsGuide() {
   if (!els.modelsCatalogBody) return;
   const activeAgent = state.model;
-  const activeFast = state.fastProvider === 'gemini' ? 'gemini-4-hydrogen' : state.fastProvider;
+  const activeFast = state.fastProvider === 'gemini' ? 'gemini-3.5-flash-lite' : state.fastProvider;
+  const mobile = isMobileDevice();
+  const visibleSections = MODEL_GUIDE_CATALOG.filter((section) => !(mobile && section.localOnly));
 
-  els.modelsCatalogBody.innerHTML = MODEL_GUIDE_CATALOG.map((section) => `
+  els.modelsCatalogBody.innerHTML = visibleSections.map((section) => `
     <div>
       <div class="models-section-head">${escapeHtml(section.group)}</div>
       <div class="models-grid">
@@ -2697,6 +3269,7 @@ if (els.savePasscodeBtn) {
   els.savePasscodeBtn.textContent = hasAppPasscode() ? 'Update Lock' : 'Set Lock';
 }
 enforceOwnerGate();
+syncMobileModelVisibility();
 renderRepoSelect();
 updatePreviewButton();
 loadArtifacts();

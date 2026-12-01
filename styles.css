@@ -795,10 +795,12 @@ a:hover { text-decoration: underline; }
 .mode-switch {
   display: inline-flex;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
   padding: 3px;
   gap: 3px;
+  min-height: 42px;
+  align-items: stretch;
 }
 .mode-btn {
   display: inline-flex;
@@ -808,10 +810,10 @@ a:hover { text-decoration: underline; }
   border: none;
   background: transparent;
   color: var(--muted);
-  border-radius: 999px;
-  padding: 7px 13px;
+  border-radius: 10px;
+  padding: 6px 13px;
   min-height: 34px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   font-family: inherit;
   cursor: pointer;
@@ -826,21 +828,23 @@ a:hover { text-decoration: underline; }
 .control-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 5px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  padding: 0 12px;
+  min-height: 42px;
+  height: 42px;
   color: var(--muted);
   min-width: 0;
 }
-.control-pill.flex-pill { flex: 1; max-width: 240px; }
+.control-pill.flex-pill { flex: 1; max-width: 260px; }
 .pill-select {
   background: transparent;
   color: var(--text);
   border: none;
-  font-size: 12.5px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 550;
   font-family: inherit;
   outline: none;
   width: 100%;
@@ -857,7 +861,7 @@ a:hover { text-decoration: underline; }
   gap: 6px;
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  border-radius: 20px;
+  border-radius: 14px;
   padding: 5px 6px;
   transition: border-color 0.14s;
 }
@@ -1094,12 +1098,13 @@ a:hover { text-decoration: underline; }
   align-items: center;
   gap: 6px;
   min-width: 0;
+  flex: 1;
 }
 .models-guide-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: var(--surface-2);
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: var(--surface);
   border: 1px solid var(--border-strong);
   color: var(--accent);
   flex-shrink: 0;
@@ -1107,6 +1112,174 @@ a:hover { text-decoration: underline; }
 .models-guide-btn:hover {
   background: rgba(184, 255, 59, 0.14);
   border-color: rgba(184, 255, 59, 0.45);
+}
+
+/* Stop button, Message Actions (Copy / Edit), Prompt Queue, Direct Line Collapse & Reorder */
+.stop-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  border: 1px solid rgba(248, 113, 113, 0.5);
+  background: rgba(248, 113, 113, 0.16);
+  color: #fca5a5;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.stop-btn:hover {
+  background: rgba(248, 113, 113, 0.28);
+}
+
+.msg-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+}
+.msg-act-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.12s, color 0.12s;
+}
+.msg-act-btn:hover {
+  background: var(--surface-3);
+  color: var(--accent);
+}
+
+.prompt-queue-bar {
+  max-width: 760px;
+  margin: 0 auto 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.queue-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 6px 10px;
+  border-radius: 12px;
+  background: rgba(184, 255, 59, 0.06);
+  border: 1px solid rgba(184, 255, 59, 0.26);
+}
+.queue-idx {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--accent);
+  min-width: 18px;
+}
+.queue-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.queue-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.queue-btn {
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.queue-btn:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.queue-btn.push-btn:hover { color: var(--accent); }
+.queue-btn.del-btn:hover { color: var(--danger); }
+
+.section-collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  background: transparent;
+  padding: 2px 0;
+  color: var(--muted);
+  cursor: pointer;
+  font-family: inherit;
+}
+.section-collapse-btn:hover { color: var(--text); }
+.section-chevron {
+  transition: transform 0.16s ease;
+}
+.section-chevron.open {
+  transform: rotate(90deg);
+}
+.section-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.section-head-actions .icon-btn.active {
+  background: rgba(184, 255, 59, 0.16);
+  color: var(--accent);
+}
+.leader-list.collapsed {
+  display: none;
+}
+.reorder-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.reorder-btn {
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+.reorder-btn:hover { color: var(--accent); border-color: rgba(184, 255, 59, 0.45); }
+.thread-line-pill {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(184, 255, 59, 0.12);
+  border: 1px solid rgba(184, 255, 59, 0.3);
+  color: var(--accent);
+  white-space: nowrap;
+}
+.thread-item-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.thread-item-row .thread-item {
+  flex: 1;
+  min-width: 0;
 }
 .modal-card.modal-models {
   max-width: 620px;
@@ -1621,16 +1794,25 @@ body.auth-locked .artifacts-shell {
   }
   .composer-toolbar {
     margin-bottom: 7px;
+    gap: 7px;
   }
   .mode-switch {
-    flex: 1;
+    flex: 1 1 100%;
     justify-content: space-between;
   }
   .mode-btn {
     flex: 1;
-    min-height: 38px;
-    padding: 8px 10px;
+    min-height: 36px;
+    padding: 6px 10px;
     font-size: 13px;
+  }
+  .composer-model-group {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+  .composer-model-group .control-pill.flex-pill {
+    flex: 1;
+    max-width: none;
   }
   .attach-btn {
     width: 42px;

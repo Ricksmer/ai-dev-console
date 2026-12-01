@@ -99,10 +99,10 @@ async def chat(req: ChatRequest, authorization: Optional[str] = Header(default=N
     candidate_models = [
         m for m in [
             env_model,
-            "gemini-3.8-flash",
-            "gemini-3.5-flash-lite",
             "gemini-2.5-flash",
             "gemini-2.5-pro",
+            "gemini-3.8-flash",
+            "gemini-3.5-flash-lite",
         ] if m
     ]
     vertex_locations = list(dict.fromkeys(["global", gcp_location, "us-central1"]))
@@ -148,8 +148,8 @@ async def chat(req: ChatRequest, authorization: Optional[str] = Header(default=N
             }
         except Exception as exc:
             last_err = str(exc)
-            # Only retry next model on 402/404/429/503; abort immediately on invalid key
-            if any(code in last_err for code in ("402", "404", "429", "503", "RESOURCE_EXHAUSTED")):
+            # Retry next model/location on 402/403/404/429/503
+            if any(code in last_err for code in ("402", "403", "404", "429", "503", "RESOURCE_EXHAUSTED", "PERMISSION_DENIED")):
                 continue
             break
 

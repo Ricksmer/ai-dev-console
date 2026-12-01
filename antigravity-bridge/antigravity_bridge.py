@@ -92,31 +92,45 @@ async def chat(req: ChatRequest, authorization: Optional[str] = Header(default=N
     # only enable Vertex AI mode if USE_VERTEX=1 is explicitly set.
     gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
     use_vertex = os.environ.get("USE_VERTEX", "").strip() == "1"
-    if gemini_key:
-        config = LocalAgentConfig(
-            api_key=gemini_key,
-            vertex=use_vertex,
-            system_instructions=system_instructions,
-        )
-    else:
-        config = LocalAgentConfig(system_instructions=system_instructions)
+    env_model = os.environ.get("ANTIGRAVITY_MODEL", "").strip()
+    candidate_models = [m for m in [env_model, "gemini-3.5-flash-lite", "gemini-4-hydrogen", "gemini-3.1-flash-lite"] if m]
 
-    chunks: List[str] = []
-    try:
-        async with Agent(config) as agent:
-            response = await agent.chat(prompt)
-            async for token in response:
-                chunks.append(str(token))
-    except Exception as exc:
-        # Return HTTP 200 JSON error so Cloudflare Tunnel never replaces it with an HTML 502 page
-        return {"ok": False, "error": f"Antigravity SDK error: {exc}"}
+    last_err = None
+    for model_name in candidate_models:
+        if gemini_key:
+            config = LocalAgentConfig(
+                model=model_name,
+                api_key=gemini_key,
+                vertex=use_vertex,
+                system_instructions=system_instructions,
+            )
+        else:
+            config = LocalAgentConfig(
+                model=model_name,
+                system_instructions=system_instructions,
+            )
 
-    reply_text = "".join(chunks).strip() or "No response."
-    return {
-        "ok": True,
-        "model": "antigravity/pro",
-        "text": reply_text,
-    }
+        chunks: List[str] = []
+        try:
+            async with Agent(config) as agent:
+                response = await agent.chat(prompt)
+                async for token in response:
+                    chunks.append(str(token))
+            reply_text = "".join(chunks).strip() or "No response."
+            return {
+                "ok": True,
+                "model": f"antigravity/{model_name}",
+                "text": reply_text,
+            }
+        except Exception as exc:
+            last_err = str(exc)
+            # Only retry next model on 402/404/429/503; abort immediately on invalid key
+            if any(code in last_err for code in ("402", "404", "429", "503", "RESOURCE_EXHAUSTED")):
+                continue
+            break
+
+    # Return HTTP 200 JSON error so Cloudflare Tunnel never replaces it with an HTML 502 page
+    return {"ok": False, "error": f"Antigravity SDK error: {last_err}"}
 
 
 if __name__ == "__main__":

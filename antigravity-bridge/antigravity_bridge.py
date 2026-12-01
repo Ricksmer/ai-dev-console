@@ -4,8 +4,11 @@ Uses the official `google-antigravity` Python SDK on your Google Cloud e2-micro 
 Protected by a private Bearer token and strict CORS.
 """
 
+import json
 import os
 import secrets
+import urllib.error
+import urllib.request
 from typing import List, Optional
 
 from fastapi import FastAPI, Header, HTTPException
@@ -69,6 +72,62 @@ async def health():
     return {"ok": True, "service": "gaeo-antigravity-bridge"}
 
 
+def call_vertex_rest_adc(project: str, system_text: str, messages: List[ChatMessage]) -> Optional[dict]:
+    """Fast, reliable Vertex AI REST fallback using the VM's ADC credentials (no paid grounding tools)."""
+    try:
+        import google.auth
+        import google.auth.transport.requests
+
+        creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
+        creds.refresh(google.auth.transport.requests.Request())
+        access_token = creds.token
+    except Exception:
+        return None
+
+    contents = [
+        {
+            "role": "model" if m.role == "assistant" else "user",
+            "parts": [{"text": m.content}],
+        }
+        for m in messages[-12:]
+    ]
+    payload = json.dumps(
+        {
+            "systemInstruction": {"parts": [{"text": system_text}]},
+            "contents": contents,
+        }
+    ).encode("utf-8")
+
+    rest_targets = [
+        ("global", "gemini-2.5-flash"),
+        ("us-central1", "gemini-2.5-flash"),
+        ("global", "gemini-2.5-pro"),
+        ("us-central1", "gemini-2.5-pro"),
+    ]
+    for loc, model_name in rest_targets:
+        host = "aiplatform.googleapis.com" if loc == "global" else f"{loc}-aiplatform.googleapis.com"
+        url = f"https://{host}/v1/projects/{project}/locations/{loc}/publishers/google/models/{model_name}:generateContent"
+        req = urllib.request.Request(
+            url,
+            data=payload,
+            headers={
+                "Authorization": f"Bearer {access_token}",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=35) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+                text = "".join(p.get("text", "") for p in parts if isinstance(p, dict)).strip()
+                if text:
+                    return {"ok": True, "model": f"antigravity/{model_name}", "text": text}
+        except Exception:
+            continue
+    return None
+
+
 @app.post("/v1/chat")
 async def chat(req: ChatRequest, authorization: Optional[str] = Header(default=None)):
     verify_auth(authorization)
@@ -82,10 +141,14 @@ async def chat(req: ChatRequest, authorization: Optional[str] = Header(default=N
     if not prompt:
         raise HTTPException(status_code=400, detail="Empty prompt.")
 
-    system_instructions = (
+    base_system = (
         req.system.strip()
         if req.system
         else "You are GAEO, Ricksmer's personal AI assistant. Answer concisely and honestly."
+    )
+    system_instructions = (
+        base_system
+        + "\n\nDo NOT invoke built-in file, shell, or web search tools; answer directly from the provided context."
     )
 
     # Supports:
@@ -96,13 +159,19 @@ async def chat(req: ChatRequest, authorization: Optional[str] = Header(default=N
     gcp_location = os.environ.get("GCP_LOCATION", "global").strip() or "global"
     gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
     env_model = os.environ.get("ANTIGRAVITY_MODEL", "").strip()
+
+    # Fast path on GCP Free Trial VM: Vertex AI REST via ADC avoids paid tool-billing 403s and responds in ~1-2s
+    if use_vertex_adc and gcp_project and os.environ.get("PREFER_SDK_FIRST", "") != "1":
+        rest_res = call_vertex_rest_adc(gcp_project, base_system, req.messages)
+        if rest_res:
+            return rest_res
+
     candidate_models = [
         m for m in [
             env_model,
+            "gemini-3.8-flash",
             "gemini-2.5-flash",
             "gemini-2.5-pro",
-            "gemini-3.8-flash",
-            "gemini-3.5-flash-lite",
         ] if m
     ]
     vertex_locations = list(dict.fromkeys(["global", gcp_location, "us-central1"]))
@@ -148,7 +217,6 @@ async def chat(req: ChatRequest, authorization: Optional[str] = Header(default=N
             }
         except Exception as exc:
             last_err = str(exc)
-            # Retry next model/location on 402/403/404/429/503
             if any(code in last_err for code in ("402", "403", "404", "429", "503", "RESOURCE_EXHAUSTED", "PERMISSION_DENIED")):
                 continue
             break

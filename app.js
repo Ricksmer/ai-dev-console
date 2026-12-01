@@ -22,6 +22,8 @@ const STORAGE_KEYS = {
   mode: 'devconsole_mode',
   fastProvider: 'devconsole_fast_provider',
   fastKey: 'devconsole_fast_key',
+  agBridgeUrl: 'devconsole_ag_bridge_url',
+  agBridgeToken: 'devconsole_ag_bridge_token',
   artifactsPrefix: 'devconsole_artifacts_',
   fastChatPrefix: 'devconsole_fastchat_',
   cachePrefix: 'devconsole_cache_',
@@ -72,6 +74,8 @@ const MODEL_LABELS = {
   'gemini/gemini-4-neon': 'Gemini 4 Neon',
   'gemini/gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite',
   'gemini/gemini-3.1-flash-lite': 'Gemini 3.1 Flash-Lite',
+  'antigravity/pro': 'Antigravity Pro',
+  'antigravity-pro': 'Antigravity Pro',
   'offline/local-search': 'Offline Local Assistant',
   'ollama/gemma4:12b': 'Gemma 4 12B (Local)',
   'ollama/qwen2.5-coder:7b': 'Qwen 2.5 Coder 7B (Local)',
@@ -91,6 +95,7 @@ const MODEL_GUIDE_CATALOG = [
   {
     group: 'Ask & Plan · Strong Reasoning Models',
     items: [
+      { id: 'antigravity-pro', kind: 'fast', name: 'Antigravity Pro (GCP Bridge)', tier: 'Pro · 5h Reset', tierCls: 'tier-power', desc: 'Your Antigravity Pro plan via your Google Cloud Always Free e2-micro bridge (or local PC). Set Bridge URL & Token in Settings → AI.' },
       { id: 'gemini-4-hydrogen', kind: 'fast', name: 'Gemini 4 Hydrogen', tier: 'High Power · Quota', tierCls: 'tier-power', desc: 'Google’s balanced Gemini 4 daily driver (1M context + vision). Auto-falls back if overloaded.' },
       { id: 'gemini-4-argon', kind: 'fast', name: 'Gemini 4 Argon', tier: 'Frontier · Quota', tierCls: 'tier-power', desc: 'Stronger interactive coding and deep research reasoning with 1M context.' },
       { id: 'gemini-4-neon', kind: 'fast', name: 'Gemini 4 Neon', tier: 'Frontier · Strict', tierCls: 'tier-power', desc: 'Maximum intelligence for tough architecture decisions and complex multi-step plans.' }
@@ -158,6 +163,10 @@ function isGeminiProvider(provider = state.fastProvider) {
   return Boolean(GEMINI_PROVIDER_MODELS[provider]);
 }
 
+function isAntigravityBridgeProvider(provider = state.fastProvider) {
+  return provider === 'antigravity-pro';
+}
+
 const STRICT_HONESTY_RULE = 'STRICT HONESTY RULE: Never claim, imply, or exaggerate that a feature, bug fix, commit, or file has already been implemented or deployed unless you directly see proof in the provided context. In Ask and Plan modes you CANNOT edit files or run code — clearly separate what currently exists from what is proposed, and say honestly if you cannot verify a file.';
 
 const GAEO_PERSONA = `You are GAEO, Ricksmer's personal AI assistant and chief of staff with full visibility across every project and floor. You coordinate his project managers, summarize cross-project status, plan work, and speak concisely in plain English. ${STRICT_HONESTY_RULE} If Ricksmer asks to create a brand-new project or GitHub repository, include a single action tag on its own line in this exact format: [create_repo name="short-repo-slug" private="true" description="Short description" task="Initial build prompt"] so he can confirm and create it in one tap.`;
@@ -212,6 +221,8 @@ const state = {
   mode: normalizeMode(localStorage.getItem(STORAGE_KEYS.mode) || 'agent'),
   fastProvider: localStorage.getItem(STORAGE_KEYS.fastProvider) || 'gemini-3.5-flash-lite',
   fastKey: localStorage.getItem(STORAGE_KEYS.fastKey) || '',
+  agBridgeUrl: localStorage.getItem(STORAGE_KEYS.agBridgeUrl) || '',
+  agBridgeToken: localStorage.getItem(STORAGE_KEYS.agBridgeToken) || '',
   threads: [],
   activeThread: null,
   messages: [],
@@ -325,6 +336,8 @@ const els = {
   vaultPassInput: document.getElementById('vaultPassInput'),
   fastProviderSelect: document.getElementById('fastProviderSelect'),
   fastKeyInput: document.getElementById('fastKeyInput'),
+  agBridgeUrlInput: document.getElementById('agBridgeUrlInput'),
+  agBridgeTokenInput: document.getElementById('agBridgeTokenInput'),
   resetTimerCountdownChip: document.getElementById('resetTimerCountdownChip'),
   resetHoursInput: document.getElementById('resetHoursInput'),
   resetMinsInput: document.getElementById('resetMinsInput'),
@@ -953,13 +966,15 @@ function updateModeUi() {
   const engineLabel = (isAsk || isPlan)
     ? (!navigator.onLine && !isLocal
       ? 'Offline Local Assistant'
-      : (isLocal
-        ? (MODEL_LABELS[`ollama/${OLLAMA_PROVIDER_MODELS[state.fastProvider]}`] || 'Local Ollama')
-        : (state.fastKey
-          ? (isGeminiProvider()
-            ? (MODEL_LABELS[`gemini/${GEMINI_PROVIDER_MODELS[state.fastProvider]}`] || 'Gemini 3.5 Flash-Lite')
-            : (MODEL_LABELS[`groq/${GROQ_PROVIDER_MODELS[state.fastProvider] || 'llama-3.3-70b-versatile'}`] || 'Llama 3.3 70B'))
-          : (isPlan ? 'Offline / Cloud Planner' : 'Add Ask key or use Offline'))))
+      : (isAntigravityBridgeProvider()
+        ? 'Antigravity Pro (GCP Bridge)'
+        : (isLocal
+          ? (MODEL_LABELS[`ollama/${OLLAMA_PROVIDER_MODELS[state.fastProvider]}`] || 'Local Ollama')
+          : (state.fastKey
+            ? (isGeminiProvider()
+              ? (MODEL_LABELS[`gemini/${GEMINI_PROVIDER_MODELS[state.fastProvider]}`] || 'Gemini 3.5 Flash-Lite')
+              : (MODEL_LABELS[`groq/${GROQ_PROVIDER_MODELS[state.fastProvider] || 'llama-3.3-70b-versatile'}`] || 'Llama 3.3 70B'))
+            : (isPlan ? 'Offline / Cloud Planner' : 'Add Ask key or use Offline')))))
     : (MODEL_LABELS[state.model] || state.model);
 
   if (state.activeThread) {
@@ -2513,6 +2528,7 @@ async function callGeminiWithFallback(apiKey, body, preferredModel = 'gemini-3.5
 async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
   const contact = activeContactInfo();
   const useLocalOllama = isLocalOllamaProvider() && !isMobileDevice();
+  const useAntigravityBridge = isAntigravityBridgeProvider();
   const isPlan = modeKind === 'plan';
 
   // Offline Ask & Plan: run locally over cached artifacts & chats (unlimited, no key required)
@@ -2543,7 +2559,12 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
     return;
   }
 
-  if (!useLocalOllama && !state.fastKey) {
+  if (useAntigravityBridge && (!state.agBridgeUrl || !state.agBridgeToken)) {
+    openSettings('Enter your Antigravity Bridge URL and GAEO_BRIDGE_TOKEN in Settings → AI.');
+    return;
+  }
+
+  if (!useLocalOllama && !useAntigravityBridge && !state.fastKey) {
     if (modeKind === 'plan' && state.token) {
       state.mode = 'agent';
       localStorage.setItem(STORAGE_KEYS.mode, 'agent');
@@ -2586,13 +2607,15 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
     if (!useLocalOllama && /^(ghp_|github_pat_|gho_|ghu_)/i.test(cleanFastKey)) {
       throw new Error('Your Ask/Plan key looks like a GitHub token. Add a Groq (gsk_...) or Gemini (AIza...) key in Settings → AI.');
     }
-    const resolvedProvider = useLocalOllama
-      ? 'ollama'
-      : (cleanFastKey.startsWith('AIza')
-        ? 'gemini'
-        : (cleanFastKey.startsWith('gsk_')
-          ? 'groq'
-          : (isGeminiProvider() ? 'gemini' : 'groq')));
+    const resolvedProvider = useAntigravityBridge
+      ? 'antigravity'
+      : (useLocalOllama
+        ? 'ollama'
+        : (cleanFastKey.startsWith('AIza')
+          ? 'gemini'
+          : (cleanFastKey.startsWith('gsk_')
+            ? 'groq'
+            : (isGeminiProvider() ? 'gemini' : 'groq'))));
 
     const webBlock = await fetchWebContextForPrompt(trimmed, resolvedProvider, ctrl.signal);
     const modeInstruction = isPlan
@@ -2621,7 +2644,40 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
     let replyText = '';
     let modelTag = '';
 
-    if (resolvedProvider === 'ollama') {
+    if (resolvedProvider === 'antigravity') {
+      const bridgeBase = String(state.agBridgeUrl || '').trim().replace(/\/+$/, '');
+      const bridgeTok = String(state.agBridgeToken || '').trim();
+      modelTag = 'antigravity/pro';
+      const messagesPayload = recent.map((m, idx) => {
+        const isLatestUser = idx === recent.length - 1 && m.role === 'user';
+        return { role: m.role, content: m.content + (isLatestUser ? attachmentTextBlock : '') };
+      });
+      let res;
+      try {
+        res = await fetch(`${bridgeBase}/v1/chat`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${bridgeTok}`
+          },
+          body: JSON.stringify({
+            system: systemPrompt,
+            messages: messagesPayload,
+            mode: isPlan ? 'plan' : 'ask'
+          }),
+          signal: ctrl.signal
+        });
+      } catch (err) {
+        if (err?.name === 'AbortError') throw err;
+        throw new Error(`Could not reach Antigravity Bridge at ${bridgeBase}. Check that your Google Cloud VM & Cloudflare Tunnel are running.`);
+      }
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData?.detail || `Antigravity Bridge error (${res.status})`);
+      }
+      const data = await res.json();
+      replyText = data.text || 'No response.';
+    } else if (resolvedProvider === 'ollama') {
       const localModel = OLLAMA_PROVIDER_MODELS[state.fastProvider] || 'gemma4:12b';
       modelTag = `ollama/${localModel}`;
       const messagesPayload = [{ role: 'system', content: systemPrompt }];
@@ -3080,6 +3136,8 @@ function openSettings(message = '') {
   els.vaultPassInput.value = state.vaultPass;
   els.fastProviderSelect.value = state.fastProvider;
   els.fastKeyInput.value = state.fastKey;
+  if (els.agBridgeUrlInput) els.agBridgeUrlInput.value = state.agBridgeUrl;
+  if (els.agBridgeTokenInput) els.agBridgeTokenInput.value = state.agBridgeToken;
   els.settingsStatus.textContent = message;
   els.settingsStatus.className = 'settings-status';
   els.settingsModal.classList.remove('hidden');
@@ -3114,6 +3172,8 @@ async function saveSettings() {
   state.vaultPass = els.vaultPassInput.value;
   state.fastProvider = els.fastProviderSelect.value;
   state.fastKey = els.fastKeyInput.value.trim();
+  state.agBridgeUrl = (els.agBridgeUrlInput?.value || '').trim().replace(/\/+$/, '');
+  state.agBridgeToken = (els.agBridgeTokenInput?.value || '').trim();
   if (!repos.includes(state.activeRepo)) state.activeRepo = repos[0];
 
   localStorage.setItem(STORAGE_KEYS.token, token);
@@ -3124,6 +3184,8 @@ async function saveSettings() {
   localStorage.setItem(STORAGE_KEYS.vaultPass, state.vaultPass);
   localStorage.setItem(STORAGE_KEYS.fastProvider, state.fastProvider);
   localStorage.setItem(STORAGE_KEYS.fastKey, state.fastKey);
+  localStorage.setItem(STORAGE_KEYS.agBridgeUrl, state.agBridgeUrl);
+  localStorage.setItem(STORAGE_KEYS.agBridgeToken, state.agBridgeToken);
   state.repoVisibility = {};
   renderRepoSelect();
   updatePreviewButton();

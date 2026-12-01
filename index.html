@@ -13,7 +13,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
-  <link rel="stylesheet" href="styles.css?v=50" />
+  <link rel="stylesheet" href="styles.css?v=51" />
 </head>
 
 <body class="auth-locked">
@@ -497,6 +497,7 @@
                   <option value="groq-gemma">Groq · Llama 4 Scout</option>
                 </optgroup>
                 <optgroup label="Strong Reasoning">
+                  <option value="antigravity-pro">Antigravity Pro (GCP Bridge)</option>
                   <option value="gemini-4-hydrogen">Gemini 4 Hydrogen</option>
                   <option value="gemini-4-argon">Gemini 4 Argon</option>
                   <option value="gemini-4-neon">Gemini 4 Neon</option>
@@ -736,6 +737,7 @@
           <div class="settings-group">
             <label class="field-label" for="fastProviderSelect">Ask / Plan Engine</label>
             <select id="fastProviderSelect" class="select-input">
+              <option value="antigravity-pro">Antigravity Pro (GCP / PC Bridge)</option>
               <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Fast · High Quota)</option>
               <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (Balanced · Vision)</option>
               <option value="gemini-4-argon">Gemini 4 Argon (Deep Coding)</option>
@@ -762,6 +764,17 @@
             </div>
             <input id="fastKeyInput" type="password" class="text-input mono" placeholder="gsk_... or AIza..."
               autocomplete="off" />
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-label-row">
+              <label class="field-label" for="agBridgeUrlInput">Antigravity Pro Bridge (GCP VM)</label>
+              <span class="settings-chip">Optional</span>
+            </div>
+            <input id="agBridgeUrlInput" type="url" class="text-input mono" placeholder="https://xxxx.trycloudflare.com"
+              autocomplete="off" />
+            <input id="agBridgeTokenInput" type="password" class="text-input mono" placeholder="GAEO_BRIDGE_TOKEN"
+              autocomplete="off" style="margin-top:6px;" />
           </div>
 
           <div class="settings-group">
@@ -972,7 +985,7 @@
 
   <div id="gaeoToast" class="gaeo-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="app.js?v=50"></script>
+  <script type="module" src="app.js?v=51"></script>
   <script>
     setTimeout(function () {
       if (document.body.classList.contains('auth-locked') && !document.getElementById('ownerAuthGate')) {

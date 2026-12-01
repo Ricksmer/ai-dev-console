@@ -89,8 +89,21 @@ async def chat(req: ChatRequest, authorization: Optional[str] = Header(default=N
         else "You are GAEO, Ricksmer's personal AI assistant. Answer concisely and honestly."
     )
 
-    # Read-only safe default for Ask/Plan via GAEO
-    config = LocalAgentConfig(system_instructions=system_instructions)
+    # Support both Google AI Studio (AIza...) and Vertex AI Express Mode (AQ....) keys
+    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if gemini_key.startswith("AQ."):
+        config = LocalAgentConfig(
+            api_key=gemini_key,
+            vertex=True,
+            system_instructions=system_instructions,
+        )
+    elif gemini_key:
+        config = LocalAgentConfig(
+            api_key=gemini_key,
+            system_instructions=system_instructions,
+        )
+    else:
+        config = LocalAgentConfig(system_instructions=system_instructions)
 
     chunks: List[str] = []
     async with Agent(config) as agent:

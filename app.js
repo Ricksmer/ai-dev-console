@@ -41,6 +41,12 @@ const DEFAULT_PREVIEW_URLS = {
 const DEFAULT_SYNC_REPO = 'Ricksmer/gitutor-agent';
 
 const MODEL_LABELS = {
+  'google/gemini-4-neon': 'Gemini 4 Neon',
+  'google/gemini-4-argon': 'Gemini 4 Argon',
+  'google/gemini-4-hydrogen': 'Gemini 4 Hydrogen',
+  'anthropic/claude-sonnet-4-6': 'Claude Sonnet 4.6',
+  'anthropic/claude-opus-4-6': 'Claude Opus 4.6',
+  'openai/gpt-5.3-codex': 'GPT-5.3 Codex',
   'opencode/nemotron-3.5-super-vl-free': 'Nemotron 3.5 Super',
   'opencode/flint-40b-free': 'Flint 40B',
   'opencode/mimo-v2.6-flash-free': 'MiMo V2.6 Flash',
@@ -65,26 +71,40 @@ const MODEL_LABELS = {
 
 const MODEL_GUIDE_CATALOG = [
   {
-    group: 'Ask & Plan · Fast & High-Quota (Online)',
+    group: 'Ask & Plan · Fast & Unlimited / High-Quota',
     items: [
       { id: 'gemini-3.5-flash-lite', kind: 'fast', name: 'Gemini 3.5 Flash-Lite', tier: 'Fast · High Quota', tierCls: 'tier-unlimited', desc: 'Fastest 1M-context Gemini model for instant Ask & Plan replies with the highest uptime and quota.' },
       { id: 'groq', kind: 'fast', name: 'Groq · Llama 3.3 70B', tier: 'Ultra Fast · High Quota', tierCls: 'tier-unlimited', desc: 'Sub-second 70B open model on Groq LPUs. Great for fast brainstorming, Q&A, and planning.' },
       { id: 'groq-qwen', kind: 'fast', name: 'Groq · Qwen 3 32B', tier: 'Fast · Coder', tierCls: 'tier-unlimited', desc: 'Alibaba Qwen 3 32B running on Groq for crisp coding explanations, debugging, and structured plans.' },
-      { id: 'groq-gemma', kind: 'fast', name: 'Groq · Llama 4 Scout', tier: 'Fast · Vision', tierCls: 'tier-unlimited', desc: 'Fast multimodal vision model on Groq for analyzing uploaded screenshots and images.' },
+      { id: 'groq-gemma', kind: 'fast', name: 'Groq · Llama 4 Scout', tier: 'Fast · Vision', tierCls: 'tier-unlimited', desc: 'Fast multimodal vision model on Groq for analyzing uploaded screenshots and images.' }
+    ]
+  },
+  {
+    group: 'Ask & Plan · Strong Reasoning Models',
+    items: [
       { id: 'gemini-4-hydrogen', kind: 'fast', name: 'Gemini 4 Hydrogen', tier: 'High Power · Quota', tierCls: 'tier-power', desc: 'Google’s balanced Gemini 4 daily driver (1M context + vision). Auto-falls back if overloaded.' },
-      { id: 'gemini-4-argon', kind: 'fast', name: 'Gemini 4 Argon', tier: 'Frontier · Quota', tierCls: 'tier-power', desc: 'Stronger interactive coding and deep research reasoning with 1M context. Stricter rate limits.' },
+      { id: 'gemini-4-argon', kind: 'fast', name: 'Gemini 4 Argon', tier: 'Frontier · Quota', tierCls: 'tier-power', desc: 'Stronger interactive coding and deep research reasoning with 1M context.' },
       { id: 'gemini-4-neon', kind: 'fast', name: 'Gemini 4 Neon', tier: 'Frontier · Strict', tierCls: 'tier-power', desc: 'Maximum intelligence for tough architecture decisions and complex multi-step plans.' }
     ]
   },
   {
-    group: 'Agent Mode · Unlimited Cloud Models',
+    group: 'Agent Mode · Strongest Frontier Models (Repo API Secret)',
     items: [
-      { id: 'opencode/nemotron-3.5-super-vl-free', kind: 'agent', name: 'Nemotron 3.5 Super', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Default all-rounder for GAEO Agent. Strong full-stack coding, UI/layout reasoning, and clean PRs.' },
+      { id: 'google/gemini-4-neon', kind: 'agent', name: 'Gemini 4 Neon', tier: 'Frontier · API Key', tierCls: 'tier-power', desc: 'Google’s strongest coding & architecture agent (needs GEMINI_API_KEY in repo Actions Secrets).' },
+      { id: 'google/gemini-4-argon', kind: 'agent', name: 'Gemini 4 Argon', tier: 'Frontier · API Key', tierCls: 'tier-power', desc: 'Deep multi-file coding and research agent (needs GEMINI_API_KEY in repo Actions Secrets).' },
+      { id: 'google/gemini-4-hydrogen', kind: 'agent', name: 'Gemini 4 Hydrogen', tier: 'High Power · API Key', tierCls: 'tier-power', desc: 'Fast, balanced Gemini 4 agent for daily PRs (needs GEMINI_API_KEY in repo Actions Secrets).' },
+      { id: 'anthropic/claude-sonnet-4-6', kind: 'agent', name: 'Claude Sonnet 4.6', tier: 'Frontier · API Key', tierCls: 'tier-power', desc: 'Elite software engineering, refactoring, and UI polish (needs ANTHROPIC_API_KEY secret).' },
+      { id: 'anthropic/claude-opus-4-6', kind: 'agent', name: 'Claude Opus 4.6', tier: 'Frontier · API Key', tierCls: 'tier-power', desc: 'Maximum depth for complex system design and hardest bugs (needs ANTHROPIC_API_KEY secret).' },
+      { id: 'openai/gpt-5.3-codex', kind: 'agent', name: 'GPT-5.3 Codex', tier: 'Frontier · API Key', tierCls: 'tier-power', desc: 'Dedicated agentic coding & debugging model (needs OPENAI_API_KEY in repo Actions Secrets).' }
+    ]
+  },
+  {
+    group: 'Agent Mode · Unlimited Cloud Models (Zero API Key)',
+    items: [
+      { id: 'opencode/nemotron-3.5-super-vl-free', kind: 'agent', name: 'Nemotron 3.5 Super', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Default unlimited all-rounder for GAEO Agent. Strong full-stack coding, UI reasoning, and clean PRs.' },
       { id: 'opencode/flint-40b-free', kind: 'agent', name: 'Flint 40B', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Dense 40B engineering model for heavy backend logic, multi-file refactors, and architecture.' },
       { id: 'opencode/mimo-v2.6-flash-free', kind: 'agent', name: 'MiMo V2.6 Flash', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Fast, sharp coder ideal for rapid iterations, bug fixes, and writing automated tests.' },
-      { id: 'opencode/hy4-flash-free', kind: 'agent', name: 'HY4 Flash', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Balanced general-purpose cloud model for clean explanations and structured code changes.' },
-      { id: 'opencode/nemotron-3.5-lightning-free', kind: 'agent', name: 'Nemotron 3.5 Lightning', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Lowest latency cloud model for quick edits, summaries, and lightweight repository tasks.' },
-      { id: 'opencode/beam-free', kind: 'agent', name: 'Beam', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Methodical step-by-step debugger and code reviewer with disciplined diffs.' }
+      { id: 'opencode/hy4-flash-free', kind: 'agent', name: 'HY4 Flash', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Balanced general-purpose cloud model for clean explanations and structured code changes.' }
     ]
   },
   {
@@ -244,6 +264,8 @@ const els = {
   modeAgentBtn: document.getElementById('modeAgentBtn'),
   cloudModelPill: document.getElementById('cloudModelPill'),
   modelSelect: document.getElementById('modelSelect'),
+  fastModelPill: document.getElementById('fastModelPill'),
+  fastModelSelect: document.getElementById('fastModelSelect'),
   openModelsBtn: document.getElementById('openModelsBtn'),
   modelsModal: document.getElementById('modelsModal'),
   closeModelsBtn: document.getElementById('closeModelsBtn'),
@@ -844,7 +866,17 @@ function updateModeUi() {
   els.modeAgentBtn.classList.toggle('active', isAgent);
   const isLocal = isLocalOllamaProvider();
   const hasDirectEngine = isLocal || !!state.fastKey;
-  els.cloudModelPill.classList.toggle('hidden', isAsk || (isPlan && hasDirectEngine));
+  const showFastPicker = isAsk || isPlan;
+  els.cloudModelPill.classList.toggle('hidden', showFastPicker);
+  if (els.fastModelPill) {
+    els.fastModelPill.classList.toggle('hidden', !showFastPicker);
+  }
+  if (els.fastModelSelect) {
+    const normalizedFast = state.fastProvider === 'gemini' ? 'gemini-3.5-flash-lite' : state.fastProvider;
+    if ([...els.fastModelSelect.options].some((o) => o.value === normalizedFast)) {
+      els.fastModelSelect.value = normalizedFast;
+    }
+  }
 
   els.emptyHeading.textContent = contact.name;
   els.emptySubtext.innerHTML = contact.allProjects
@@ -1295,7 +1327,7 @@ function copyEntireChat() {
       els.copyChatBtn.innerHTML = prev;
       els.copyChatBtn.classList.remove('active');
     }, 1500);
-  }).catch(() => {});
+  }).catch(() => { });
 }
 
 function editLatestUserPrompt(msgId, cleanText) {
@@ -2464,7 +2496,7 @@ async function toggleScheduleLabel() {
       await ghFetch(`/repos/${state.activeRepo}/labels`, {
         method: 'POST',
         body: JSON.stringify({ name: 'ai-todo', color: '6366f1', description: 'Queued for daily 8 AM run' })
-      }).catch(() => {});
+      }).catch(() => { });
       await ghFetch(`/repos/${state.activeRepo}/issues/${issue.number}/labels`, {
         method: 'POST',
         body: JSON.stringify({ labels: ['ai-todo'] })
@@ -2491,10 +2523,11 @@ function closeDrawer() {
 
 function syncMobileModelVisibility() {
   const mobile = isMobileDevice();
-  if (els.fastProviderSelect) {
-    els.fastProviderSelect.querySelectorAll('option[data-local-only="1"]').forEach((opt) => {
-      opt.hidden = mobile;
-      opt.disabled = mobile;
+  for (const sel of [els.fastProviderSelect, els.fastModelSelect]) {
+    if (!sel) continue;
+    sel.querySelectorAll('[data-local-only="1"]').forEach((el) => {
+      el.hidden = mobile;
+      el.disabled = mobile;
     });
   }
   if (mobile && isLocalOllamaProvider(state.fastProvider)) {
@@ -2738,6 +2771,13 @@ els.modelSelect.value = state.model;
 els.modelSelect.addEventListener('change', () => {
   state.model = els.modelSelect.value;
   localStorage.setItem(STORAGE_KEYS.model, state.model);
+  updateModeUi();
+});
+els.fastModelSelect?.addEventListener('change', () => {
+  state.fastProvider = els.fastModelSelect.value;
+  localStorage.setItem(STORAGE_KEYS.fastProvider, state.fastProvider);
+  if (els.fastProviderSelect) els.fastProviderSelect.value = state.fastProvider;
+  updateModeUi();
 });
 
 els.promptInput.addEventListener('input', () => {
@@ -2854,7 +2894,7 @@ jobs:
           TARGET_ISSUE="\${ISSUE_NUMBER:-}"
           BRANCH="ai/task-\${ISSUE_NUMBER:-\$RUN_ID}-\${RUN_ID}"
           TEXT="\${COMMENT_BODY:-\$ISSUE_BODY}"
-          PICKED_MODEL=\$(printf '%s' "\$TEXT" | sed -nE 's/.*\\[model:(opencode\\/[a-zA-Z0-9._-]+-free)\\].*/\\1/p' | head -n 1 || true)
+          PICKED_MODEL=\$(printf '%s' "\$TEXT" | sed -nE 's/.*\\[model:((opencode|google|anthropic|openai)\\/[a-zA-Z0-9._-]+)\\].*/\\1/p' | head -n 1 || true)
           if [ -n "\$PICKED_MODEL" ]; then MODEL="\$PICKED_MODEL"; fi
           PICKED_ROLE=\$(printf '%s' "\$TEXT" | sed -nE 's/.*\\[role:(gaeo|manager)\\].*/\\1/p' | head -n 1 || true)
           if [ -n "\$PICKED_ROLE" ]; then ROLE="\$PICKED_ROLE"; fi
@@ -2886,6 +2926,10 @@ jobs:
       - name: Run OpenCode
         env:
           OPENCODE_CONFIG_CONTENT: '{"autoupdate":false,"permission":{"edit":"allow","bash":"allow","webfetch":"allow","external_directory":"allow","doom_loop":"allow"}}'
+          GEMINI_API_KEY: \${{ secrets.GEMINI_API_KEY }}
+          GOOGLE_GENERATIVE_AI_API_KEY: \${{ secrets.GEMINI_API_KEY }}
+          ANTHROPIC_API_KEY: \${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: \${{ secrets.OPENAI_API_KEY }}
           MODEL: \${{ steps.task.outputs.model }}
           PROMPT: \${{ steps.task.outputs.prompt }}
           BRANCH: \${{ steps.task.outputs.branch }}
@@ -3133,9 +3177,9 @@ function renderModelsGuide() {
       <div class="models-section-head">${escapeHtml(section.group)}</div>
       <div class="models-grid">
         ${section.items.map((m) => {
-          const isActive = m.kind === 'agent' ? activeAgent === m.id : activeFast === m.id;
-          const modeTag = m.kind === 'agent' ? 'Agent Mode' : 'Ask / Plan';
-          return `
+    const isActive = m.kind === 'agent' ? activeAgent === m.id : activeFast === m.id;
+    const modeTag = m.kind === 'agent' ? 'Agent Mode' : 'Ask / Plan';
+    return `
             <div class="model-guide-card ${isActive ? 'active-model' : ''}">
               <div class="model-card-top">
                 <span class="model-card-name">${escapeHtml(m.name)}</span>
@@ -3150,7 +3194,7 @@ function renderModelsGuide() {
               </div>
             </div>
           `;
-        }).join('')}
+  }).join('')}
       </div>
     </div>
   `).join('');
@@ -3169,6 +3213,7 @@ function renderModelsGuide() {
         state.fastProvider = id;
         localStorage.setItem(STORAGE_KEYS.fastProvider, id);
         if (els.fastProviderSelect) els.fastProviderSelect.value = id;
+        if (els.fastModelSelect) els.fastModelSelect.value = id;
         if (state.mode === 'agent') {
           state.mode = 'ask';
           localStorage.setItem(STORAGE_KEYS.mode, 'ask');
@@ -3262,7 +3307,7 @@ if (!localStorage.getItem('devconsole_migrated_defaults_v2')) {
 }
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
+  navigator.serviceWorker.register('./sw.js').catch(() => { });
 }
 
 if (els.savePasscodeBtn) {

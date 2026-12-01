@@ -13,7 +13,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
-  <link rel="stylesheet" href="styles.css?v=42" />
+  <link rel="stylesheet" href="styles.css?v=43" />
 </head>
 
 <body class="auth-locked">
@@ -441,14 +441,44 @@
                 <rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect>
                 <rect x="9" y="9" width="6" height="6"></rect>
               </svg>
-              <select id="modelSelect" class="pill-select" aria-label="Select model">
-                <option value="opencode/nemotron-3.5-super-vl-free">Nemotron 3.5 Super</option>
-                <option value="opencode/flint-40b-free">Flint 40B</option>
-                <option value="opencode/mimo-v2.6-flash-free">MiMo V2.6 Flash</option>
-                <option value="opencode/hy4-flash-free">HY4 Flash</option>
-                <option value="opencode/nemotron-3.5-lightning-free">Nemotron 3.5 Lightning</option>
-                <option value="opencode/beam-free">Beam</option>
-                <option value="opencode/big-pickle">Big Pickle</option>
+              <select id="modelSelect" class="pill-select" aria-label="Select Agent model">
+                <optgroup label="Strongest · Frontier (Repo API Secret)">
+                  <option value="google/gemini-4-neon">Gemini 4 Neon</option>
+                  <option value="google/gemini-4-argon">Gemini 4 Argon</option>
+                  <option value="google/gemini-4-hydrogen">Gemini 4 Hydrogen</option>
+                  <option value="anthropic/claude-sonnet-4-6">Claude Sonnet 4.6</option>
+                  <option value="anthropic/claude-opus-4-6">Claude Opus 4.6</option>
+                  <option value="openai/gpt-5.3-codex">GPT-5.3 Codex</option>
+                </optgroup>
+                <optgroup label="Unlimited Cloud (No Key Needed)">
+                  <option value="opencode/nemotron-3.5-super-vl-free">Nemotron 3.5 Super</option>
+                  <option value="opencode/flint-40b-free">Flint 40B</option>
+                  <option value="opencode/mimo-v2.6-flash-free">MiMo V2.6 Flash</option>
+                  <option value="opencode/hy4-flash-free">HY4 Flash</option>
+                </optgroup>
+              </select>
+            </div>
+            <div id="fastModelPill" class="control-pill flex-pill hidden">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+              </svg>
+              <select id="fastModelSelect" class="pill-select" aria-label="Select Ask &amp; Plan model">
+                <optgroup label="Fast &amp; Unlimited / High Quota">
+                  <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite</option>
+                  <option value="groq">Groq · Llama 3.3 70B</option>
+                  <option value="groq-qwen">Groq · Qwen 3 32B</option>
+                  <option value="groq-gemma">Groq · Llama 4 Scout</option>
+                </optgroup>
+                <optgroup label="Strong Reasoning">
+                  <option value="gemini-4-hydrogen">Gemini 4 Hydrogen</option>
+                  <option value="gemini-4-argon">Gemini 4 Argon</option>
+                  <option value="gemini-4-neon">Gemini 4 Neon</option>
+                </optgroup>
+                <optgroup label="Local PC (Ollama · Unlimited)" data-local-only="1">
+                  <option value="ollama-gemma12" data-local-only="1">Gemma 4 12B (Local)</option>
+                  <option value="ollama-qwen7" data-local-only="1">Qwen 2.5 Coder 7B (Local)</option>
+                </optgroup>
               </select>
             </div>
             <button id="openModelsBtn" type="button" class="icon-btn models-guide-btn" title="Models Guide &amp; Picker" aria-label="Open Models Guide">
@@ -909,7 +939,7 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=41"></script>
+  <script type="module" src="app.js?v=43"></script>
   <script>
     setTimeout(function () {
       if (document.body.classList.contains('auth-locked') && !document.getElementById('ownerAuthGate')) {

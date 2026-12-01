@@ -858,7 +858,8 @@ a:hover { text-decoration: underline; }
   min-width: 0;
   cursor: pointer;
 }
-.pill-select option { background: var(--surface); color: var(--text); }
+.pill-select option,
+.pill-select optgroup { background: var(--surface); color: var(--text); }
 select.text-input {
   appearance: none;
   -webkit-appearance: none;

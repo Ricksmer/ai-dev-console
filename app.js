@@ -1,14 +1,14 @@
-import { decryptVaultPayload } from './vaultCrypto.js?v=40';
-import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=40';
-import { saveFileBlob } from './fileStore.js?v=40';
-import { initGaeoBuddy } from './gaeoBuddy.js?v=40';
+import { decryptVaultPayload } from './vaultCrypto.js?v=41';
+import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=41';
+import { saveFileBlob } from './fileStore.js?v=41';
+import { initGaeoBuddy } from './gaeoBuddy.js?v=41';
 import {
   enforceOwnerGate,
   verifyOwnerGitHubToken,
   hasAppPasscode,
   setAppPasscode,
   lockSessionNow
-} from './authGate.js?v=40';
+} from './authGate.js?v=41';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
@@ -2176,9 +2176,18 @@ els.promptInput.addEventListener('input', () => {
 });
 
 els.promptInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey) {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
     e.preventDefault();
     els.composerForm.requestSubmit();
+    return;
+  }
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const el = e.currentTarget;
+    const start = el.selectionStart ?? el.value.length;
+    const end = el.selectionEnd ?? el.value.length;
+    el.setRangeText('\n', start, end, 'end');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
   }
 });
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gaeo-v47';
+const CACHE_NAME = 'gaeo-v48';
 const OFFLINE_LIB_CACHE = 'gaeo-offline-libs-v1';
 const APP_ASSETS = [
   './',
@@ -63,5 +63,18 @@ self.addEventListener('fetch', (event) => {
         return res;
       })
       .catch(() => caches.match(event.request, { ignoreSearch: true }))
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = event.notification?.data?.url || './index.html';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ('focus' in client) return client.focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
+    })
   );
 });

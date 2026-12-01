@@ -228,7 +228,9 @@ const state = {
   directLineOrder: loadJson('devconsole_direct_order', []),
   reorderDirectMode: false,
   reorderChatsMode: false,
-  chatOrder: loadJson('devconsole_chat_order', [])
+  chatOrder: loadJson('devconsole_chat_order', []),
+  notifyEnabled: localStorage.getItem('devconsole_notify_enabled') === '1',
+  activeAgentJob: null
 };
 
 const els = {
@@ -258,6 +260,9 @@ const els = {
   scheduleToggleBtn: document.getElementById('scheduleToggleBtn'),
   scheduleToggleText: document.getElementById('scheduleToggleText'),
   copyChatBtn: document.getElementById('copyChatBtn'),
+  notifyBtn: document.getElementById('notifyBtn'),
+  notifyDot: document.getElementById('notifyDot'),
+  gaeoToast: document.getElementById('gaeoToast'),
   lockAppBtn: document.getElementById('lockAppBtn'),
   refreshChatBtn: document.getElementById('refreshChatBtn'),
   outboxBanner: document.getElementById('outboxBanner'),
@@ -1250,7 +1255,6 @@ async function loadThreads() {
 }
 
 async function selectThread(issue) {
-  stopPolling();
   const targetRepo = issue._repo || state.activeRepo;
   if (targetRepo && targetRepo !== state.activeRepo) {
     state.activeRepo = targetRepo;
@@ -1277,7 +1281,6 @@ function updateScheduleButton() {
 }
 
 function startNewChat() {
-  stopPolling();
   state.activeThread = null;
   state.messages = [];
   state.fastMessages = [];
@@ -1732,10 +1735,126 @@ async function fetchProjectsBriefForContact(contact) {
   return briefs.join('\n\n---\n\n');
 }
 
+let wakeLockSentinel = null;
+let toastTimer = null;
+const BASE_DOC_TITLE = document.title || 'GAEO';
+
+async function acquireWakeLock() {
+  if (!('wakeLock' in navigator) || wakeLockSentinel || document.hidden) return;
+  try {
+    wakeLockSentinel = await navigator.wakeLock.request('screen');
+    wakeLockSentinel.addEventListener('release', () => { wakeLockSentinel = null; });
+  } catch { /* ignore unsupported or battery saver */ }
+}
+
+function releaseWakeLock() {
+  if (wakeLockSentinel) {
+    try { wakeLockSentinel.release(); } catch { /* noop */ }
+    wakeLockSentinel = null;
+  }
+}
+
+function showGaeoToast(title, text, onClick = null) {
+  if (!els.gaeoToast) return;
+  els.gaeoToast.innerHTML = `
+    <span class="gaeo-toast-dot"></span>
+    <div class="gaeo-toast-body">
+      <div class="gaeo-toast-title">${escapeHtml(title)}</div>
+      <div class="gaeo-toast-text">${escapeHtml(text)}</div>
+    </div>
+  `;
+  els.gaeoToast.onclick = () => {
+    els.gaeoToast.classList.add('hidden');
+    if (onClick) onClick();
+  };
+  els.gaeoToast.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => els.gaeoToast.classList.add('hidden'), 5200);
+}
+
+function updateNotifyUi() {
+  const granted = ('Notification' in window) && Notification.permission === 'granted';
+  const active = state.notifyEnabled && granted;
+  els.notifyBtn?.classList.toggle('active', active);
+  els.notifyDot?.classList.toggle('hidden', !active);
+  if (els.notifyBtn) {
+    els.notifyBtn.title = active
+      ? 'Background notifications ON (tap to mute)'
+      : 'Enable background finish notifications';
+  }
+}
+
+async function toggleNotifications() {
+  if (!('Notification' in window)) {
+    showGaeoToast('Notifications', 'Your browser does not support OS notifications. In-app alerts still work.');
+    return;
+  }
+  if (state.notifyEnabled && Notification.permission === 'granted') {
+    state.notifyEnabled = false;
+    localStorage.setItem('devconsole_notify_enabled', '0');
+    updateNotifyUi();
+    showGaeoToast('Notifications Muted', 'GAEO will stay quiet when tasks finish.');
+    return;
+  }
+  let perm = Notification.permission;
+  if (perm === 'default') {
+    try { perm = await Notification.requestPermission(); } catch { perm = 'denied'; }
+  }
+  if (perm !== 'granted') {
+    state.notifyEnabled = false;
+    localStorage.setItem('devconsole_notify_enabled', '0');
+    updateNotifyUi();
+    showGaeoToast('Permission Blocked', 'Allow notifications for GAEO in your browser/site settings.');
+    return;
+  }
+  state.notifyEnabled = true;
+  localStorage.setItem('devconsole_notify_enabled', '1');
+  updateNotifyUi();
+  showGaeoToast('Notifications Enabled', 'GAEO will notify you whenever a background task finishes.');
+}
+
+async function notifyTaskFinished(title, bodyText, opts = {}) {
+  const cleanPreview = String(bodyText || '').replace(/\s+/g, ' ').trim().slice(0, 140) || 'Tap to view response.';
+  const isBg = document.hidden;
+
+  if (isBg) {
+    document.title = `(1) ${title}`;
+  }
+  if (opts.alwaysToast || isBg || opts.otherChat) {
+    showGaeoToast(title, cleanPreview, opts.onClick || null);
+  }
+  try { navigator.vibrate?.([35, 30, 55]); } catch { /* noop */ }
+
+  if (!state.notifyEnabled || !('Notification' in window) || Notification.permission !== 'granted') return;
+  if (!isBg && !opts.forceOsNotify) return;
+
+  const notifOptions = {
+    body: cleanPreview,
+    icon: './icon.svg',
+    badge: './icon.svg',
+    tag: opts.tag || 'gaeo-task-done',
+    renotify: true,
+    data: { url: './index.html' }
+  };
+
+  try {
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.ready;
+      if (reg?.showNotification) {
+        await reg.showNotification(title, notifOptions);
+        return;
+      }
+    }
+    new Notification(title, notifOptions);
+  } catch { /* fallback ignored */ }
+}
+
 function setGenerating(active) {
   state.isGenerating = Boolean(active);
   els.stopBtn?.classList.toggle('hidden', !state.isGenerating);
   gaeoBuddy.setThinking(state.isGenerating);
+  if (state.isGenerating) acquireWakeLock();
+  else releaseWakeLock();
 }
 
 function stopOngoingPrompt({ keepQueue = true } = {}) {
@@ -2335,6 +2454,9 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
     });
     saveJson(fastChatStorageKey(), state.fastMessages);
     renderMessages({ animateMsgId: replyId });
+    notifyTaskFinished(`${contact.name} · ${isPlan ? 'Plan' : 'Ask'} Ready`, stripInternalTags(replyText), {
+      tag: 'gaeo-direct-done'
+    });
   } catch (err) {
     if (err?.name === 'AbortError') {
       wasAborted = true;
@@ -2513,8 +2635,78 @@ function stopPolling() {
     clearInterval(state.pollTimer);
     state.pollTimer = null;
   }
+  state.activeAgentJob = null;
   if (!state.activeAbort) setGenerating(false);
   hideCloudStatus();
+}
+
+async function pollActiveAgentJobOnce() {
+  const job = state.activeAgentJob;
+  if (!job || !navigator.onLine) return;
+  if (Date.now() - job.startedAt > 12 * 60 * 1000) {
+    setCloudStatus('Still running — tap Refresh to check later.');
+    clearInterval(state.pollTimer);
+    state.pollTimer = null;
+    state.activeAgentJob = null;
+    setGenerating(false);
+    return;
+  }
+
+  try {
+    const [comments, runsData] = await Promise.all([
+      ghFetch(`/repos/${job.repo}/issues/${job.issue.number}/comments?per_page=100`),
+      ghFetch(`/repos/${job.repo}/actions/runs?per_page=3`).catch(() => null)
+    ]);
+
+    const latestRun = runsData?.workflow_runs?.[0];
+    if (latestRun) {
+      if (latestRun.status === 'queued') {
+        setCloudStatus(`Queued (${job.contactName} · ${job.modelName})...`, latestRun.html_url);
+      } else if (latestRun.status === 'in_progress') {
+        setCloudStatus(`${job.contactName} is working (${job.modelName})...`, latestRun.html_url);
+      }
+    }
+
+    const botReply = comments.find((c) => {
+      const isBot = c.user?.type === 'Bot' || c.user?.login === 'github-actions[bot]';
+      if (!isBot) return false;
+      if (job.afterCommentId) return c.id > job.afterCommentId;
+      return new Date(c.created_at).getTime() >= job.startedAt - 10000;
+    });
+
+    if (botReply) {
+      const viewingSame = state.activeThread?.number === job.issue.number && state.activeRepo === job.repo;
+      stopPolling();
+      if (viewingSame) {
+        await loadMessages(job.issue);
+      }
+      notifyTaskFinished(
+        `${job.contactName} · Agent Finished`,
+        stripInternalTags(botReply.body || 'Pull request or reply is ready.'),
+        {
+          forceOsNotify: true,
+          alwaysToast: true,
+          otherChat: !viewingSame,
+          tag: `gaeo-agent-${job.issue.number}`,
+          onClick: () => {
+            if (!viewingSame) selectThread({ ...job.issue, _repo: job.repo });
+          }
+        }
+      );
+      drainPromptQueue();
+    } else if (latestRun && latestRun.status === 'completed' && latestRun.conclusion !== 'success') {
+      setCloudStatus(`Run ended: ${latestRun.conclusion}`, latestRun.html_url);
+      clearInterval(state.pollTimer);
+      state.pollTimer = null;
+      state.activeAgentJob = null;
+      setGenerating(false);
+      notifyTaskFinished(`${job.contactName} · Run ${latestRun.conclusion}`, 'Tap to inspect the workflow logs.', {
+        forceOsNotify: true,
+        alwaysToast: true,
+        tag: `gaeo-agent-fail-${job.issue.number}`
+      });
+    }
+  } catch { /* retry next tick */ }
 }
 
 function startPollingForReply(issue, afterCommentId, model) {
@@ -2522,53 +2714,19 @@ function startPollingForReply(issue, afterCommentId, model) {
   const startedAt = Date.now();
   const contactName = activeContactInfo().name;
   const modelName = MODEL_LABELS[model] || model;
+  state.activeAgentJob = {
+    repo: state.activeRepo,
+    issue,
+    afterCommentId,
+    model,
+    modelName,
+    contactName,
+    startedAt
+  };
   setGenerating(true);
   setCloudStatus(`Waiting for ${contactName} (${modelName})...`);
 
-  state.pollTimer = setInterval(async () => {
-    if (!navigator.onLine || state.activeThread?.number !== issue.number) return;
-    if (Date.now() - startedAt > 10 * 60 * 1000) {
-      setCloudStatus('Still running — tap Refresh to check later.');
-      clearInterval(state.pollTimer);
-      state.pollTimer = null;
-      setGenerating(false);
-      return;
-    }
-
-    try {
-      const [comments, runsData] = await Promise.all([
-        ghFetch(`/repos/${state.activeRepo}/issues/${issue.number}/comments?per_page=100`),
-        ghFetch(`/repos/${state.activeRepo}/actions/runs?per_page=3`).catch(() => null)
-      ]);
-
-      const latestRun = runsData?.workflow_runs?.[0];
-      if (latestRun) {
-        if (latestRun.status === 'queued') {
-          setCloudStatus(`Queued (${contactName} · ${modelName})...`, latestRun.html_url);
-        } else if (latestRun.status === 'in_progress') {
-          setCloudStatus(`${contactName} is working (${modelName})...`, latestRun.html_url);
-        }
-      }
-
-      const botReply = comments.find((c) => {
-        const isBot = c.user?.type === 'Bot' || c.user?.login === 'github-actions[bot]';
-        if (!isBot) return false;
-        if (afterCommentId) return c.id > afterCommentId;
-        return new Date(c.created_at).getTime() >= startedAt - 10000;
-      });
-
-      if (botReply) {
-        stopPolling();
-        await loadMessages(issue);
-        drainPromptQueue();
-      } else if (latestRun && latestRun.status === 'completed' && latestRun.conclusion !== 'success') {
-        setCloudStatus(`Run ended: ${latestRun.conclusion}`, latestRun.html_url);
-        clearInterval(state.pollTimer);
-        state.pollTimer = null;
-        setGenerating(false);
-      }
-    } catch { /* retry next tick */ }
-  }, 4000);
+  state.pollTimer = setInterval(pollActiveAgentJobOnce, 4000);
 }
 
 async function flushOutbox() {
@@ -2819,7 +2977,16 @@ els.reorderChatsBtn?.addEventListener('click', () => {
   renderThreads();
 });
 els.copyChatBtn?.addEventListener('click', copyEntireChat);
+els.notifyBtn?.addEventListener('click', toggleNotifications);
 els.stopBtn?.addEventListener('click', () => stopOngoingPrompt({ keepQueue: true }));
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    document.title = BASE_DOC_TITLE;
+    if (state.isGenerating) acquireWakeLock();
+    if (state.activeAgentJob) pollActiveAgentJobOnce();
+  }
+});
 
 // Artifacts link navigates to dedicated artifacts.html page
 els.closeArtifactsBtn.addEventListener('click', closeArtifactsModal);
@@ -3422,6 +3589,7 @@ if (els.savePasscodeBtn) {
 }
 enforceOwnerGate();
 syncMobileModelVisibility();
+updateNotifyUi();
 renderRepoSelect();
 updatePreviewButton();
 loadArtifacts();

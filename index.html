@@ -13,7 +13,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
-  <link rel="stylesheet" href="styles.css?v=47" />
+  <link rel="stylesheet" href="styles.css?v=48" />
 </head>
 
 <body class="auth-locked">
@@ -184,6 +184,14 @@
               <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
               <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
             </svg>
+          </button>
+          <button id="notifyBtn" class="icon-btn notify-btn" title="Enable background finish notifications" aria-label="Toggle notifications">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+            </svg>
+            <span id="notifyDot" class="notify-dot hidden"></span>
           </button>
           <button id="lockAppBtn" class="icon-btn" title="Lock GAEO" aria-label="Lock GAEO">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
@@ -939,7 +947,9 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=47"></script>
+  <div id="gaeoToast" class="gaeo-toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="app.js?v=48"></script>
   <script>
     setTimeout(function () {
       if (document.body.classList.contains('auth-locked') && !document.getElementById('ownerAuthGate')) {

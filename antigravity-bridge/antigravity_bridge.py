@@ -99,14 +99,17 @@ def call_vertex_rest_adc(project: str, system_text: str, messages: List[ChatMess
     ).encode("utf-8")
 
     rest_targets = [
-        ("global", "gemini-2.5-flash"),
-        ("us-central1", "gemini-2.5-flash"),
-        ("global", "gemini-2.5-pro"),
-        ("us-central1", "gemini-2.5-pro"),
+        ("global", "v1beta1", "gemini-3.8-flash"),
+        ("global", "v1", "gemini-3.8-flash"),
+        ("global", "v1beta1", "gemini-3.5-flash-lite"),
+        ("global", "v1beta1", "gemini-3.1-flash-lite"),
+        ("global", "v1beta1", "gemini-4-hydrogen"),
+        ("us-central1", "v1beta1", "gemini-3.8-flash"),
     ]
-    for loc, model_name in rest_targets:
+    last_rest_err = None
+    for loc, api_ver, model_name in rest_targets:
         host = "aiplatform.googleapis.com" if loc == "global" else f"{loc}-aiplatform.googleapis.com"
-        url = f"https://{host}/v1/projects/{project}/locations/{loc}/publishers/google/models/{model_name}:generateContent"
+        url = f"https://{host}/{api_ver}/projects/{project}/locations/{loc}/publishers/google/models/{model_name}:generateContent"
         req = urllib.request.Request(
             url,
             data=payload,
@@ -123,9 +126,16 @@ def call_vertex_rest_adc(project: str, system_text: str, messages: List[ChatMess
                 text = "".join(p.get("text", "") for p in parts if isinstance(p, dict)).strip()
                 if text:
                     return {"ok": True, "model": f"antigravity/{model_name}", "text": text}
-        except Exception:
+        except urllib.error.HTTPError as he:
+            try:
+                last_rest_err = f"{model_name} ({loc}/{api_ver}) HTTP {he.code}: {he.read().decode('utf-8', 'ignore')[:260]}"
+            except Exception:
+                last_rest_err = f"{model_name} HTTP {he.code}"
             continue
-    return None
+        except Exception as ex:
+            last_rest_err = str(ex)
+            continue
+    return {"ok": False, "error": f"Vertex REST failed: {last_rest_err}"} if last_rest_err else None
 
 
 @app.post("/v1/chat")
@@ -163,7 +173,7 @@ async def chat(req: ChatRequest, authorization: Optional[str] = Header(default=N
     # Fast path on GCP Free Trial VM: Vertex AI REST via ADC avoids paid tool-billing 403s and responds in ~1-2s
     if use_vertex_adc and gcp_project and os.environ.get("PREFER_SDK_FIRST", "") != "1":
         rest_res = call_vertex_rest_adc(gcp_project, base_system, req.messages)
-        if rest_res:
+        if rest_res and rest_res.get("ok"):
             return rest_res
 
     candidate_models = [

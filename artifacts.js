@@ -5,23 +5,23 @@ import {
   decryptBinaryBytes,
   bytesToBase64,
   base64ToBytes
-} from './vaultCrypto.js?v=54';
+} from './vaultCrypto.js?v=55';
 import {
   ALLOWED_ARTIFACT_EXTS,
   fileExt,
   isAllowedArtifactFile,
   buildArtifactFromFile
-} from './mediaHelper.js?v=54';
-import { saveFileBlob, getFileBlob, deleteFileBlob, clearFileBlobs } from './fileStore.js?v=54';
-import { renderActualFile } from './fileViewer.js?v=54';
-import { enforceOwnerGate } from './authGate.js?v=54';
+} from './mediaHelper.js?v=55';
+import { saveFileBlob, getFileBlob, deleteFileBlob, clearFileBlobs } from './fileStore.js?v=55';
+import { renderActualFile } from './fileViewer.js?v=55';
+import { enforceOwnerGate } from './authGate.js?v=55';
 import {
   openAnimatedModal,
   closeAnimatedModal,
   attachModalDragDismiss,
   attachAdaptivePanelGesture,
   initSegmentedControl
-} from './uiMotion.js?v=54';
+} from './uiMotion.js?v=55';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
@@ -45,7 +45,7 @@ const DEFAULT_SYNC_REPO = 'Ricksmer/gitutor-agent';
 const DEFAULT_FOLDERS = ['General', 'Specs', 'Architecture', 'Media', 'Chat Uploads', 'Notes'];
 // Strictly documents, spreadsheets, slides, PDFs, photos, SVGs, and videos — NO code or .md files
 const ALLOWED_DOC_EXTS = ALLOWED_ARTIFACT_EXTS;
-const SKIP_DIRS = new Set(['node_modules','.git','venv','.venv','__pycache__','dist','build','target','.next','.idea','.vscode']);
+const SKIP_DIRS = new Set(['node_modules', '.git', 'venv', '.venv', '__pycache__', 'dist', 'build', 'target', '.next', '.idea', '.vscode']);
 const RECENT_LIMIT = 10;
 const NODE_W = 210;
 const NODE_H = 112;
@@ -739,8 +739,8 @@ const CAT_ICONS = {
 function nodeCategory(a) {
   const ext = fileExt(a.name);
   if (a.mediaType === 'image' || a.mediaType === 'svg' || a.mediaType === 'video' ||
-      ['png','jpg','jpeg','webp','gif','svg','bmp','avif','heic','mp4','webm','mov','m4v'].includes(ext)) {
-    const isVid = a.mediaType === 'video' || ['mp4','webm','mov','m4v'].includes(ext);
+    ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'bmp', 'avif', 'heic', 'mp4', 'webm', 'mov', 'm4v'].includes(ext)) {
+    const isVid = a.mediaType === 'video' || ['mp4', 'webm', 'mov', 'm4v'].includes(ext);
     return { key: 'media', icon: isVid ? CAT_ICONS.video : CAT_ICONS.media, label: isVid ? 'Video' : (a.mediaType === 'svg' ? 'SVG' : 'Photo'), color: '#d946ef' };
   }
   if (['xls', 'xlsx', 'csv', 'tsv'].includes(ext)) {
@@ -2163,10 +2163,10 @@ Only include genuinely meaningful connections (max 16).`;
 
 function localSmartAutoLink() {
   const STOP = new Set([
-    'the','and','for','with','from','that','this','into','your','about','file','folder','type','size',
-    'modified','notes','document','pdf','doc','docx','xls','xlsx','csv','tsv','ppt','pptx','txt','rtf',
-    'general','specs','architecture','copy','final','draft','new','old','v1','v2','v3','rev','edit',
-    'add','summary','key','points','here','unknown','kb','mb','bytes'
+    'the', 'and', 'for', 'with', 'from', 'that', 'this', 'into', 'your', 'about', 'file', 'folder', 'type', 'size',
+    'modified', 'notes', 'document', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'tsv', 'ppt', 'pptx', 'txt', 'rtf',
+    'general', 'specs', 'architecture', 'copy', 'final', 'draft', 'new', 'old', 'v1', 'v2', 'v3', 'rev', 'edit',
+    'add', 'summary', 'key', 'points', 'here', 'unknown', 'kb', 'mb', 'bytes'
   ]);
 
   const splitWords = (text, minLen = 3) => new Set(
@@ -3316,16 +3316,16 @@ function openOrgPreviewModal(plan) {
         <div class="org-section-title">Proposed New Branches (${plan.branches.length})</div>
         <div class="org-branch-list">
           ${plan.branches.slice(0, 24).map((b) => {
-            const a1 = byId.get(b.from);
-            const a2 = byId.get(b.to);
-            return `
+      const a1 = byId.get(b.from);
+      const a2 = byId.get(b.to);
+      return `
               <div class="org-branch-row">
                 <span>${escapeHtml(a1?.name || b.from)}</span>
                 <span class="org-branch-label">${escapeHtml(b.label)}</span>
                 <span>${escapeHtml(a2?.name || b.to)}</span>
               </div>
             `;
-          }).join('')}
+    }).join('')}
         </div>
       </div>
     `
@@ -3463,7 +3463,7 @@ initSegmentedControl(document.querySelector('.view-switch'), '.mode-btn');
 initSegmentedControl(document.querySelector('.explorer-tabs'), '.exp-tab');
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
+  navigator.serviceWorker.register('./sw.js').catch(() => { });
 }
 
 enforceOwnerGate({

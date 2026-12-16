@@ -1,9 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
-  <meta name="theme-color" content="#121418" />
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#0b0c0f" />
   <meta name="color-scheme" content="dark" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -12,19 +14,21 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
-  <link rel="stylesheet" href="styles.css?v=54" />
-  <link rel="stylesheet" href="artifacts.css?v=54" />
+  <link rel="stylesheet" href="styles.css?v=55" />
+  <link rel="stylesheet" href="artifacts.css?v=55" />
 </head>
+
 <body class="auth-locked">
   <!-- Minimal Branded Boot Loader -->
   <div id="gaeoBootVeil" class="boot-veil" aria-hidden="true">
     <div class="boot-mark">
       <svg width="34" height="34" viewBox="0 0 64 64" fill="none">
-        <path d="M 23 15 Q 32 10 41 15" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity="0.72" />
-        <rect x="6" y="24" width="7" height="17" rx="3.5" fill="#171a20" stroke="currentColor" stroke-width="2.2" />
-        <rect x="51" y="24" width="7" height="17" rx="3.5" fill="#171a20" stroke="currentColor" stroke-width="2.2" />
-        <rect x="13" y="16" width="38" height="33" rx="11" fill="#171a20" stroke="currentColor" stroke-width="2.4" />
-        <rect x="17" y="20" width="30" height="25" rx="8" fill="#0d0f13" />
+        <path d="M 23 15 Q 32 10 41 15" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"
+          opacity="0.72" />
+        <rect x="6" y="24" width="7" height="17" rx="3.5" fill="#161920" stroke="currentColor" stroke-width="2.2" />
+        <rect x="51" y="24" width="7" height="17" rx="3.5" fill="#161920" stroke="currentColor" stroke-width="2.2" />
+        <rect x="13" y="16" width="38" height="33" rx="11" fill="#161920" stroke="currentColor" stroke-width="2.4" />
+        <rect x="17" y="20" width="30" height="25" rx="8" fill="#07080b" />
         <rect class="boot-eye" x="21" y="27.5" width="8.5" height="10" rx="3.8" fill="currentColor" />
         <rect class="boot-eye" x="34.5" y="27.5" width="8.5" height="10" rx="3.8" fill="currentColor" />
       </svg>
@@ -37,17 +41,21 @@
     <header class="art-topbar" data-reveal data-reveal-order="0">
       <div class="art-topbar-left">
         <a href="./index.html" class="icon-btn" title="Back to Chat" aria-label="Back to Chat">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
             <line x1="19" y1="12" x2="5" y2="12"></line>
             <polyline points="12 19 5 12 12 5"></polyline>
           </svg>
         </a>
         <div class="brand-mark small-mark" aria-hidden="true">
           <svg width="19" height="19" viewBox="0 0 64 64" fill="none">
-            <path d="M 23 15 Q 32 10 41 15" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity="0.7" />
+            <path d="M 23 15 Q 32 10 41 15" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"
+              opacity="0.7" />
             <rect x="6" y="24" width="7" height="17" rx="3.5" fill="#0d1419" stroke="currentColor" stroke-width="2.2" />
-            <rect x="51" y="24" width="7" height="17" rx="3.5" fill="#0d1419" stroke="currentColor" stroke-width="2.2" />
-            <rect x="13" y="16" width="38" height="33" rx="11" fill="#0b1116" stroke="currentColor" stroke-width="2.5" />
+            <rect x="51" y="24" width="7" height="17" rx="3.5" fill="#0d1419" stroke="currentColor"
+              stroke-width="2.2" />
+            <rect x="13" y="16" width="38" height="33" rx="11" fill="#0b1116" stroke="currentColor"
+              stroke-width="2.5" />
             <rect x="17" y="20" width="30" height="25" rx="8" fill="#030507" />
             <rect x="21" y="27.5" width="8.5" height="10" rx="3.8" fill="currentColor" />
             <rect x="34.5" y="27.5" width="8.5" height="10" rx="3.8" fill="currentColor" />
@@ -62,13 +70,15 @@
       <div class="art-topbar-actions">
         <div class="view-switch mobile-only-flex" role="group" aria-label="Switch panel">
           <button id="tabFilesBtn" type="button" class="mode-btn" title="Files" aria-label="Files">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
               <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
             </svg>
             <span class="hide-mobile-label">Files</span>
           </button>
           <button id="tabGraphBtn" type="button" class="mode-btn active" title="Graph" aria-label="Graph">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
               <circle cx="18" cy="5" r="3"></circle>
               <circle cx="6" cy="12" r="3"></circle>
               <circle cx="18" cy="19" r="3"></circle>
@@ -80,16 +90,20 @@
         </div>
 
         <div class="art-actions-wrap">
-          <button id="artMoreBtn" type="button" class="icon-btn art-more-btn" title="Artifact Tools" aria-label="Open artifact actions" aria-expanded="false">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <button id="artMoreBtn" type="button" class="icon-btn art-more-btn" title="Artifact Tools"
+            aria-label="Open artifact actions" aria-expanded="false">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="5" r="1.5"></circle>
               <circle cx="12" cy="12" r="1.5"></circle>
               <circle cx="12" cy="19" r="1.5"></circle>
             </svg>
           </button>
           <div id="artActionsMenu" class="art-actions-menu">
-            <button id="cacheOfflineBtn" type="button" class="pill-btn art-icon-pill" title="Download &amp; load all artifact files for 100% offline viewing" aria-label="Load all offline">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <button id="cacheOfflineBtn" type="button" class="pill-btn art-icon-pill"
+              title="Download &amp; load all artifact files for 100% offline viewing" aria-label="Load all offline">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                 <polyline points="7 10 12 15 17 10"></polyline>
                 <line x1="12" y1="15" x2="12" y2="3"></line>
@@ -97,8 +111,10 @@
               <span id="cacheOfflineLabel" class="art-action-label">Offline</span>
             </button>
 
-            <button id="syncVaultBtn" type="button" class="pill-btn art-icon-pill" title="Sync artifacts between Desktop and Phone via GitHub" aria-label="Sync">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <button id="syncVaultBtn" type="button" class="pill-btn art-icon-pill"
+              title="Sync artifacts between Desktop and Phone via GitHub" aria-label="Sync">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21.5 2v6h-6"></path>
                 <path d="M2.5 22v-6h6"></path>
                 <path d="M2 11.5a10 10 0 0 1 18.8-4.3L21.5 8"></path>
@@ -107,8 +123,11 @@
               <span id="syncVaultLabel" class="art-action-label">Sync</span>
             </button>
 
-            <button id="autoOrgBtn" type="button" class="pill-btn art-icon-pill" title="Auto-organize files into named folders &amp; branches (with preview before confirming)" aria-label="Auto-Organize">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <button id="autoOrgBtn" type="button" class="pill-btn art-icon-pill"
+              title="Auto-organize files into named folders &amp; branches (with preview before confirming)"
+              aria-label="Auto-Organize">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
                 <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
                 <path d="M12 11v6"></path>
                 <path d="M9 14h6"></path>
@@ -118,8 +137,10 @@
           </div>
         </div>
 
-        <button id="aiConnectBtn" type="button" class="pill-btn accent-pill art-icon-pill" title="Analyze artifacts and auto-create connections" aria-label="Auto-Link">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <button id="aiConnectBtn" type="button" class="pill-btn accent-pill art-icon-pill"
+          title="Analyze artifacts and auto-create connections" aria-label="Auto-Link">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z"></path>
           </svg>
           <span id="aiConnectLabel" class="hide-mobile-label">Auto-Link</span>
@@ -138,11 +159,13 @@
       <aside id="filesPane" class="art-explorer" aria-label="Folders and files" data-reveal data-reveal-order="1">
         <div class="explorer-head">
           <div class="select-wrap" style="flex:1;">
-            <svg class="select-lead-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <svg class="select-lead-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
             </svg>
             <select id="artRepoSelect" class="select-input has-lead"></select>
-            <svg class="select-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <svg class="select-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="6 9 12 15 18 9"></polyline>
             </svg>
           </div>
@@ -150,7 +173,8 @@
 
         <div class="explorer-actions">
           <button id="addFolderBtn" type="button" class="secondary-btn compact" title="New folder">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+              stroke-linecap="round" stroke-linejoin="round">
               <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
               <line x1="12" y1="11" x2="12" y2="17"></line>
               <line x1="9" y1="14" x2="15" y2="14"></line>
@@ -159,7 +183,8 @@
           </button>
 
           <button id="addNodeBtn" type="button" class="secondary-btn compact" title="New artifact note">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+              stroke-linecap="round" stroke-linejoin="round">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
               <polyline points="14 2 14 8 20 8"></polyline>
               <line x1="12" y1="18" x2="12" y2="12"></line>
@@ -168,18 +193,24 @@
             <span>Note</span>
           </button>
 
-          <label class="secondary-btn compact file-upload-label" title="Upload documents, sheets, PDFs, photos, SVGs, or videos">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <label class="secondary-btn compact file-upload-label"
+            title="Upload documents, sheets, PDFs, photos, SVGs, or videos">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+              stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
               <polyline points="17 8 12 3 7 8"></polyline>
               <line x1="12" y1="3" x2="12" y2="15"></line>
             </svg>
             <span>Files</span>
-            <input id="uploadFileInput" type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.tsv,.ppt,.pptx,.txt,.rtf,.png,.jpg,.jpeg,.webp,.gif,.svg,.bmp,.avif,.heic,.mp4,.webm,.mov,.m4v" class="hidden" />
+            <input id="uploadFileInput" type="file" multiple
+              accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.tsv,.ppt,.pptx,.txt,.rtf,.png,.jpg,.jpeg,.webp,.gif,.svg,.bmp,.avif,.heic,.mp4,.webm,.mov,.m4v"
+              class="hidden" />
           </label>
 
-          <label class="secondary-btn compact file-upload-label" title="Link a folder (imports only PDFs, Word docs, sheets, and notes)">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <label class="secondary-btn compact file-upload-label"
+            title="Link a folder (imports only PDFs, Word docs, sheets, and notes)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+              stroke-linecap="round" stroke-linejoin="round">
               <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
               <polyline points="12 11 12 17"></polyline>
               <polyline points="9 14 12 11 15 14"></polyline>
@@ -200,8 +231,10 @@
         <div class="explorer-bulk-bar">
           <button id="selectAllBtn" type="button" class="micro-action-btn">Select all</button>
           <button id="deselectAllBtn" type="button" class="micro-action-btn">Deselect</button>
-          <button id="deleteSelectedBtn" type="button" class="micro-action-btn danger hidden">Delete (<span id="selectedCountSpan">0</span>)</button>
-          <button id="purgeCodeBtn" type="button" class="micro-action-btn danger hidden">Remove code (<span id="codeCountSpan">0</span>)</button>
+          <button id="deleteSelectedBtn" type="button" class="micro-action-btn danger hidden">Delete (<span
+              id="selectedCountSpan">0</span>)</button>
+          <button id="purgeCodeBtn" type="button" class="micro-action-btn danger hidden">Remove code (<span
+              id="codeCountSpan">0</span>)</button>
           <button id="clearAllNodesBtn" type="button" class="micro-action-btn danger hidden">Clear all</button>
         </div>
 
@@ -209,23 +242,29 @@
       </aside>
 
       <!-- Center: Interactive Node Graph Canvas -->
-      <section id="graphPane" class="art-canvas-wrap active-mobile" aria-label="Node graph canvas" data-reveal data-reveal-order="2">
+      <section id="graphPane" class="art-canvas-wrap active-mobile" aria-label="Node graph canvas" data-reveal
+        data-reveal-order="2">
         <div class="canvas-toolbar">
           <div class="canvas-toolbar-left">
-            <button id="selectModeBtn" type="button" class="pill-btn tool-icon-pill" title="Select nodes (tap again to cancel)" aria-label="Select nodes">
-              <svg class="select-icon-on" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <button id="selectModeBtn" type="button" class="pill-btn tool-icon-pill"
+              title="Select nodes (tap again to cancel)" aria-label="Select nodes">
+              <svg class="select-icon-on" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="9 11 12 14 22 4"></polyline>
                 <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
               </svg>
-              <svg class="select-icon-cancel hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <svg class="select-icon-cancel hidden" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="18" y1="6" x2="6" y2="18"></line>
                 <line x1="6" y1="6" x2="18" y2="18"></line>
               </svg>
               <span id="selectModeLabel" class="hide-mobile-label">Select</span>
             </button>
 
-            <button id="canvasDeleteBtn" type="button" class="pill-btn danger-pill tool-icon-pill hidden" title="Delete selected nodes" aria-label="Delete selected nodes">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <button id="canvasDeleteBtn" type="button" class="pill-btn danger-pill tool-icon-pill hidden"
+              title="Delete selected nodes" aria-label="Delete selected nodes">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="3 6 5 6 21 6"></polyline>
                 <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
               </svg>
@@ -233,24 +272,30 @@
               <span id="canvasSelectedCount" class="pill-count-badge">0</span>
             </button>
 
-            <button id="connectModeBtn" type="button" class="pill-btn tool-icon-pill" title="Tap two nodes to link them" aria-label="Connect nodes">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <button id="connectModeBtn" type="button" class="pill-btn tool-icon-pill" title="Tap two nodes to link them"
+              aria-label="Connect nodes">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
                 <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
                 <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
               </svg>
               <span id="connectModeLabel" class="hide-mobile-label">Connect</span>
             </button>
 
-            <button id="autoLayoutBtn" type="button" class="pill-btn tool-icon-pill" title="Arrange nodes in relevance sphere" aria-label="Arrange nodes">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <button id="autoLayoutBtn" type="button" class="pill-btn tool-icon-pill"
+              title="Arrange nodes in relevance sphere" aria-label="Arrange nodes">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="9"></circle>
                 <circle cx="12" cy="12" r="3"></circle>
               </svg>
               <span class="hide-mobile-label">Arrange</span>
             </button>
 
-            <button id="toggleFilterBtn" type="button" class="pill-btn tool-icon-pill" title="Filter nodes by type, folder, or relevance" aria-label="Filter nodes">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <button id="toggleFilterBtn" type="button" class="pill-btn tool-icon-pill"
+              title="Filter nodes by type, folder, or relevance" aria-label="Filter nodes">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
                 <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
               </svg>
               <span id="filterBtnLabel" class="hide-mobile-label">Filter</span>
@@ -260,19 +305,22 @@
 
           <div class="zoom-controls">
             <button id="zoomOutBtn" type="button" class="icon-btn small" title="Zoom out" aria-label="Zoom out">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
                 <line x1="5" y1="12" x2="19" y2="12"></line>
               </svg>
             </button>
             <span id="zoomReadout" class="zoom-readout">100%</span>
             <button id="zoomInBtn" type="button" class="icon-btn small" title="Zoom in" aria-label="Zoom in">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
                 <line x1="12" y1="5" x2="12" y2="19"></line>
                 <line x1="5" y1="12" x2="19" y2="12"></line>
               </svg>
             </button>
             <button id="resetViewBtn" type="button" class="icon-btn small" title="Reset view" aria-label="Reset view">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
                 <path d="M15 3h6v6"></path>
                 <path d="M9 21H3v-6"></path>
                 <path d="M21 3l-7 7"></path>
@@ -284,7 +332,8 @@
 
         <!-- Graph Filter Bar -->
         <div id="graphFilterBar" class="graph-filter-bar hidden">
-          <input id="filterSearchInput" type="search" class="filter-input" placeholder="Search name, folder, or topic..." />
+          <input id="filterSearchInput" type="search" class="filter-input"
+            placeholder="Search name, folder, or topic..." />
           <select id="filterCategorySelect" class="filter-select" aria-label="Filter by type">
             <option value="all">All Types</option>
             <option value="doc">Docs &amp; PDFs</option>
@@ -312,7 +361,8 @@
           <div id="graphStage" class="graph-stage">
             <svg id="edgesLayer" class="edges-layer" width="4800" height="3600">
               <defs>
-                <marker id="arrowHead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <marker id="arrowHead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6"
+                  orient="auto-start-reverse">
                   <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#38bdf8" />
                 </marker>
               </defs>
@@ -323,14 +373,16 @@
 
           <div id="graphEmpty" class="graph-empty hidden">
             <h2>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
                 <polyline points="2 17 12 22 22 17"></polyline>
                 <polyline points="2 12 12 17 22 12"></polyline>
               </svg>
               <span>No artifacts yet</span>
             </h2>
-            <p>Upload PDFs, documents, spreadsheets, slides, photos, SVGs, or videos to build your interactive node graph.</p>
+            <p>Upload PDFs, documents, spreadsheets, slides, photos, SVGs, or videos to build your interactive node
+              graph.</p>
           </div>
 
           <!-- Graph Orb Legend -->
@@ -356,7 +408,8 @@
         <div class="side-panel-head">
           <h3>Node Details</h3>
           <button id="closeSidePanelBtn" type="button" class="icon-btn side-close-btn" aria-label="Close panel">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
               <line x1="18" y1="6" x2="6" y2="18"></line>
               <line x1="6" y1="6" x2="18" y2="18"></line>
             </svg>
@@ -376,7 +429,8 @@
   </div>
 
   <!-- Actual File Viewer Modal -->
-  <div id="fileViewerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="fileViewerTitle">
+  <div id="fileViewerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true"
+    aria-labelledby="fileViewerTitle">
     <div class="modal-card modal-file-viewer">
       <div class="modal-header viewer-modal-header">
         <div class="viewer-title-wrap">
@@ -384,21 +438,27 @@
           <div id="fileViewerMeta" class="modal-sub viewer-meta-ellipsis">Artifact preview</div>
         </div>
         <div class="file-viewer-head-actions">
-          <a id="fileViewerDownloadBtn" href="#" download class="icon-btn viewer-head-btn hidden" title="Download file" aria-label="Download file">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <a id="fileViewerDownloadBtn" href="#" download class="icon-btn viewer-head-btn hidden" title="Download file"
+            aria-label="Download file">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
               <polyline points="7 10 12 15 17 10"></polyline>
               <line x1="12" y1="15" x2="12" y2="3"></line>
             </svg>
           </a>
-          <button id="fileViewerEditBtn" type="button" class="icon-btn viewer-head-btn" title="Edit notes" aria-label="Edit notes">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <button id="fileViewerEditBtn" type="button" class="icon-btn viewer-head-btn" title="Edit notes"
+            aria-label="Edit notes">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
               <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
               <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
             </svg>
           </button>
-          <button id="closeFileViewerBtn" type="button" class="icon-btn viewer-head-btn" title="Close" aria-label="Close file viewer">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <button id="closeFileViewerBtn" type="button" class="icon-btn viewer-head-btn" title="Close"
+            aria-label="Close file viewer">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
               <line x1="18" y1="6" x2="6" y2="18"></line>
               <line x1="6" y1="6" x2="18" y2="18"></line>
             </svg>
@@ -410,7 +470,8 @@
   </div>
 
   <!-- Node / Artifact Inspector & Editor Modal -->
-  <div id="inspectorModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="inspectorTitle">
+  <div id="inspectorModal" class="modal-backdrop hidden" role="dialog" aria-modal="true"
+    aria-labelledby="inspectorTitle">
     <div class="modal-card modal-wide">
       <div class="modal-header">
         <div>
@@ -418,7 +479,8 @@
           <div id="inspectorMeta" class="modal-sub">Node details &amp; connections</div>
         </div>
         <button id="closeInspectorBtn" type="button" class="icon-btn" aria-label="Close editor">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
@@ -442,12 +504,14 @@
         </label>
 
         <div id="nodeMediaPreview" class="node-media-preview hidden">
-          <img id="nodeMediaImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" alt="Artifact preview" />
+          <img id="nodeMediaImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="
+            alt="Artifact preview" />
           <span id="nodeMediaBadge" class="node-media-badge">IMAGE</span>
         </div>
 
         <label class="field-label" for="nodeContentInput">Content</label>
-        <textarea id="nodeContentInput" class="text-input mono" rows="8" placeholder="Paste specs, architecture notes, API docs, or code..."></textarea>
+        <textarea id="nodeContentInput" class="text-input mono" rows="8"
+          placeholder="Paste specs, architecture notes, API docs, or code..."></textarea>
 
         <div id="nodeConnectionsBox" class="connections-box hidden">
           <div class="micro-label">Connections</div>
@@ -470,7 +534,8 @@
       <div class="modal-header">
         <h2 id="confirmTitle">Confirm action</h2>
         <button id="closeConfirmBtn" type="button" class="icon-btn" aria-label="Cancel">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
@@ -487,12 +552,14 @@
   </div>
 
   <!-- Offline Preload Progress Modal -->
-  <div id="offlineLoadModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="offlineLoadTitle">
+  <div id="offlineLoadModal" class="modal-backdrop hidden" role="dialog" aria-modal="true"
+    aria-labelledby="offlineLoadTitle">
     <div class="modal-card offline-load-card">
       <div class="modal-header">
         <h2 id="offlineLoadTitle">Loading Artifacts for Offline</h2>
         <button id="closeOfflineLoadBtn" type="button" class="icon-btn" aria-label="Close">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
@@ -517,7 +584,8 @@
   </div>
 
   <!-- Auto-Organize Preview & Confirmation Modal -->
-  <div id="orgPreviewModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="orgPreviewTitle">
+  <div id="orgPreviewModal" class="modal-backdrop hidden" role="dialog" aria-modal="true"
+    aria-labelledby="orgPreviewTitle">
     <div class="modal-card org-preview-card">
       <div class="modal-header">
         <div>
@@ -525,7 +593,8 @@
           <div id="orgPreviewStats" class="topbar-sub">Review where each file will go before confirming</div>
         </div>
         <button id="closeOrgPreviewBtn" type="button" class="icon-btn" aria-label="Close">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
@@ -539,7 +608,7 @@
     </div>
   </div>
 
-  <script type="module" src="artifacts.js?v=54"></script>
+  <script type="module" src="artifacts.js?v=55"></script>
   <script>
     // Failsafe: if a stale cached module ever fails to boot, auto-clear SW cache and reload once
     setTimeout(function () {
@@ -553,4 +622,5 @@
     }, 2500);
   </script>
 </body>
+
 </html>

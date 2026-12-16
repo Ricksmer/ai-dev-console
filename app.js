@@ -1,7 +1,7 @@
-import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js?v=54';
-import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=54';
-import { saveFileBlob } from './fileStore.js?v=54';
-import { initGaeoBuddy } from './gaeoBuddy.js?v=54';
+import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js?v=55';
+import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=55';
+import { saveFileBlob } from './fileStore.js?v=55';
+import { initGaeoBuddy } from './gaeoBuddy.js?v=55';
 import {
   extractToolCalls,
   stripToolProtocol,
@@ -9,14 +9,14 @@ import {
   describeToolActivity,
   executeGaeoTool,
   tryDetectDirectWorkspaceIntent
-} from './gaeoTools.js?v=54';
+} from './gaeoTools.js?v=55';
 import {
   enforceOwnerGate,
   verifyOwnerGitHubToken,
   hasAppPasscode,
   setAppPasscode,
   lockSessionNow
-} from './authGate.js?v=54';
+} from './authGate.js?v=55';
 import {
   openAnimatedModal,
   closeAnimatedModal,
@@ -25,7 +25,7 @@ import {
   attachToastSwipeDismiss,
   initSegmentedControl,
   syncAnimatedCollapse
-} from './uiMotion.js?v=54';
+} from './uiMotion.js?v=55';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',

@@ -1,7 +1,15 @@
-import { decryptVaultPayload } from './vaultCrypto.js?v=41';
+import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js?v=41';
 import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=41';
 import { saveFileBlob } from './fileStore.js?v=41';
 import { initGaeoBuddy } from './gaeoBuddy.js?v=41';
+import {
+  extractToolCalls,
+  stripToolProtocol,
+  buildToolsSystemPrompt,
+  describeToolActivity,
+  executeGaeoTool,
+  tryDetectDirectWorkspaceIntent
+} from './gaeoTools.js?v=52';
 import {
   enforceOwnerGate,
   verifyOwnerGitHubToken,
@@ -167,9 +175,9 @@ function isAntigravityBridgeProvider(provider = state.fastProvider) {
   return provider === 'antigravity-pro';
 }
 
-const STRICT_HONESTY_RULE = 'STRICT HONESTY RULE: Never claim, imply, or exaggerate that a feature, bug fix, commit, or file has already been implemented or deployed unless you directly see proof in the provided context. In Ask and Plan modes you CANNOT edit files or run code — clearly separate what currently exists from what is proposed, and say honestly if you cannot verify a file.';
+const STRICT_HONESTY_RULE = 'STRICT HONESTY RULE: Never claim, imply, or exaggerate that a repository, file, branch, commit, or PR action succeeded unless you directly received "ok": true from a tool execution in this session or see direct proof in the provided context. If a tool fails (for example, missing GitHub token scope), report the real error honestly.';
 
-const GAEO_PERSONA = `You are GAEO, Ricksmer's personal AI assistant and chief of staff with full visibility across every project and floor. You coordinate his project managers, summarize cross-project status, plan work, and speak concisely in plain English. ${STRICT_HONESTY_RULE} If Ricksmer asks to create a brand-new project or GitHub repository, include a single action tag on its own line in this exact format: [create_repo name="short-repo-slug" private="true" description="Short description" task="Initial build prompt"] so he can confirm and create it in one tap.`;
+const GAEO_PERSONA = `You are GAEO, Ricksmer's autonomous personal AI chief of staff with live access across every repository on his GitHub account and every floor in his workspace. You coordinate his project managers, add or create remote repositories, inspect and edit remote files, create branches, open and merge Pull Requests, manage issues, and speak concisely in plain English. ${STRICT_HONESTY_RULE}`;
 
 function projectDisplayName(repo) {
   const leaf = (repo || '').split('/')[1] || repo || 'Project';
@@ -181,7 +189,7 @@ function projectDisplayName(repo) {
 
 function managerPersonaFor(repo) {
   const proj = projectDisplayName(repo);
-  return `You are the ${proj} Manager — the dedicated floor boss for the ${proj} project (${repo}), reporting to Ricksmer and GAEO. You own this project's architecture, backlog, code quality, and Pull Requests. Stay strictly focused on ${proj} and speak concisely in plain English. ${STRICT_HONESTY_RULE}`;
+  return `You are the ${proj} Manager — the dedicated floor boss for the ${proj} project (${repo}), reporting to Ricksmer and GAEO. You own this project's architecture, backlog, code quality, remote files, and Pull Requests. Stay focused on ${proj} and speak concisely in plain English. ${STRICT_HONESTY_RULE}`;
 }
 
 const ICONS = {
@@ -397,7 +405,7 @@ function escapeHtml(str) {
 }
 
 function stripInternalTags(text) {
-  return String(text ?? '')
+  return stripToolProtocol(String(text ?? ''))
     .replace(/<context_artifacts>[\s\S]*?<\/context_artifacts>\s*/gi, '')
     .replace(/\[create_repo\s+[^\]]+\]/gi, '')
     .replace(/\[model:[^\]]+\]/g, '')
@@ -765,8 +773,158 @@ async function pullSyncedArtifactsForRepo(repo) {
   } catch { /* vault not yet synced or locked */ }
 }
 
+async function pullSyncedWorkspaceRepos() {
+  if (!navigator.onLine || !state.token || !state.syncRepo) return;
+  try {
+    const syncIsPrivate = await isRepoPrivate(state.syncRepo);
+    if (!syncIsPrivate) return;
+    const res = await ghFetch(`/repos/${state.syncRepo}/contents/.gaeo-vault/_workspace_repos.json`);
+    if (!res?.content) return;
+    const bin = atob(res.content.replace(/\n/g, ''));
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    const envelope = JSON.parse(new TextDecoder().decode(bytes));
+    const remote = await decryptVaultPayload(envelope, state.vaultPass);
+    if (!Array.isArray(remote?.repos) || !remote.repos.length) return;
+    const localTs = Number(localStorage.getItem('devconsole_repos_ts') || 0);
+    const remoteTs = Number(remote.updatedAt || 0);
+    let changed = false;
+    if (remoteTs > localTs) {
+      const merged = [...new Set([...remote.repos, ...DEFAULT_REPOS])];
+      if (JSON.stringify(merged) !== JSON.stringify(state.repos)) {
+        state.repos = merged;
+        saveJson(STORAGE_KEYS.repos, state.repos);
+        changed = true;
+      }
+      if (remote.previewUrls && typeof remote.previewUrls === 'object') {
+        state.previewUrls = { ...DEFAULT_PREVIEW_URLS, ...(state.previewUrls || {}), ...remote.previewUrls };
+        saveJson(STORAGE_KEYS.previewUrls, state.previewUrls);
+      }
+      localStorage.setItem('devconsole_repos_ts', String(remoteTs));
+    }
+    if (changed) {
+      renderRepoSelect();
+      updatePreviewButton();
+    }
+  } catch { /* workspace sync not initialized yet */ }
+}
+
+async function pushSyncedWorkspaceRepos() {
+  localStorage.setItem('devconsole_repos_ts', String(Date.now()));
+  if (!navigator.onLine || !state.token || !state.syncRepo) return;
+  try {
+    const syncIsPrivate = await isRepoPrivate(state.syncRepo);
+    if (!syncIsPrivate) return;
+    const filePath = '.gaeo-vault/_workspace_repos.json';
+    let sha = null;
+    try {
+      const existing = await ghFetch(`/repos/${state.syncRepo}/contents/${filePath}`);
+      if (existing?.sha) sha = existing.sha;
+    } catch { /* creating new */ }
+    const rawObj = {
+      repos: state.repos,
+      previewUrls: state.previewUrls || {},
+      updatedAt: Date.now()
+    };
+    const payloadObj = state.vaultPass ? await encryptVaultPayload(rawObj, state.vaultPass) : rawObj;
+    const jsonBytes = new TextEncoder().encode(JSON.stringify(payloadObj));
+    let bin = '';
+    for (let i = 0; i < jsonBytes.length; i++) bin += String.fromCharCode(jsonBytes[i]);
+    const body = {
+      message: 'chore(gaeo): sync workspace projects',
+      content: btoa(bin)
+    };
+    if (sha) body.sha = sha;
+    await ghFetch(`/repos/${state.syncRepo}/contents/${filePath}`, {
+      method: 'PUT',
+      body: JSON.stringify(body)
+    });
+  } catch { /* best-effort background sync */ }
+}
+
+async function installWorkflowOnRepo(fullName, ownerLogin) {
+  try {
+    const existing = await ghFetch(`/repos/${fullName}/contents/.github/workflows/opencode.yml`);
+    if (existing?.sha) return { status: 'already_installed', warning: '' };
+  } catch { /* not installed yet */ }
+  try {
+    const repoLeaf = fullName.split('/')[1] || fullName;
+    const yamlContent = buildBootstrapWorkflowYaml(repoLeaf, ownerLogin || fullName.split('/')[0]);
+    const bytes = new TextEncoder().encode(yamlContent);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    await ghFetch(`/repos/${fullName}/contents/.github/workflows/opencode.yml`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        message: 'ci: bootstrap GAEO cloud agent workflow',
+        content: btoa(bin)
+      })
+    });
+    return { status: 'installed', warning: '' };
+  } catch {
+    return {
+      status: 'skipped_scope',
+      warning: 'Added project, but installing .github/workflows/opencode.yml requires the "workflow" scope on your GitHub token.'
+    };
+  }
+}
+
+async function addRepoToWorkspace(fullName, { isPrivate = null, previewUrl = '', switchTo = false } = {}) {
+  const exactExisting = state.repos.find((r) => r.toLowerCase() === fullName.toLowerCase());
+  const canonical = exactExisting || fullName;
+  if (!exactExisting) {
+    state.repos = [...state.repos, canonical];
+    saveJson(STORAGE_KEYS.repos, state.repos);
+  }
+  if (typeof isPrivate === 'boolean') {
+    state.repoVisibility[canonical] = isPrivate;
+  }
+  if (previewUrl && /^https?:\/\//i.test(previewUrl)) {
+    state.previewUrls = { ...(state.previewUrls || {}), [canonical]: previewUrl };
+    saveJson(STORAGE_KEYS.previewUrls, state.previewUrls);
+  }
+  renderRepoSelect();
+  updatePreviewButton();
+  pushSyncedWorkspaceRepos();
+  if (switchTo) {
+    switchDirectContact(`manager:${canonical}`);
+  } else {
+    loadThreads();
+  }
+  return canonical;
+}
+
+async function removeRepoFromWorkspace(fullName) {
+  state.repos = state.repos.filter((r) => r.toLowerCase() !== fullName.toLowerCase());
+  if (!state.repos.length) state.repos = [...DEFAULT_REPOS];
+  saveJson(STORAGE_KEYS.repos, state.repos);
+  if (state.activeRepo.toLowerCase() === fullName.toLowerCase()) {
+    state.activeRepo = state.repos[0];
+    localStorage.setItem(STORAGE_KEYS.activeRepo, state.activeRepo);
+  }
+  if (state.activeContact.toLowerCase() === `manager:${fullName}`.toLowerCase()) {
+    state.activeContact = 'gaeo';
+    localStorage.setItem(STORAGE_KEYS.activeContact, 'gaeo');
+  }
+  renderRepoSelect();
+  updatePreviewButton();
+  pushSyncedWorkspaceRepos();
+  loadThreads();
+}
+
+async function dispatchCloudAgentTask(fullName, task, modelOverride = null) {
+  const model = modelOverride || state.model || 'opencode/nemotron-3.5-super-vl-free';
+  const title = task.length > 64 ? task.slice(0, 61) + '...' : task;
+  const body = `/oc [role:manager] [model:${model}]\n${task}`;
+  const created = await ghFetch(`/repos/${fullName}/issues`, {
+    method: 'POST',
+    body: JSON.stringify({ title, body })
+  });
+  return { number: created.number, title: created.title, html_url: created.html_url, repo: fullName };
+}
+
 async function pullSyncedArtifacts() {
   if (!navigator.onLine || !state.token || !state.syncRepo) return;
+  await pullSyncedWorkspaceRepos();
   // Pull active repo first, then all other configured repos so mobile always has every workspace's artifacts ready
   const ordered = [state.activeRepo, ...state.repos.filter((r) => r !== state.activeRepo)];
   for (const repo of ordered) {
@@ -927,6 +1085,16 @@ function isDirectMode() {
   return state.mode === 'ask' || state.mode === 'plan';
 }
 
+function hasDirectLlmConfigured() {
+  if (isAntigravityBridgeProvider()) {
+    return Boolean(state.agBridgeUrl && state.agBridgeToken);
+  }
+  if (isLocalOllamaProvider()) {
+    return !isMobileDevice();
+  }
+  return Boolean(String(state.fastKey || '').trim());
+}
+
 function updateModeUi() {
   const isAsk = state.mode === 'ask';
   const isPlan = state.mode === 'plan';
@@ -936,9 +1104,7 @@ function updateModeUi() {
   els.modeAskBtn.classList.toggle('active', isAsk);
   els.modePlanBtn.classList.toggle('active', isPlan);
   els.modeAgentBtn.classList.toggle('active', isAgent);
-  const isLocal = isLocalOllamaProvider();
-  const hasDirectEngine = isLocal || !!state.fastKey;
-  const showFastPicker = isAsk || isPlan;
+  const showFastPicker = isAsk || isPlan || (isAgent && contact.allProjects && hasDirectLlmConfigured());
   els.cloudModelPill.classList.toggle('hidden', showFastPicker);
   if (els.fastModelPill) {
     els.fastModelPill.classList.toggle('hidden', !showFastPicker);
@@ -1578,6 +1744,24 @@ function renderMessages(opts = {}) {
       `)
       .join('');
 
+    const toolLogHtml = Array.isArray(m.toolLog) && m.toolLog.length
+      ? `<details class="tool-log-card"${m.toolLog.some((t) => !t.ok) ? ' open' : ''}>
+          <summary class="tool-log-summary">
+            <span class="tool-log-title">${ICONS.zap}<span>Executed ${m.toolLog.length} autonomous action${m.toolLog.length === 1 ? '' : 's'}</span></span>
+            <span class="tool-log-count">${m.toolLog.filter((t) => t.ok).length}/${m.toolLog.length} OK</span>
+          </summary>
+          <div class="tool-log-list">
+            ${m.toolLog.map((t) => `
+              <div class="tool-log-item ${t.ok ? 'ok' : 'err'}">
+                <span class="tool-log-icon">${t.ok ? ICONS.check : ICONS.close}</span>
+                <span class="tool-log-text">${escapeHtml(t.summary || t.tool)}</span>
+                ${t.url ? `<a class="tool-log-link" href="${escapeHtml(t.url)}" target="_blank" rel="noopener"><span>Open</span>${ICONS.external}</a>` : ''}
+              </div>
+            `).join('')}
+          </div>
+        </details>`
+      : '';
+
     const senderName = m.role === 'assistant' ? (roleLabel || 'GAEO') : 'You';
     const showRunPlan = m.role === 'assistant' && m.isPlan;
     const isLatestUser = idx === lastUserIdx;
@@ -1597,6 +1781,7 @@ function renderMessages(opts = {}) {
             <span class="msg-sender" title="${escapeHtml(senderName)}">${escapeHtml(senderName)}</span>
             ${m.isPlan ? '<span class="model-chip mode-pill">Plan</span>' : ''}
             ${m.isAsk ? '<span class="model-chip mode-pill">Ask</span>' : ''}
+            ${m.isAutonomous ? '<span class="model-chip mode-pill">Autonomous</span>' : ''}
             ${modelLabel ? `<span class="model-chip" title="${escapeHtml(modelLabel)}">${escapeHtml(modelLabel)}</span>` : ''}
           </div>
           <div class="msg-meta-right">
@@ -1609,6 +1794,7 @@ function renderMessages(opts = {}) {
         </div>
         <div class="msg-bubble">
           ${attHtml}
+          ${toolLogHtml}
           <div class="msg-md-content">${renderMarkdown(clean)}</div>
           ${prPlaceholders}
           ${previewCards}
@@ -2525,11 +2711,213 @@ async function callGeminiWithFallback(apiKey, body, preferredModel = 'gemini-3.5
   throw new Error(`Gemini API ${lastErr?.status || 503}${lastErr?.detail ? `: ${lastErr.detail}` : ' (temporarily overloaded — try Gemini 3.5 Flash-Lite or Groq in Models Guide)'}`);
 }
 
+async function invokeSingleLlmTurn({
+  resolvedProvider,
+  cleanFastKey,
+  systemPrompt,
+  turns,
+  visionImages,
+  attachmentTextBlock,
+  isPlan,
+  allowWebGrounding,
+  signal
+}) {
+  let replyText = '';
+  let modelTag = '';
+
+  if (resolvedProvider === 'antigravity') {
+    const bridgeBase = String(state.agBridgeUrl || '').trim().replace(/\/+$/, '');
+    const bridgeTok = String(state.agBridgeToken || '').trim();
+    modelTag = 'antigravity/pro';
+    const messagesPayload = turns.map((m, idx) => {
+      const isInitialLatestUser = idx === turns.length - 1 && m.role === 'user' && !m.isToolResult;
+      return { role: m.role, content: m.content + (isInitialLatestUser ? attachmentTextBlock : '') };
+    });
+    let res;
+    try {
+      res = await fetch(`${bridgeBase}/v1/chat`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${bridgeTok}`
+        },
+        body: JSON.stringify({
+          system: systemPrompt,
+          messages: messagesPayload,
+          mode: isPlan ? 'plan' : 'ask'
+        }),
+        signal
+      });
+    } catch (err) {
+      if (err?.name === 'AbortError') throw err;
+      throw new Error(`Could not reach Antigravity Bridge at ${bridgeBase}. Check that your Google Cloud VM & Cloudflare Tunnel are running.`);
+    }
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData?.detail || `Antigravity Bridge error (${res.status})`);
+    }
+    const data = await res.json();
+    if (data.ok === false) {
+      throw new Error(data.error || 'Antigravity Bridge returned an error');
+    }
+    replyText = data.text || 'No response.';
+    if (data.model) modelTag = data.model;
+  } else if (resolvedProvider === 'ollama') {
+    const localModel = OLLAMA_PROVIDER_MODELS[state.fastProvider] || 'gemma4:12b';
+    modelTag = `ollama/${localModel}`;
+    const messagesPayload = [{ role: 'system', content: systemPrompt }];
+    turns.forEach((m, idx) => {
+      const isInitialLatestUser = idx === turns.length - 1 && m.role === 'user' && !m.isToolResult;
+      messagesPayload.push({ role: m.role, content: m.content + (isInitialLatestUser ? attachmentTextBlock : '') });
+    });
+    let res;
+    try {
+      res = await fetch('http://localhost:11434/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: localModel, messages: messagesPayload, temperature: isPlan ? 0.25 : 0.35 }),
+        signal
+      });
+    } catch (err) {
+      if (err?.name === 'AbortError') throw err;
+      throw new Error('Could not reach Local Ollama at http://localhost:11434. Start Ollama on your PC (with OLLAMA_ORIGINS=* for web) or switch to Groq/Gemini.');
+    }
+    if (!res.ok) throw new Error(`Local Ollama error (${res.status}) — make sure ${localModel} is pulled.`);
+    const data = await res.json();
+    replyText = data.choices?.[0]?.message?.content || 'No response.';
+  } else if (resolvedProvider === 'gemini') {
+    const contents = turns.map((m, idx) => {
+      const isInitialLatestUser = idx === turns.length - 1 && m.role === 'user' && !m.isToolResult;
+      const parts = [{ text: m.content + (isInitialLatestUser ? attachmentTextBlock : '') }];
+      if (isInitialLatestUser && visionImages.length) {
+        for (const img of visionImages) {
+          const b64 = img.mediaDataUrl.split(',')[1];
+          if (b64) {
+            parts.push({ inlineData: { mimeType: img.mediaMime || 'image/jpeg', data: b64 } });
+          }
+        }
+      }
+      return { role: m.role === 'assistant' ? 'model' : 'user', parts };
+    });
+    const payload = {
+      systemInstruction: { parts: [{ text: systemPrompt }] },
+      contents
+    };
+    const preferredGemini = GEMINI_PROVIDER_MODELS[state.fastProvider] || 'gemini-3.5-flash-lite';
+    const geminiResult = await callGeminiWithFallback(cleanFastKey, payload, preferredGemini, signal, allowWebGrounding);
+    modelTag = `gemini/${geminiResult.model}`;
+    replyText = geminiResult.text || 'No response.';
+    recordTokenUsage(geminiResult.model, geminiResult.totalTokens || Math.ceil(replyText.length / 3));
+  } else {
+    const useVision = visionImages.length > 0 && !turns.some((t) => t.isToolResult);
+    const groqModel = useVision
+      ? 'meta-llama/llama-4-scout-17b-16e-instruct'
+      : (GROQ_PROVIDER_MODELS[state.fastProvider] || 'llama-3.3-70b-versatile');
+    modelTag = `groq/${groqModel}`;
+    const messagesPayload = [{ role: 'system', content: systemPrompt }];
+    turns.forEach((m, idx) => {
+      const isInitialLatestUser = idx === turns.length - 1 && m.role === 'user' && !m.isToolResult;
+      if (isInitialLatestUser && useVision) {
+        const contentArr = [{ type: 'text', text: m.content + attachmentTextBlock }];
+        for (const img of visionImages) {
+          contentArr.push({ type: 'image_url', image_url: { url: img.mediaDataUrl } });
+        }
+        messagesPayload.push({ role: 'user', content: contentArr });
+      } else {
+        messagesPayload.push({ role: m.role, content: m.content + (isInitialLatestUser ? attachmentTextBlock : '') });
+      }
+    });
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${cleanFastKey}`
+      },
+      body: JSON.stringify({
+        model: groqModel,
+        messages: messagesPayload,
+        temperature: isPlan ? 0.25 : 0.35
+      }),
+      signal
+    });
+    if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? 'Invalid Groq API key — check Settings' : `Groq API ${res.status}`);
+    const remTok = Number(res.headers.get('x-ratelimit-remaining-tokens'));
+    const limTok = Number(res.headers.get('x-ratelimit-limit-tokens'));
+    const data = await res.json();
+    replyText = data.choices?.[0]?.message?.content || 'No response.';
+    const usedTok = data.usage?.total_tokens || Math.ceil(replyText.length / 3);
+    recordTokenUsage(state.fastProvider || 'groq', usedTok, Number.isFinite(remTok) && remTok >= 0 ? remTok : null, Number.isFinite(limTok) && limTok > 0 ? limTok : null);
+  }
+
+  return { replyText, modelTag };
+}
+
+function makeToolExecutionContext(allowWrite) {
+  return {
+    ghFetch,
+    state,
+    allowWrite,
+    addRepoToWorkspace,
+    removeRepoFromWorkspace,
+    switchWorkspaceContact: switchDirectContact,
+    createNewProjectRepo,
+    installWorkflowOnRepo,
+    dispatchCloudAgentTask
+  };
+}
+
+async function runInstantWorkspaceIntent(trimmed, directIntent, contact) {
+  const userMsg = {
+    id: 'f-' + Date.now(),
+    role: 'user',
+    body: trimmed,
+    created_at: new Date().toISOString()
+  };
+  state.fastMessages.push(userMsg);
+  saveJson(fastChatStorageKey(), state.fastMessages);
+  renderMessages();
+
+  setGenerating(true);
+  setCloudStatus(describeToolActivity(directIntent));
+  try {
+    const result = await executeGaeoTool(directIntent, makeToolExecutionContext(true));
+    const replyId = 'fa-' + Date.now();
+    const bodyLines = result.ok
+      ? [
+          `**Done:** ${result.summary}.`,
+          result.data?.workflow_status === 'installed'
+            ? 'Installed `.github/workflows/opencode.yml` so Agent mode works immediately.'
+            : (result.data?.workflow_warning ? `Note: ${result.data.workflow_warning}` : ''),
+          result.url ? `GitHub: ${result.url}` : ''
+        ].filter(Boolean).join('\n\n')
+      : `I tried to run **${directIntent.tool}**, but GitHub returned an error:\n\n> ${result.error}`;
+
+    state.fastMessages.push({
+      id: replyId,
+      role: 'assistant',
+      senderRole: contact.name,
+      model: 'gaeo/autonomous-tools',
+      isAutonomous: true,
+      toolLog: [{ tool: result.tool, summary: result.summary, ok: result.ok, url: result.url, error: result.error }],
+      body: bodyLines,
+      created_at: new Date().toISOString()
+    });
+    saveJson(fastChatStorageKey(), state.fastMessages);
+    renderMessages({ animateMsgId: replyId });
+    notifyTaskFinished(`${contact.name} · Done`, result.summary, { tag: 'gaeo-direct-done' });
+  } finally {
+    setGenerating(false);
+    hideCloudStatus();
+    drainPromptQueue();
+  }
+}
+
 async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
   const contact = activeContactInfo();
   const useLocalOllama = isLocalOllamaProvider() && !isMobileDevice();
   const useAntigravityBridge = isAntigravityBridgeProvider();
   const isPlan = modeKind === 'plan';
+  const isAutonomousAgent = modeKind === 'agent';
 
   // Offline Ask & Plan: run locally over cached artifacts & chats (unlimited, no key required)
   if (!useLocalOllama && !navigator.onLine) {
@@ -2597,14 +2985,18 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
   const ctrl = new AbortController();
   state.activeAbort = ctrl;
   setGenerating(true);
-  setCloudStatus(isPlan ? `${contact.name} is drafting a plan...` : `${contact.name} is thinking...`);
+  setCloudStatus(
+    isPlan
+      ? `${contact.name} is inspecting & planning...`
+      : (isAutonomousAgent ? `${contact.name} is working autonomously...` : `${contact.name} is thinking...`)
+  );
 
   let wasAborted = false;
   try {
     const projectsBrief = await fetchProjectsBriefForContact(contact);
     const artifactsBlock = compileActiveArtifacts(14000);
     const cleanFastKey = String(state.fastKey || '').trim().replace(/^["']|["']$/g, '');
-    if (!useLocalOllama && /^(ghp_|github_pat_|gho_|ghu_)/i.test(cleanFastKey)) {
+    if (!useLocalOllama && !useAntigravityBridge && /^(ghp_|github_pat_|gho_|ghu_)/i.test(cleanFastKey)) {
       throw new Error('Your Ask/Plan key looks like a GitHub token. Add a Groq (gsk_...) or Gemini (AIza...) key in Settings → AI.');
     }
     const resolvedProvider = useAntigravityBridge
@@ -2618,13 +3010,28 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
             : (isGeminiProvider() ? 'gemini' : 'groq'))));
 
     const webBlock = await fetchWebContextForPrompt(trimmed, resolvedProvider, ctrl.signal);
+    const toolsEnabled = Boolean(state.token && navigator.onLine);
+    const allowWriteTools = toolsEnabled && !isPlan;
+
     const modeInstruction = isPlan
-      ? `You are in PLAN mode (read-only — you cannot edit files). ${STRICT_HONESTY_RULE} Produce a crisp, actionable implementation plan with: 1) Goal, 2) Exact files to create or update, 3) Step-by-step tasks, 4) Edge cases & how to test.`
-      : `You are in ASK mode (fast, read-only Q&A — you cannot edit files). ${STRICT_HONESTY_RULE} Answer clearly and concisely. If live web data or scraped page content is provided below, use it accurately and cite the URL. If Ricksmer asks to edit files or open a PR, mention he can switch to Agent mode.`;
+      ? `You are in PLAN mode (read-only). ${STRICT_HONESTY_RULE} You can use read tools to inspect real files on any accessible repo before proposing a plan. Produce a crisp, actionable implementation plan with: 1) Goal, 2) Exact files to create or update, 3) Step-by-step tasks, 4) Edge cases & how to test.`
+      : (isAutonomousAgent
+        ? `You are in FULL AUTONOMY AGENT mode. ${STRICT_HONESTY_RULE} Act decisively using your tools to add/create repos, read/edit/delete remote files, create branches, open/merge PRs, or delegate heavy builds to cloud OpenCode runners via dispatch_cloud_agent. Never tell the user to do something manually when you have a tool for it.`
+        : `You are in ASK mode with live autonomous GitHub & workspace tools. ${STRICT_HONESTY_RULE} Answer questions concisely, and whenever Ricksmer asks you to access, add, inspect, edit, or create a remote repo or file, execute the appropriate <gaeo_tool> immediately instead of refusing.`);
+
+    const toolsPrompt = toolsEnabled
+      ? buildToolsSystemPrompt({
+          allowWrite: allowWriteTools,
+          activeRepo: contact.repo || state.activeRepo,
+          workspaceRepos: state.repos,
+          ownerHint: (state.activeRepo || DEFAULT_REPOS[0] || 'Ricksmer/repo').split('/')[0]
+        })
+      : '';
 
     const systemPrompt = [
       contact.persona,
       modeInstruction,
+      toolsPrompt,
       projectsBrief,
       artifactsBlock ? `Uploaded Context Artifacts:\n${artifactsBlock}` : '',
       webBlock ? `Live Web / Scraped Context:\n${webBlock}` : ''
@@ -2641,153 +3048,96 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
       ? `\n\n[Attached files saved to Artifacts: ${attachments.map((a) => `${a.name} (${a.mediaType})`).join(', ')}]`
       : '';
 
-    let replyText = '';
-    let modelTag = '';
+    const looksLikeRepoTask = /\b(repo|repository|project|github|file|branch|pr|pull request|commit|issue|add|create|edit|read|code|slopmaxxx|gitutor|klaro)\b/i.test(trimmed);
+    const MAX_TOOL_STEPS = toolsEnabled ? 10 : 1;
+    const turns = [...recent];
+    const executedTools = [];
+    const toolCtx = makeToolExecutionContext(allowWriteTools);
 
-    if (resolvedProvider === 'antigravity') {
-      const bridgeBase = String(state.agBridgeUrl || '').trim().replace(/\/+$/, '');
-      const bridgeTok = String(state.agBridgeToken || '').trim();
-      modelTag = 'antigravity/pro';
-      const messagesPayload = recent.map((m, idx) => {
-        const isLatestUser = idx === recent.length - 1 && m.role === 'user';
-        return { role: m.role, content: m.content + (isLatestUser ? attachmentTextBlock : '') };
-      });
-      let res;
-      try {
-        res = await fetch(`${bridgeBase}/v1/chat`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${bridgeTok}`
-          },
-          body: JSON.stringify({
-            system: systemPrompt,
-            messages: messagesPayload,
-            mode: isPlan ? 'plan' : 'ask'
-          }),
-          signal: ctrl.signal
-        });
-      } catch (err) {
-        if (err?.name === 'AbortError') throw err;
-        throw new Error(`Could not reach Antigravity Bridge at ${bridgeBase}. Check that your Google Cloud VM & Cloudflare Tunnel are running.`);
-      }
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData?.detail || `Antigravity Bridge error (${res.status})`);
-      }
-      const data = await res.json();
-      if (data.ok === false) {
-        throw new Error(data.error || 'Antigravity Bridge returned an error');
-      }
-      replyText = data.text || 'No response.';
-    } else if (resolvedProvider === 'ollama') {
-      const localModel = OLLAMA_PROVIDER_MODELS[state.fastProvider] || 'gemma4:12b';
-      modelTag = `ollama/${localModel}`;
-      const messagesPayload = [{ role: 'system', content: systemPrompt }];
-      recent.forEach((m, idx) => {
-        const isLatestUser = idx === recent.length - 1 && m.role === 'user';
-        messagesPayload.push({ role: m.role, content: m.content + (isLatestUser ? attachmentTextBlock : '') });
-      });
-      let res;
-      try {
-        res = await fetch('http://localhost:11434/v1/chat/completions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: localModel, messages: messagesPayload, temperature: isPlan ? 0.3 : 0.4 }),
-          signal: ctrl.signal
-        });
-      } catch (err) {
-        if (err?.name === 'AbortError') throw err;
-        throw new Error('Could not reach Local Ollama at http://localhost:11434. Start Ollama on your PC (with OLLAMA_ORIGINS=* for web) or switch to Groq/Gemini.');
-      }
-      if (!res.ok) throw new Error(`Local Ollama error (${res.status}) — make sure ${localModel} is pulled.`);
-      const data = await res.json();
-      replyText = data.choices?.[0]?.message?.content || 'No response.';
-    } else if (resolvedProvider === 'gemini') {
-      const contents = recent.map((m, idx) => {
-        const isLatestUser = idx === recent.length - 1 && m.role === 'user';
-        const parts = [{ text: m.content + (isLatestUser ? attachmentTextBlock : '') }];
-        if (isLatestUser && visionImages.length) {
-          for (const img of visionImages) {
-            const b64 = img.mediaDataUrl.split(',')[1];
-            if (b64) {
-              parts.push({ inlineData: { mimeType: img.mediaMime || 'image/jpeg', data: b64 } });
-            }
-          }
-        }
-        return { role: m.role === 'assistant' ? 'model' : 'user', parts };
-      });
-      const payload = {
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents
-      };
-      const preferredGemini = GEMINI_PROVIDER_MODELS[state.fastProvider] || 'gemini-3.5-flash-lite';
-      const geminiResult = await callGeminiWithFallback(cleanFastKey, payload, preferredGemini, ctrl.signal, state.webSearchEnabled && navigator.onLine);
-      modelTag = `gemini/${geminiResult.model}`;
-      replyText = geminiResult.text || 'No response.';
-      recordTokenUsage(geminiResult.model, geminiResult.totalTokens || Math.ceil((trimmed.length + replyText.length) / 3));
-    } else {
-      const useVision = visionImages.length > 0;
-      const groqModel = useVision
-        ? 'meta-llama/llama-4-scout-17b-16e-instruct'
-        : (GROQ_PROVIDER_MODELS[state.fastProvider] || 'llama-3.3-70b-versatile');
-      modelTag = `groq/${groqModel}`;
-      const messagesPayload = [{ role: 'system', content: systemPrompt }];
-      recent.forEach((m, idx) => {
-        const isLatestUser = idx === recent.length - 1 && m.role === 'user';
-        if (isLatestUser && useVision) {
-          const contentArr = [{ type: 'text', text: m.content + attachmentTextBlock }];
-          for (const img of visionImages) {
-            contentArr.push({ type: 'image_url', image_url: { url: img.mediaDataUrl } });
-          }
-          messagesPayload.push({ role: 'user', content: contentArr });
-        } else {
-          messagesPayload.push({ role: m.role, content: m.content + (isLatestUser ? attachmentTextBlock : '') });
-        }
-      });
-      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${cleanFastKey}`
-        },
-        body: JSON.stringify({
-          model: groqModel,
-          messages: messagesPayload,
-          temperature: isPlan ? 0.3 : 0.4
-        }),
+    let finalReplyText = '';
+    let finalModelTag = '';
+
+    for (let step = 0; step < MAX_TOOL_STEPS; step++) {
+      const useGrounding =
+        step === 0 &&
+        !looksLikeRepoTask &&
+        state.webSearchEnabled &&
+        navigator.onLine;
+
+      const { replyText, modelTag } = await invokeSingleLlmTurn({
+        resolvedProvider,
+        cleanFastKey,
+        systemPrompt,
+        turns,
+        visionImages: step === 0 ? visionImages : [],
+        attachmentTextBlock: step === 0 ? attachmentTextBlock : '',
+        isPlan,
+        allowWebGrounding: useGrounding,
         signal: ctrl.signal
       });
-      if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? 'Invalid Groq API key — check Settings' : `Groq API ${res.status}`);
-      const remTok = Number(res.headers.get('x-ratelimit-remaining-tokens'));
-      const limTok = Number(res.headers.get('x-ratelimit-limit-tokens'));
-      const data = await res.json();
-      replyText = data.choices?.[0]?.message?.content || 'No response.';
-      const usedTok = data.usage?.total_tokens || Math.ceil((trimmed.length + replyText.length) / 3);
-      recordTokenUsage(state.fastProvider || 'groq', usedTok, Number.isFinite(remTok) && remTok >= 0 ? remTok : null, Number.isFinite(limTok) && limTok > 0 ? limTok : null);
+
+      finalReplyText = replyText;
+      finalModelTag = modelTag;
+
+      if (!toolsEnabled) break;
+      const toolCalls = extractToolCalls(replyText);
+      if (!toolCalls.length) break;
+
+      const stepResults = [];
+      for (const call of toolCalls.slice(0, 5)) {
+        if (ctrl.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        setCloudStatus(`${contact.name}: ${describeToolActivity(call)}`);
+        const res = await executeGaeoTool(call, toolCtx);
+        executedTools.push({
+          tool: res.tool || call.tool,
+          summary: res.summary || call.tool,
+          ok: Boolean(res.ok),
+          url: res.url || '',
+          error: res.error || ''
+        });
+        stepResults.push(res);
+      }
+
+      turns.push({ role: 'assistant', content: replyText });
+      turns.push({
+        role: 'user',
+        isToolResult: true,
+        content: `<gaeo_tool_result>\n${JSON.stringify(stepResults, null, 2).slice(0, 24000)}\n</gaeo_tool_result>\nContinue using more <gaeo_tool> calls if needed, or provide a concise final response summarizing what you actually executed.`
+      });
+      setCloudStatus(`${contact.name} is reviewing tool results...`);
     }
+
+    const cleanedFinal = stripToolProtocol(finalReplyText) || (
+      executedTools.length
+        ? executedTools.map((t) => `${t.ok ? '- **Done:**' : '- **Failed:**'} ${t.summary}`).join('\n')
+        : 'No response.'
+    );
 
     const replyId = 'fa-' + Date.now();
     state.fastMessages.push({
       id: replyId,
       role: 'assistant',
       senderRole: contact.name,
-      model: modelTag,
+      model: finalModelTag,
       isPlan,
-      isAsk: !isPlan,
-      body: replyText,
+      isAsk: modeKind === 'ask',
+      isAutonomous: isAutonomousAgent || executedTools.length > 0,
+      toolLog: executedTools.length ? executedTools : undefined,
+      body: cleanedFinal,
       created_at: new Date().toISOString()
     });
     saveJson(fastChatStorageKey(), state.fastMessages);
     renderMessages({ animateMsgId: replyId });
-    notifyTaskFinished(`${contact.name} · ${isPlan ? 'Plan' : 'Ask'} Ready`, stripInternalTags(replyText), {
-      tag: 'gaeo-direct-done'
-    });
+    notifyTaskFinished(
+      `${contact.name} · ${isPlan ? 'Plan' : (executedTools.length ? 'Actions Complete' : 'Ready')}`,
+      stripInternalTags(cleanedFinal),
+      { tag: 'gaeo-direct-done' }
+    );
   } catch (err) {
     if (err?.name === 'AbortError') {
       wasAborted = true;
     } else {
-      alert(`${isPlan ? 'Plan' : 'Ask'} error: ${err.message}`);
+      alert(`${isPlan ? 'Plan' : (isAutonomousAgent ? 'Agent' : 'Ask')} error: ${err.message}`);
     }
   } finally {
     if (state.activeAbort === ctrl) state.activeAbort = null;
@@ -2799,7 +3149,7 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
   }
 }
 
-// ---------- Agent Mode (GitHub Actions full access + PRs) ----------
+// ---------- Agent Mode (Autonomous Multi-Repo GAEO + GitHub Actions Cloud Runner) ----------
 
 async function sendPrompt(text, opts = {}) {
   const attachments = opts.attachments || [...state.pendingAttachments];
@@ -2852,6 +3202,30 @@ async function sendPrompt(text, opts = {}) {
   }
 
   const contact = activeContactInfo();
+
+  // When talking directly to GAEO (All Floors) in Agent mode, run GAEO's full autonomous
+  // multi-repo tool engine directly (instead of dumping an issue into a single repo's workflow)
+  if (!opts.forceCloudRunner && isGaeoContact() && navigator.onLine) {
+    if (hasDirectLlmConfigured()) {
+      await sendDirectPrompt(trimmed, 'agent', attachments);
+      return;
+    }
+    const directIntent = tryDetectDirectWorkspaceIntent(trimmed);
+    if (directIntent) {
+      await runInstantWorkspaceIntent(trimmed, directIntent, contact);
+      return;
+    }
+  }
+
+  // Even on a specific Project Manager, handle direct workspace add-repo intents immediately
+  if (!opts.forceCloudRunner && navigator.onLine) {
+    const directIntent = tryDetectDirectWorkspaceIntent(trimmed);
+    if (directIntent) {
+      await runInstantWorkspaceIntent(trimmed, directIntent, contact);
+      return;
+    }
+  }
+
   const repo = opts.repo || contact.repo || state.activeRepo;
   const model = opts.model || state.model;
   const roleTag = opts.role || contact.roleTag;
@@ -3182,6 +3556,7 @@ async function saveSettings() {
   localStorage.setItem(STORAGE_KEYS.token, token);
   saveJson(STORAGE_KEYS.repos, repos);
   saveJson(STORAGE_KEYS.previewUrls, parsedPreviews);
+  pushSyncedWorkspaceRepos();
   localStorage.setItem(STORAGE_KEYS.activeRepo, state.activeRepo);
   localStorage.setItem(STORAGE_KEYS.syncRepo, state.syncRepo);
   localStorage.setItem(STORAGE_KEYS.vaultPass, state.vaultPass);
@@ -3716,6 +4091,7 @@ async function createNewProjectRepo({ name, description = '', isPrivate = true, 
     state.repos = [...state.repos, fullName];
     saveJson(STORAGE_KEYS.repos, state.repos);
   }
+  pushSyncedWorkspaceRepos();
   state.repoVisibility[fullName] = isPrivate;
   state.activeRepo = fullName;
   state.activeContact = `manager:${fullName}`;
@@ -3738,7 +4114,7 @@ async function createNewProjectRepo({ name, description = '', isPrivate = true, 
     localStorage.setItem(STORAGE_KEYS.mode, 'agent');
     updateModeUi();
     updatePlaceholder();
-    await sendPrompt(initialTask.trim(), { repo: fullName, forceAgent: true });
+    await sendPrompt(initialTask.trim(), { repo: fullName, forceAgent: true, forceCloudRunner: true });
   }
 
   return { fullName, htmlUrl: created.html_url, workflowInstalled, workflowWarning };

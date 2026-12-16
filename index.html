@@ -5,16 +5,26 @@
   <meta charset="UTF-8" />
   <meta name="viewport"
     content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
-  <meta name="theme-color" content="#0b0c0f" />
-  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#0b0d12" />
+  <meta name="color-scheme" content="dark light" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="GAEO" />
   <title>GAEO</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('gaeo_theme') === 'light' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = t;
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute('content', t === 'light' ? '#edf0f5' : '#0b0d12');
+      } catch (e) {}
+    })();
+  </script>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
-  <link rel="stylesheet" href="styles.css?v=55" />
+  <link rel="stylesheet" href="styles.css?v=56" />
 </head>
 
 <body class="auth-locked">
@@ -189,7 +199,7 @@
             </svg>
             <span class="hide-sm">Preview</span>
           </button>
-          <a id="openArtifactsBtn" href="./artifacts.html?v=55" class="pill-btn topbar-icon-pill"
+          <a id="openArtifactsBtn" href="./artifacts.html?v=56" class="pill-btn topbar-icon-pill"
             title="Open Artifacts Graph &amp; Folders" aria-label="Open Artifacts">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
               stroke-linecap="round" stroke-linejoin="round">
@@ -225,6 +235,27 @@
             </svg>
             <span class="topbar-menu-label">Notifications</span>
             <span id="notifyDot" class="notify-dot hidden"></span>
+          </button>
+          <button id="themeToggleBtn" type="button" class="icon-btn" data-theme-toggle title="Switch to Light Mode" aria-label="Switch to Light Mode" aria-pressed="false">
+            <span class="theme-icon-moon" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="5"></circle>
+                <line x1="12" y1="1" x2="12" y2="3"></line>
+                <line x1="12" y1="21" x2="12" y2="23"></line>
+                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                <line x1="1" y1="12" x2="3" y2="12"></line>
+                <line x1="21" y1="12" x2="23" y2="12"></line>
+                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+              </svg>
+            </span>
+            <span class="theme-icon-sun" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+              </svg>
+            </span>
+            <span class="topbar-menu-label" data-theme-label>Light Mode</span>
           </button>
           <button id="lockAppBtn" class="icon-btn" title="Lock GAEO" aria-label="Lock GAEO">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
@@ -812,6 +843,35 @@
         <div class="settings-panel" data-settings-panel="sync">
           <div class="settings-group">
             <div class="settings-label-row">
+              <label class="field-label">Appearance</label>
+              <span class="settings-chip">Theme</span>
+            </div>
+            <div id="themeSwitch" class="theme-switch" role="group" aria-label="Theme appearance">
+              <button type="button" class="theme-opt-btn active" data-theme-choice="dark" aria-pressed="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                </svg>
+                <span>Dark</span>
+              </button>
+              <button type="button" class="theme-opt-btn" data-theme-choice="light" aria-pressed="false">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="5"></circle>
+                  <line x1="12" y1="1" x2="12" y2="3"></line>
+                  <line x1="12" y1="21" x2="12" y2="23"></line>
+                  <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                  <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                  <line x1="1" y1="12" x2="3" y2="12"></line>
+                  <line x1="21" y1="12" x2="23" y2="12"></line>
+                  <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                  <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                </svg>
+                <span>Light</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-label-row">
               <label class="field-label" for="syncRepoInput">Sync Repository</label>
               <span class="settings-chip">Private only</span>
             </div>
@@ -1001,7 +1061,7 @@
 
   <div id="gaeoToast" class="gaeo-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="app.js?v=55"></script>
+  <script type="module" src="app.js?v=56"></script>
   <script>
     setTimeout(function () {
       if (document.body.classList.contains('auth-locked') && !document.getElementById('ownerAuthGate')) {

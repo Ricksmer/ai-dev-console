@@ -1,7 +1,7 @@
-import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js?v=55';
-import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=55';
-import { saveFileBlob } from './fileStore.js?v=55';
-import { initGaeoBuddy } from './gaeoBuddy.js?v=55';
+import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js?v=56';
+import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=56';
+import { saveFileBlob } from './fileStore.js?v=56';
+import { initGaeoBuddy } from './gaeoBuddy.js?v=56';
 import {
   extractToolCalls,
   stripToolProtocol,
@@ -9,14 +9,14 @@ import {
   describeToolActivity,
   executeGaeoTool,
   tryDetectDirectWorkspaceIntent
-} from './gaeoTools.js?v=55';
+} from './gaeoTools.js?v=56';
 import {
   enforceOwnerGate,
   verifyOwnerGitHubToken,
   hasAppPasscode,
   setAppPasscode,
   lockSessionNow
-} from './authGate.js?v=55';
+} from './authGate.js?v=56';
 import {
   openAnimatedModal,
   closeAnimatedModal,
@@ -24,8 +24,9 @@ import {
   attachLeftDrawerGesture,
   attachToastSwipeDismiss,
   initSegmentedControl,
-  syncAnimatedCollapse
-} from './uiMotion.js?v=55';
+  syncAnimatedCollapse,
+  initThemeSystem
+} from './uiMotion.js?v=56';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
@@ -4503,6 +4504,8 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) tickResetTimer();
 });
 
+initThemeSystem();
+initSegmentedControl(document.getElementById('themeSwitch'), '.theme-opt-btn');
 enforceOwnerGate();
 syncMobileModelVisibility();
 updateNotifyUi();

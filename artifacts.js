@@ -5,23 +5,24 @@ import {
   decryptBinaryBytes,
   bytesToBase64,
   base64ToBytes
-} from './vaultCrypto.js?v=55';
+} from './vaultCrypto.js?v=56';
 import {
   ALLOWED_ARTIFACT_EXTS,
   fileExt,
   isAllowedArtifactFile,
   buildArtifactFromFile
-} from './mediaHelper.js?v=55';
-import { saveFileBlob, getFileBlob, deleteFileBlob, clearFileBlobs } from './fileStore.js?v=55';
-import { renderActualFile } from './fileViewer.js?v=55';
-import { enforceOwnerGate } from './authGate.js?v=55';
+} from './mediaHelper.js?v=56';
+import { saveFileBlob, getFileBlob, deleteFileBlob, clearFileBlobs } from './fileStore.js?v=56';
+import { renderActualFile } from './fileViewer.js?v=56';
+import { enforceOwnerGate } from './authGate.js?v=56';
 import {
   openAnimatedModal,
   closeAnimatedModal,
   attachModalDragDismiss,
   attachAdaptivePanelGesture,
-  initSegmentedControl
-} from './uiMotion.js?v=55';
+  initSegmentedControl,
+  initThemeSystem
+} from './uiMotion.js?v=56';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
@@ -3461,6 +3462,7 @@ attachModalDragDismiss(els.offlineLoadModal, closeOfflineLoadModal);
 attachModalDragDismiss(els.orgPreviewModal, closeOrgPreviewModal);
 initSegmentedControl(document.querySelector('.view-switch'), '.mode-btn');
 initSegmentedControl(document.querySelector('.explorer-tabs'), '.exp-tab');
+initThemeSystem();
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => { });

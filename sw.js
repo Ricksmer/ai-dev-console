@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gaeo-v55';
+const CACHE_NAME = 'gaeo-v56';
 const OFFLINE_LIB_CACHE = 'gaeo-offline-libs-v1';
 const APP_ASSETS = [
   './',

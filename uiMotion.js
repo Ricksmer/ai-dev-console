@@ -958,3 +958,77 @@ export function syncAnimatedCollapse(el, collapsed, { immediate = false } = {}) 
     }, 280);
   }
 }
+
+// ---------- Bespoke Dark (Default) & Light Theme System ----------
+
+const THEME_STORAGE_KEY = 'gaeo_theme';
+const THEME_META_COLOR = {
+  dark: '#0b0d12',
+  light: '#edf0f5'
+};
+
+export function getTheme() {
+  try {
+    return localStorage.getItem(THEME_STORAGE_KEY) === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
+export function setTheme(nextTheme, { persist = true } = {}) {
+  const theme = nextTheme === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = theme;
+
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', THEME_META_COLOR[theme]);
+
+  if (persist) {
+    try { localStorage.setItem(THEME_STORAGE_KEY, theme); } catch { /* noop */ }
+  }
+
+  document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+    const isLight = theme === 'light';
+    btn.setAttribute('aria-pressed', String(isLight));
+    btn.title = isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode';
+    btn.setAttribute('aria-label', isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode');
+    const lbl = btn.querySelector('[data-theme-label]');
+    if (lbl) lbl.textContent = isLight ? 'Dark Mode' : 'Light Mode';
+  });
+
+  document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
+    const active = btn.getAttribute('data-theme-choice') === theme;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
+
+  return theme;
+}
+
+export function initThemeSystem() {
+  setTheme(getTheme(), { persist: false });
+
+  document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+    if (btn.dataset.themeBound === '1') return;
+    btn.dataset.themeBound = '1';
+    btn.addEventListener('click', () => {
+      setTheme(getTheme() === 'light' ? 'dark' : 'light');
+    });
+  });
+
+  document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
+    if (btn.dataset.themeBound === '1') return;
+    btn.dataset.themeBound = '1';
+    btn.addEventListener('click', () => {
+      setTheme(btn.getAttribute('data-theme-choice'));
+    });
+  });
+
+  if (!window._gaeoThemeStorageBound) {
+    window._gaeoThemeStorageBound = true;
+    window.addEventListener('storage', (e) => {
+      if (e.key === THEME_STORAGE_KEY) {
+        setTheme(e.newValue === 'light' ? 'light' : 'dark', { persist: false });
+      }
+    });
+  }
+}

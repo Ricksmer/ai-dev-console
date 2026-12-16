@@ -4,8 +4,8 @@
   "description": "GAEO — Cloud dev workspace and artifacts graph.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#08090c",
-  "theme_color": "#08090c",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "orientation": "portrait-primary",
   "icons": [
     {

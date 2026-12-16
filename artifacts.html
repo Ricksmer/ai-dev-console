@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#000000" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#121418" />
+  <meta name="color-scheme" content="dark" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="GAEO" />
@@ -11,13 +12,29 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
-  <link rel="stylesheet" href="styles.css?v=53" />
-  <link rel="stylesheet" href="artifacts.css?v=53" />
+  <link rel="stylesheet" href="styles.css?v=54" />
+  <link rel="stylesheet" href="artifacts.css?v=54" />
 </head>
 <body class="auth-locked">
+  <!-- Minimal Branded Boot Loader -->
+  <div id="gaeoBootVeil" class="boot-veil" aria-hidden="true">
+    <div class="boot-mark">
+      <svg width="34" height="34" viewBox="0 0 64 64" fill="none">
+        <path d="M 23 15 Q 32 10 41 15" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" opacity="0.72" />
+        <rect x="6" y="24" width="7" height="17" rx="3.5" fill="#171a20" stroke="currentColor" stroke-width="2.2" />
+        <rect x="51" y="24" width="7" height="17" rx="3.5" fill="#171a20" stroke="currentColor" stroke-width="2.2" />
+        <rect x="13" y="16" width="38" height="33" rx="11" fill="#171a20" stroke="currentColor" stroke-width="2.4" />
+        <rect x="17" y="20" width="30" height="25" rx="8" fill="#0d0f13" />
+        <rect class="boot-eye" x="21" y="27.5" width="8.5" height="10" rx="3.8" fill="currentColor" />
+        <rect class="boot-eye" x="34.5" y="27.5" width="8.5" height="10" rx="3.8" fill="currentColor" />
+      </svg>
+    </div>
+    <div class="boot-bar"><span class="boot-bar-fill"></span></div>
+  </div>
+
   <div class="artifacts-shell">
     <!-- Top navigation bar -->
-    <header class="art-topbar">
+    <header class="art-topbar" data-reveal data-reveal-order="0">
       <div class="art-topbar-left">
         <a href="./index.html" class="icon-btn" title="Back to Chat" aria-label="Back to Chat">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -37,7 +54,7 @@
           </svg>
         </div>
         <div class="art-title-wrap">
-          <h1 class="topbar-title">GAEO · Artifacts</h1>
+          <h1 class="topbar-title">Artifacts</h1>
           <div id="artWorkspaceName" class="topbar-sub">Workspace</div>
         </div>
       </div>
@@ -62,33 +79,44 @@
           </button>
         </div>
 
-        <button id="cacheOfflineBtn" type="button" class="pill-btn art-icon-pill" title="Download &amp; load all artifact files for 100% offline viewing" aria-label="Load all offline">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="7 10 12 15 17 10"></polyline>
-            <line x1="12" y1="15" x2="12" y2="3"></line>
-          </svg>
-          <span id="cacheOfflineLabel" class="hide-mobile-label">Offline</span>
-        </button>
+        <div class="art-actions-wrap">
+          <button id="artMoreBtn" type="button" class="icon-btn art-more-btn" title="Artifact Tools" aria-label="Open artifact actions" aria-expanded="false">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="5" r="1.5"></circle>
+              <circle cx="12" cy="12" r="1.5"></circle>
+              <circle cx="12" cy="19" r="1.5"></circle>
+            </svg>
+          </button>
+          <div id="artActionsMenu" class="art-actions-menu">
+            <button id="cacheOfflineBtn" type="button" class="pill-btn art-icon-pill" title="Download &amp; load all artifact files for 100% offline viewing" aria-label="Load all offline">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span id="cacheOfflineLabel" class="art-action-label">Offline</span>
+            </button>
 
-        <button id="syncVaultBtn" type="button" class="pill-btn art-icon-pill" title="Sync artifacts between Desktop and Phone via GitHub" aria-label="Sync">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21.5 2v6h-6"></path>
-            <path d="M2.5 22v-6h6"></path>
-            <path d="M2 11.5a10 10 0 0 1 18.8-4.3L21.5 8"></path>
-            <path d="M22 12.5a10 10 0 0 1-18.8 4.2L2.5 16"></path>
-          </svg>
-          <span id="syncVaultLabel" class="hide-mobile-label">Sync</span>
-        </button>
+            <button id="syncVaultBtn" type="button" class="pill-btn art-icon-pill" title="Sync artifacts between Desktop and Phone via GitHub" aria-label="Sync">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21.5 2v6h-6"></path>
+                <path d="M2.5 22v-6h6"></path>
+                <path d="M2 11.5a10 10 0 0 1 18.8-4.3L21.5 8"></path>
+                <path d="M22 12.5a10 10 0 0 1-18.8 4.2L2.5 16"></path>
+              </svg>
+              <span id="syncVaultLabel" class="art-action-label">Sync</span>
+            </button>
 
-        <button id="autoOrgBtn" type="button" class="pill-btn art-icon-pill" title="Auto-organize files into named folders &amp; branches (with preview before confirming)" aria-label="Auto-Organize">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
-            <path d="M12 11v6"></path>
-            <path d="M9 14h6"></path>
-          </svg>
-          <span id="autoOrgLabel" class="hide-mobile-label">Organize</span>
-        </button>
+            <button id="autoOrgBtn" type="button" class="pill-btn art-icon-pill" title="Auto-organize files into named folders &amp; branches (with preview before confirming)" aria-label="Auto-Organize">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                <path d="M12 11v6"></path>
+                <path d="M9 14h6"></path>
+              </svg>
+              <span id="autoOrgLabel" class="art-action-label">Organize</span>
+            </button>
+          </div>
+        </div>
 
         <button id="aiConnectBtn" type="button" class="pill-btn accent-pill art-icon-pill" title="Analyze artifacts and auto-create connections" aria-label="Auto-Link">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -107,7 +135,7 @@
     <!-- Main workspace: Left Explorer + Center Graph Canvas + Right Inspector -->
     <div class="art-body">
       <!-- Left: Directory / Folder Explorer -->
-      <aside id="filesPane" class="art-explorer" aria-label="Folders and files">
+      <aside id="filesPane" class="art-explorer" aria-label="Folders and files" data-reveal data-reveal-order="1">
         <div class="explorer-head">
           <div class="select-wrap" style="flex:1;">
             <svg class="select-lead-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -181,7 +209,7 @@
       </aside>
 
       <!-- Center: Interactive Node Graph Canvas -->
-      <section id="graphPane" class="art-canvas-wrap active-mobile" aria-label="Node graph canvas">
+      <section id="graphPane" class="art-canvas-wrap active-mobile" aria-label="Node graph canvas" data-reveal data-reveal-order="2">
         <div class="canvas-toolbar">
           <div class="canvas-toolbar-left">
             <button id="selectModeBtn" type="button" class="pill-btn tool-icon-pill" title="Select nodes (tap again to cancel)" aria-label="Select nodes">
@@ -294,14 +322,14 @@
           </div>
 
           <div id="graphEmpty" class="graph-empty hidden">
-            <div class="empty-badge">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <h2>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
                 <polyline points="2 17 12 22 22 17"></polyline>
                 <polyline points="2 12 12 17 22 12"></polyline>
               </svg>
-            </div>
-            <h3>No artifacts yet</h3>
+              <span>No artifacts yet</span>
+            </h2>
             <p>Upload PDFs, documents, spreadsheets, slides, photos, SVGs, or videos to build your interactive node graph.</p>
           </div>
 
@@ -414,7 +442,7 @@
         </label>
 
         <div id="nodeMediaPreview" class="node-media-preview hidden">
-          <img id="nodeMediaImg" alt="Artifact preview" />
+          <img id="nodeMediaImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" alt="Artifact preview" />
           <span id="nodeMediaBadge" class="node-media-badge">IMAGE</span>
         </div>
 
@@ -511,7 +539,7 @@
     </div>
   </div>
 
-  <script type="module" src="artifacts.js?v=46"></script>
+  <script type="module" src="artifacts.js?v=54"></script>
   <script>
     // Failsafe: if a stale cached module ever fails to boot, auto-clear SW cache and reload once
     setTimeout(function () {

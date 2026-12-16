@@ -3,6 +3,8 @@
 // 2. Supports an optional salted PBKDF2-SHA256 local App Passcode + instant Lock button
 // 3. Keeps the entire UI hidden until verified so unauthorized visitors see nothing
 
+import { dismissBootVeil } from './uiMotion.js?v=54';
+
 const OWNER_LOGIN = 'ricksmer';
 const TOKEN_KEY = 'devconsole_gh_token';
 const VERIFIED_HASH_KEY = 'devconsole_owner_verified_hash';
@@ -175,7 +177,14 @@ function ensureGateOverlay() {
 function unlockUi() {
   sessionStorage.setItem(SESSION_UNLOCK_KEY, '1');
   document.body.classList.remove('auth-locked');
-  if (overlayEl) overlayEl.classList.add('hidden');
+  if (overlayEl) {
+    overlayEl.classList.add('is-leaving');
+    setTimeout(() => {
+      overlayEl.classList.add('hidden');
+      overlayEl.classList.remove('is-leaving');
+    }, 240);
+  }
+  dismissBootVeil({ revealApp: true });
   if (typeof onUnlockCb === 'function') {
     try { onUnlockCb(); } catch { /* noop */ }
   }
@@ -183,6 +192,8 @@ function unlockUi() {
 
 function renderGateStep(mode, message = '') {
   const gate = ensureGateOverlay();
+  gate.classList.remove('is-leaving');
+  dismissBootVeil({ revealApp: false });
   if (mode === 'checking') {
     gate.innerHTML = `
       <div class="auth-card">

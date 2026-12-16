@@ -5,16 +5,23 @@ import {
   decryptBinaryBytes,
   bytesToBase64,
   base64ToBytes
-} from './vaultCrypto.js?v=46';
+} from './vaultCrypto.js?v=54';
 import {
   ALLOWED_ARTIFACT_EXTS,
   fileExt,
   isAllowedArtifactFile,
   buildArtifactFromFile
-} from './mediaHelper.js?v=46';
-import { saveFileBlob, getFileBlob, deleteFileBlob, clearFileBlobs } from './fileStore.js?v=46';
-import { renderActualFile } from './fileViewer.js?v=46';
-import { enforceOwnerGate } from './authGate.js?v=46';
+} from './mediaHelper.js?v=54';
+import { saveFileBlob, getFileBlob, deleteFileBlob, clearFileBlobs } from './fileStore.js?v=54';
+import { renderActualFile } from './fileViewer.js?v=54';
+import { enforceOwnerGate } from './authGate.js?v=54';
+import {
+  openAnimatedModal,
+  closeAnimatedModal,
+  attachModalDragDismiss,
+  attachAdaptivePanelGesture,
+  initSegmentedControl
+} from './uiMotion.js?v=54';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
@@ -362,11 +369,11 @@ function openConfirm({ title, message, confirmText = 'Delete', onConfirm }) {
   els.confirmMessage.textContent = message;
   els.confirmAcceptBtn.textContent = confirmText;
   state.confirmAction = onConfirm;
-  els.confirmModal.classList.remove('hidden');
+  openAnimatedModal(els.confirmModal, { onClose: closeConfirm });
 }
 
 function closeConfirm() {
-  els.confirmModal.classList.add('hidden');
+  closeAnimatedModal(els.confirmModal);
   state.confirmAction = null;
 }
 
@@ -1116,8 +1123,14 @@ function openSidePanel(id) {
   els.nodeSidePanelBody.querySelectorAll('.side-conn-chip').forEach((btn) => {
     btn.addEventListener('click', () => openSidePanel(btn.dataset.jumpId));
   });
-  els.nodeSidePanel.classList.remove('hidden');
-  els.sidePanelBackdrop?.classList.remove('hidden');
+  clearTimeout(els.nodeSidePanel._closeT);
+  els.nodeSidePanel.classList.remove('hidden', 'is-closing');
+  els.sidePanelBackdrop?.classList.remove('hidden', 'is-closing');
+  void els.nodeSidePanel.offsetWidth;
+  requestAnimationFrame(() => {
+    els.nodeSidePanel.classList.add('is-open');
+    els.sidePanelBackdrop?.classList.add('is-open');
+  });
   if (prevSideId && prevSideId !== id) syncNodeSelectionVisual(prevSideId);
   syncNodeSelectionVisual(id);
   setGraphHoverFocus(id);
@@ -1127,8 +1140,17 @@ function closeSidePanel() {
   const prevSideId = state.sidePanelId;
   state.sidePanelId = null;
   state.selectedId = null;
-  els.nodeSidePanel.classList.add('hidden');
-  els.sidePanelBackdrop?.classList.add('hidden');
+  clearTimeout(els.nodeSidePanel._closeT);
+  els.nodeSidePanel.classList.remove('is-open');
+  els.sidePanelBackdrop?.classList.remove('is-open');
+  els.nodeSidePanel.classList.add('is-closing');
+  els.nodeSidePanel._closeT = setTimeout(() => {
+    if (!els.nodeSidePanel.classList.contains('is-open')) {
+      els.nodeSidePanel.classList.add('hidden');
+      els.nodeSidePanel.classList.remove('is-closing');
+      els.sidePanelBackdrop?.classList.add('hidden');
+    }
+  }, 240);
   if (prevSideId) syncNodeSelectionVisual(prevSideId);
   setGraphHoverFocus(null);
 }
@@ -1285,12 +1307,15 @@ function closeFileViewer() {
     try { fn(); } catch { /* noop */ }
   }
   activeViewerCleanups = [];
-  els.fileViewerModal.classList.add('hidden');
-  els.fileViewerBody.innerHTML = '';
-  if (activeViewerObjectUrl) {
-    URL.revokeObjectURL(activeViewerObjectUrl);
-    activeViewerObjectUrl = null;
-  }
+  closeAnimatedModal(els.fileViewerModal, {
+    afterClose: () => {
+      els.fileViewerBody.innerHTML = '';
+      if (activeViewerObjectUrl) {
+        URL.revokeObjectURL(activeViewerObjectUrl);
+        activeViewerObjectUrl = null;
+      }
+    }
+  });
   activeViewerId = null;
 }
 
@@ -1318,7 +1343,7 @@ async function openFileViewer(id) {
   els.fileViewerMeta.textContent = `${cat.label} · ${item.folder || 'General'}`;
   els.fileViewerBody.innerHTML = '<div class="viewer-loading">Loading file...</div>';
   els.fileViewerDownloadBtn.classList.add('hidden');
-  els.fileViewerModal.classList.remove('hidden');
+  openAnimatedModal(els.fileViewerModal, { onClose: closeFileViewer });
 
   let blob = null;
   try {
@@ -2266,8 +2291,8 @@ function openInspector(id = null) {
     els.nodeConnectionsBox.classList.add('hidden');
   }
 
-  els.inspectorModal.classList.remove('hidden');
-  els.nodeNameInput.focus();
+  openAnimatedModal(els.inspectorModal, { onClose: closeInspector });
+  setTimeout(() => els.nodeNameInput.focus(), 80);
 }
 
 function renderNodeConnections(id) {
@@ -2302,7 +2327,7 @@ function renderNodeConnections(id) {
 }
 
 function closeInspector() {
-  els.inspectorModal.classList.add('hidden');
+  closeAnimatedModal(els.inspectorModal);
   state.editingId = null;
 }
 
@@ -2959,7 +2984,7 @@ let offlineLoadRunning = false;
 
 function closeOfflineLoadModal() {
   if (offlineLoadRunning) offlineLoadCancelled = true;
-  els.offlineLoadModal?.classList.add('hidden');
+  closeAnimatedModal(els.offlineLoadModal);
 }
 
 async function runOfflinePreloadAll() {
@@ -2981,7 +3006,7 @@ async function runOfflinePreloadAll() {
   els.offlineLoadSummary.textContent = '';
   els.cancelOfflineLoadBtn.classList.remove('hidden');
   els.doneOfflineLoadBtn.classList.add('hidden');
-  els.offlineLoadModal.classList.remove('hidden');
+  openAnimatedModal(els.offlineLoadModal, { onClose: closeOfflineLoadModal });
 
   const totalSteps = state.artifacts.length + (navigator.onLine ? 1 : 0);
   let doneSteps = 0;
@@ -3313,12 +3338,12 @@ function openOrgPreviewModal(plan) {
     </div>
     ${branchesHtml}
   `;
-  els.orgPreviewModal.classList.remove('hidden');
+  openAnimatedModal(els.orgPreviewModal, { onClose: closeOrgPreviewModal });
 }
 
 function closeOrgPreviewModal() {
   pendingOrgPlan = null;
-  els.orgPreviewModal?.classList.add('hidden');
+  closeAnimatedModal(els.orgPreviewModal);
 }
 
 function applyOrgPlan() {
@@ -3400,6 +3425,42 @@ els.autoOrgBtn?.addEventListener('click', runAutoOrganize);
 els.closeOrgPreviewBtn?.addEventListener('click', closeOrgPreviewModal);
 els.cancelOrgPreviewBtn?.addEventListener('click', closeOrgPreviewModal);
 els.confirmOrgPreviewBtn?.addEventListener('click', applyOrgPlan);
+
+// Attach mobile topbar contextual popover menu
+const artMoreBtn = document.getElementById('artMoreBtn');
+const artActionsMenu = document.getElementById('artActionsMenu');
+const closeArtMenu = () => {
+  artActionsMenu?.classList.remove('open');
+  artMoreBtn?.classList.remove('active');
+  artMoreBtn?.setAttribute('aria-expanded', 'false');
+};
+artMoreBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const isOpen = artActionsMenu?.classList.toggle('open');
+  artMoreBtn.classList.toggle('active', Boolean(isOpen));
+  artMoreBtn.setAttribute('aria-expanded', String(Boolean(isOpen)));
+});
+artActionsMenu?.addEventListener('click', () => closeArtMenu());
+document.addEventListener('click', (e) => {
+  if (artActionsMenu?.classList.contains('open') && !artActionsMenu.contains(e.target) && e.target !== artMoreBtn) {
+    closeArtMenu();
+  }
+});
+
+// Attach gesture drag-to-dismiss & sliding segmented controls across Artifacts workspace
+attachAdaptivePanelGesture({
+  panel: els.nodeSidePanel,
+  backdrop: els.sidePanelBackdrop,
+  isOpen: () => Boolean(state.sidePanelId && !els.nodeSidePanel.classList.contains('hidden')),
+  onClose: closeSidePanel
+});
+attachModalDragDismiss(els.fileViewerModal, closeFileViewer);
+attachModalDragDismiss(els.inspectorModal, closeInspector);
+attachModalDragDismiss(els.confirmModal, closeConfirm);
+attachModalDragDismiss(els.offlineLoadModal, closeOfflineLoadModal);
+attachModalDragDismiss(els.orgPreviewModal, closeOrgPreviewModal);
+initSegmentedControl(document.querySelector('.view-switch'), '.mode-btn');
+initSegmentedControl(document.querySelector('.explorer-tabs'), '.exp-tab');
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});

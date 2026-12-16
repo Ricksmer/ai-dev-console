@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gaeo-v53';
+const CACHE_NAME = 'gaeo-v54';
 const OFFLINE_LIB_CACHE = 'gaeo-offline-libs-v1';
 const APP_ASSETS = [
   './',
@@ -8,6 +8,7 @@ const APP_ASSETS = [
   './gaeoTools.js',
   './authGate.js',
   './gaeoBuddy.js',
+  './uiMotion.js',
   './artifacts.html',
   './artifacts.css',
   './artifacts.js',

@@ -1,7 +1,7 @@
-import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js?v=41';
-import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=41';
-import { saveFileBlob } from './fileStore.js?v=41';
-import { initGaeoBuddy } from './gaeoBuddy.js?v=41';
+import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js?v=54';
+import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=54';
+import { saveFileBlob } from './fileStore.js?v=54';
+import { initGaeoBuddy } from './gaeoBuddy.js?v=54';
 import {
   extractToolCalls,
   stripToolProtocol,
@@ -9,14 +9,23 @@ import {
   describeToolActivity,
   executeGaeoTool,
   tryDetectDirectWorkspaceIntent
-} from './gaeoTools.js?v=52';
+} from './gaeoTools.js?v=54';
 import {
   enforceOwnerGate,
   verifyOwnerGitHubToken,
   hasAppPasscode,
   setAppPasscode,
   lockSessionNow
-} from './authGate.js?v=41';
+} from './authGate.js?v=54';
+import {
+  openAnimatedModal,
+  closeAnimatedModal,
+  attachModalDragDismiss,
+  attachLeftDrawerGesture,
+  attachToastSwipeDismiss,
+  initSegmentedControl,
+  syncAnimatedCollapse
+} from './uiMotion.js?v=54';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
@@ -631,16 +640,19 @@ function openPreviewModal(url, title = 'Desktop Preview', repo = null) {
   els.previewHeading.textContent = title;
   els.previewUrlBarInput.value = cleanUrl;
   renderPreviewProjectTabs(targetRepo);
-  els.previewModal.classList.remove('hidden');
+  openAnimatedModal(els.previewModal, { onClose: closePreviewModal });
   requestAnimationFrame(applyPreviewScale);
   loadPreviewUrl(cleanUrl);
 }
 
 function closePreviewModal() {
   previewCheckToken++;
-  els.previewModal.classList.add('hidden');
-  els.previewFrame.removeAttribute('srcdoc');
-  els.previewFrame.src = 'about:blank';
+  closeAnimatedModal(els.previewModal, {
+    afterClose: () => {
+      els.previewFrame.removeAttribute('srcdoc');
+      els.previewFrame.src = 'about:blank';
+    }
+  });
 }
 
 function renderMarkdown(raw) {
@@ -1072,11 +1084,11 @@ function openArtifactsModal() {
   els.artifactEditor.classList.add('hidden');
   state.editingArtifactId = null;
   renderArtifacts();
-  els.artifactsModal.classList.remove('hidden');
+  openAnimatedModal(els.artifactsModal, { onClose: closeArtifactsModal });
 }
 
 function closeArtifactsModal() {
-  els.artifactsModal.classList.add('hidden');
+  closeAnimatedModal(els.artifactsModal);
 }
 
 // ---------- Mode & UI Helpers ----------
@@ -1193,9 +1205,9 @@ function updatePlaceholder() {
   }
 }
 
-function applyDirectLineCollapse() {
+function applyDirectLineCollapse(animate = false) {
   if (!els.leaderList) return;
-  els.leaderList.classList.toggle('collapsed', state.directLineCollapsed);
+  syncAnimatedCollapse(els.leaderList, state.directLineCollapsed, { immediate: !animate });
   if (els.toggleDirectLineBtn) {
     els.toggleDirectLineBtn.classList.toggle('collapsed', state.directLineCollapsed);
     els.toggleDirectLineBtn.setAttribute('aria-expanded', String(!state.directLineCollapsed));
@@ -1364,9 +1376,9 @@ function moveChatOrder(key, delta) {
   renderThreads();
 }
 
-function applyChatsCollapse() {
+function applyChatsCollapse(animate = false) {
   if (!els.threadList) return;
-  els.threadList.classList.toggle('collapsed', state.chatsCollapsed);
+  syncAnimatedCollapse(els.threadList, state.chatsCollapsed, { immediate: !animate });
   if (els.toggleChatsBtn) {
     els.toggleChatsBtn.classList.toggle('collapsed', state.chatsCollapsed);
     els.toggleChatsBtn.setAttribute('aria-expanded', String(!state.chatsCollapsed));
@@ -2026,8 +2038,21 @@ function releaseWakeLock() {
   }
 }
 
+function hideGaeoToast() {
+  if (!els.gaeoToast) return;
+  clearTimeout(toastTimer);
+  els.gaeoToast.classList.remove('is-open');
+  clearTimeout(els.gaeoToast._hideT);
+  els.gaeoToast._hideT = setTimeout(() => {
+    if (!els.gaeoToast.classList.contains('is-open')) {
+      els.gaeoToast.classList.add('hidden');
+    }
+  }, 260);
+}
+
 function showGaeoToast(title, text, onClick = null) {
   if (!els.gaeoToast) return;
+  clearTimeout(els.gaeoToast._hideT);
   els.gaeoToast.innerHTML = `
     <span class="gaeo-toast-dot"></span>
     <div class="gaeo-toast-body">
@@ -2036,12 +2061,14 @@ function showGaeoToast(title, text, onClick = null) {
     </div>
   `;
   els.gaeoToast.onclick = () => {
-    els.gaeoToast.classList.add('hidden');
+    hideGaeoToast();
     if (onClick) onClick();
   };
   els.gaeoToast.classList.remove('hidden');
+  void els.gaeoToast.offsetWidth;
+  requestAnimationFrame(() => els.gaeoToast.classList.add('is-open'));
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => els.gaeoToast.classList.add('hidden'), 5200);
+  toastTimer = setTimeout(hideGaeoToast, 5200);
 }
 
 function updateNotifyUi() {
@@ -3477,13 +3504,23 @@ async function toggleScheduleLabel() {
   }
 }
 
+let drawerHideTimer = null;
 function openDrawer() {
+  clearTimeout(drawerHideTimer);
   els.sidebar.classList.add('open');
   els.drawerBackdrop.classList.remove('hidden');
+  void els.drawerBackdrop.offsetWidth;
+  requestAnimationFrame(() => els.drawerBackdrop.classList.add('is-open'));
 }
 function closeDrawer() {
+  clearTimeout(drawerHideTimer);
   els.sidebar.classList.remove('open');
-  els.drawerBackdrop.classList.add('hidden');
+  els.drawerBackdrop.classList.remove('is-open');
+  drawerHideTimer = setTimeout(() => {
+    if (!els.sidebar.classList.contains('open')) {
+      els.drawerBackdrop.classList.add('hidden');
+    }
+  }, 280);
 }
 
 function syncMobileModelVisibility() {
@@ -3517,10 +3554,10 @@ function openSettings(message = '') {
   if (els.agBridgeTokenInput) els.agBridgeTokenInput.value = state.agBridgeToken;
   els.settingsStatus.textContent = message;
   els.settingsStatus.className = 'settings-status';
-  els.settingsModal.classList.remove('hidden');
+  openAnimatedModal(els.settingsModal, { onClose: closeSettings });
 }
 function closeSettings() {
-  els.settingsModal.classList.add('hidden');
+  closeAnimatedModal(els.settingsModal);
 }
 
 async function saveSettings() {
@@ -3669,7 +3706,7 @@ els.modeAgentBtn.addEventListener('click', () => setMode('agent'));
 els.toggleDirectLineBtn?.addEventListener('click', () => {
   state.directLineCollapsed = !state.directLineCollapsed;
   localStorage.setItem('devconsole_direct_collapsed', state.directLineCollapsed ? '1' : '0');
-  applyDirectLineCollapse();
+  applyDirectLineCollapse(true);
 });
 els.reorderDirectLineBtn?.addEventListener('click', () => {
   state.reorderDirectMode = !state.reorderDirectMode;
@@ -3682,7 +3719,7 @@ els.reorderDirectLineBtn?.addEventListener('click', () => {
 els.toggleChatsBtn?.addEventListener('click', () => {
   state.chatsCollapsed = !state.chatsCollapsed;
   localStorage.setItem('devconsole_chats_collapsed', state.chatsCollapsed ? '1' : '0');
-  applyChatsCollapse();
+  applyChatsCollapse(true);
 });
 els.reorderChatsBtn?.addEventListener('click', () => {
   state.reorderChatsMode = !state.reorderChatsMode;
@@ -4038,12 +4075,12 @@ function openNewRepoModal(prefill = {}) {
   els.newRepoWorkflowCheck.checked = true;
   els.newRepoStatus.textContent = '';
   els.newRepoStatus.className = 'settings-status';
-  els.newRepoModal.classList.remove('hidden');
-  els.newRepoNameInput.focus();
+  openAnimatedModal(els.newRepoModal, { onClose: closeNewRepoModal });
+  setTimeout(() => els.newRepoNameInput.focus(), 80);
 }
 
 function closeNewRepoModal() {
-  els.newRepoModal.classList.add('hidden');
+  closeAnimatedModal(els.newRepoModal);
 }
 
 async function createNewProjectRepo({ name, description = '', isPrivate = true, installWorkflow = true, initialTask = '' }) {
@@ -4263,11 +4300,11 @@ function renderModelsGuide() {
 
 function openModelsModal() {
   renderModelsGuide();
-  els.modelsModal?.classList.remove('hidden');
+  openAnimatedModal(els.modelsModal, { onClose: closeModelsModal });
 }
 
 function closeModelsModal() {
-  els.modelsModal?.classList.add('hidden');
+  closeAnimatedModal(els.modelsModal);
 }
 
 async function muteGitHubRepoEmails({ silent = false } = {}) {
@@ -4302,10 +4339,24 @@ async function muteGitHubRepoEmails({ silent = false } = {}) {
 
 els.openModelsBtn?.addEventListener('click', openModelsModal);
 els.closeModelsBtn?.addEventListener('click', closeModelsModal);
-els.modelsModal?.addEventListener('click', (e) => {
-  if (e.target === els.modelsModal) closeModelsModal();
-});
 els.muteEmailsBtn?.addEventListener('click', () => muteGitHubRepoEmails({ silent: false }));
+
+// Attach drag-to-dismiss gestures & sliding segmented controls
+attachLeftDrawerGesture({
+  drawer: els.sidebar,
+  backdrop: els.drawerBackdrop,
+  isOpen: () => els.sidebar.classList.contains('open'),
+  onOpen: openDrawer,
+  onClose: closeDrawer
+});
+attachModalDragDismiss(els.settingsModal, closeSettings);
+attachModalDragDismiss(els.modelsModal, closeModelsModal);
+attachModalDragDismiss(els.newRepoModal, closeNewRepoModal);
+attachModalDragDismiss(els.artifactsModal, closeArtifactsModal);
+attachModalDragDismiss(els.previewModal, closePreviewModal);
+attachToastSwipeDismiss(els.gaeoToast, hideGaeoToast);
+initSegmentedControl(document.querySelector('.mode-switch'), '.mode-btn');
+initSegmentedControl(document.querySelector('.settings-tabs'), '.settings-tab');
 
 // One-time migration off DeepSeek default to Nemotron 3.5 Super
 if (!localStorage.getItem('devconsole_migrated_model_v3')) {

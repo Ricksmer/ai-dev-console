@@ -1,7 +1,7 @@
-import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js?v=57';
-import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=57';
-import { saveFileBlob } from './fileStore.js?v=57';
-import { initGaeoBuddy } from './gaeoBuddy.js?v=57';
+import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js?v=58';
+import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=58';
+import { saveFileBlob } from './fileStore.js?v=58';
+import { initGaeoBuddy } from './gaeoBuddy.js?v=58';
 import {
   extractToolCalls,
   stripToolProtocol,
@@ -9,14 +9,14 @@ import {
   describeToolActivity,
   executeGaeoTool,
   tryDetectDirectWorkspaceIntent
-} from './gaeoTools.js?v=57';
+} from './gaeoTools.js?v=58';
 import {
   enforceOwnerGate,
   verifyOwnerGitHubToken,
   hasAppPasscode,
   setAppPasscode,
   lockSessionNow
-} from './authGate.js?v=57';
+} from './authGate.js?v=58';
 import {
   openAnimatedModal,
   closeAnimatedModal,
@@ -26,7 +26,7 @@ import {
   initSegmentedControl,
   syncAnimatedCollapse,
   initThemeSystem
-} from './uiMotion.js?v=57';
+} from './uiMotion.js?v=58';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
@@ -40,8 +40,11 @@ const STORAGE_KEYS = {
   mode: 'devconsole_mode',
   fastProvider: 'devconsole_fast_provider',
   fastKey: 'devconsole_fast_key',
+  thinkingEffort: 'devconsole_thinking_effort',
   agBridgeUrl: 'devconsole_ag_bridge_url',
   agBridgeToken: 'devconsole_ag_bridge_token',
+  liveUsage: 'devconsole_live_usage_v1',
+  agyConvPrefix: 'devconsole_agy_conv_',
   artifactsPrefix: 'devconsole_artifacts_',
   fastChatPrefix: 'devconsole_fastchat_',
   cachePrefix: 'devconsole_cache_',
@@ -70,7 +73,24 @@ function isSelfDevMode() {
 }
 
 const MODEL_LABELS = {
+  'agy/gemini-4-neon': 'Gemini 4 Neon (AGY)',
+  'agy/gemini-4-carbon': 'Gemini 4 Carbon (AGY)',
+  'agy/gemini-4-hydrogen': 'Gemini 4 Hydrogen (AGY)',
+  'agy/gemini-pro-orchestrator-neon': 'Orchestrator · Neon',
+  'agy/gemini-pro-orchestrator': 'Orchestrator · Carbon',
+  'agy/gemini-pro-orchestrator-argon': 'Orchestrator · Argon',
+  'agy/claude-opus-5-5': 'Claude Opus 5.5 (AGY)',
+  'agy/claude-sonnet-5-5': 'Claude Sonnet 5.5 (AGY)',
+  'antigravity/gemini-4-neon': 'Gemini 4 Neon',
+  'antigravity/gemini-4-carbon': 'Gemini 4 Carbon',
+  'antigravity/gemini-4-hydrogen': 'Gemini 4 Hydrogen',
+  'antigravity/gemini-pro-orchestrator-neon': 'Orchestrator · Neon',
+  'antigravity/gemini-pro-orchestrator': 'Orchestrator · Carbon',
+  'antigravity/gemini-pro-orchestrator-argon': 'Orchestrator · Argon',
+  'antigravity/claude-opus-5-5': 'Claude Opus 5.5',
+  'antigravity/claude-sonnet-5-5': 'Claude Sonnet 5.5',
   'google/gemini-4-neon': 'Gemini 4 Neon',
+  'google/gemini-4-carbon': 'Gemini 4 Carbon',
   'google/gemini-4-argon': 'Gemini 4 Argon',
   'google/gemini-4-hydrogen': 'Gemini 4 Hydrogen',
   'anthropic/claude-sonnet-4-6': 'Claude Sonnet 4.6',
@@ -88,55 +108,117 @@ const MODEL_LABELS = {
   'groq/qwen/qwen3-32b': 'Qwen 3 32B',
   'groq/meta-llama/llama-4-scout-17b-16e-instruct': 'Llama 4 Scout Vision',
   'gemini/gemini-4-hydrogen': 'Gemini 4 Hydrogen',
+  'gemini/gemini-4-carbon': 'Gemini 4 Carbon',
   'gemini/gemini-4-argon': 'Gemini 4 Argon',
   'gemini/gemini-4-neon': 'Gemini 4 Neon',
   'gemini/gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite',
   'gemini/gemini-3.1-flash-lite': 'Gemini 3.1 Flash-Lite',
-  'antigravity/pro': 'Antigravity Pro',
-  'antigravity-pro': 'Antigravity Pro',
+  'antigravity/pro': 'Gemini 4 Neon (AGY)',
+  'antigravity-pro': 'Gemini 4 Neon (AGY)',
   'offline/local-search': 'Offline Local Assistant',
   'ollama/gemma4:12b': 'Gemma 4 12B (Local)',
   'ollama/qwen2.5-coder:7b': 'Qwen 2.5 Coder 7B (Local)',
   'ollama/gemma4:26b': 'Gemma 4 26B (Local)'
 };
 
+const MODEL_EFFORT_SPECS = {
+  'gemini-4-neon': ['low', 'medium', 'high', 'xhigh'],
+  'gemini-4-hydrogen': ['low', 'medium', 'high', 'xhigh'],
+  'gemini-4-carbon': ['low', 'medium', 'high'],
+  'gemini-4-argon': ['low', 'medium', 'high'],
+  'gemini-3.8-flash': ['low', 'medium', 'high'],
+  'gemini-3.5-flash-lite': ['low', 'medium', 'high'],
+  'claude-opus-5-5': ['low', 'medium', 'high'],
+  'claude-sonnet-5-5': ['low', 'medium', 'high']
+};
+
+function stripModelPrefix(modelId) {
+  return String(modelId || '')
+    .trim()
+    .replace(/^(agy|antigravity|google|anthropic|gemini)\//i, '')
+    .replace(/-(low|medium|high|xhigh)$/i, '')
+    .toLowerCase();
+}
+
+function getSupportedEffortsForModel(modelId) {
+  if (!modelId) return [];
+  const norm = modelId === 'antigravity-pro' ? 'agy/gemini-4-neon' : modelId;
+  if (/^(groq|ollama|opencode\/|offline\/)/i.test(norm)) return [];
+  const base = stripModelPrefix(norm);
+  if (base.includes('orchestrator')) return [];
+  return MODEL_EFFORT_SPECS[base] || [];
+}
+
+function resolveEffortForModel(modelId, desired = state.thinkingEffort) {
+  const supported = getSupportedEffortsForModel(modelId);
+  if (!supported.length) return '';
+  let val = String(desired || 'medium').trim().toLowerCase();
+  if (['extra', 'extra-high', 'extra_high', 'max'].includes(val)) val = 'xhigh';
+  if (supported.includes(val)) return val;
+  if (val === 'xhigh' && supported.includes('high')) return 'high';
+  return supported.includes('medium') ? 'medium' : supported[0];
+}
+
+function effortShortLabel(effort) {
+  const e = String(effort || '').toLowerCase();
+  if (e === 'low') return 'Low';
+  if (e === 'medium') return 'Med';
+  if (e === 'high') return 'High';
+  if (e === 'xhigh') return 'XHigh';
+  return '';
+}
+
+function effortFullLabel(effort) {
+  const e = String(effort || '').toLowerCase();
+  if (e === 'low') return 'Low';
+  if (e === 'medium') return 'Medium';
+  if (e === 'high') return 'High';
+  if (e === 'xhigh') return 'Extra High';
+  return 'Auto';
+}
+
+function normalizeAntigravityModelId(id) {
+  if (id === 'antigravity-pro' || id === 'antigravity/pro') return 'agy/gemini-4-neon';
+  return id;
+}
+
 const MODEL_GUIDE_CATALOG = [
   {
-    group: 'Ask & Plan · Fast & Unlimited / High-Quota',
+    group: 'Antigravity · Your Real Plan (Live Bridge)',
     items: [
-      { id: 'gemini-3.5-flash-lite', kind: 'fast', name: 'Gemini 3.5 Flash-Lite', tier: 'Fast · High Quota', tierCls: 'tier-unlimited', desc: 'Fastest 1M-context Gemini model for instant Ask & Plan replies with the highest uptime and quota.' },
-      { id: 'groq', kind: 'fast', name: 'Groq · Llama 3.3 70B', tier: 'Ultra Fast · High Quota', tierCls: 'tier-unlimited', desc: 'Sub-second 70B open model on Groq LPUs. Great for fast brainstorming, Q&A, and planning.' },
+      { id: 'agy/gemini-4-neon', kind: 'agy', name: 'Gemini 4 Neon', tier: 'Real AGY · Low–XHigh', tierCls: 'tier-power', desc: 'Your actual Antigravity flagship model with full Low, Medium, High, and Extra High thinking effort plus real agent execution.' },
+      { id: 'agy/gemini-4-carbon', kind: 'agy', name: 'Gemini 4 Carbon', tier: 'Real AGY · Low–High', tierCls: 'tier-power', desc: 'Your real Antigravity balanced reasoning model. Ideal daily driver to stretch your 5-hour Gemini quota further.' },
+      { id: 'agy/gemini-4-hydrogen', kind: 'agy', name: 'Gemini 4 Hydrogen', tier: 'Real AGY · Low–XHigh', tierCls: 'tier-power', desc: 'Fast, quota-efficient Gemini 4 model on your Antigravity account with Low through Extra High thinking levels.' },
+      { id: 'agy/gemini-pro-orchestrator-neon', kind: 'agy', name: 'Orchestrator (Neon)', tier: 'Real AGY · Multi-Step', tierCls: 'tier-power', desc: 'Antigravity’s native Orchestrator powered by Neon for coordinating complex multi-step engineering workflows.' },
+      { id: 'agy/claude-opus-5-5', kind: 'agy', name: 'Claude Opus 5.5', tier: 'Real AGY · Claude', tierCls: 'tier-power', desc: 'Uses your Antigravity Claude/GPT quota bucket with Low, Medium, and High thinking effort.' },
+      { id: 'agy/claude-sonnet-5-5', kind: 'agy', name: 'Claude Sonnet 5.5', tier: 'Real AGY · Claude', tierCls: 'tier-power', desc: 'Fast, sharp Claude coding model on your Antigravity Claude/GPT quota bucket.' }
+    ]
+  },
+  {
+    group: 'Direct Gemini API · With Thinking Control',
+    items: [
+      { id: 'gemini-4-neon', kind: 'fast', name: 'Gemini 4 Neon (API)', tier: 'API Key · Low–XHigh', tierCls: 'tier-power', desc: 'Direct Gemini API call using your AIza key with thinkingLevel control (Low, Medium, High, Extra High).' },
+      { id: 'gemini-4-carbon', kind: 'fast', name: 'Gemini 4 Carbon (API)', tier: 'API Key · Low–High', tierCls: 'tier-power', desc: 'Direct Gemini API balanced model with configurable thinking effort.' },
+      { id: 'gemini-4-hydrogen', kind: 'fast', name: 'Gemini 4 Hydrogen (API)', tier: 'API Key · Low–XHigh', tierCls: 'tier-power', desc: 'Fast Gemini 4 daily driver via direct API key (1M context + vision).' },
+      { id: 'gemini-3.5-flash-lite', kind: 'fast', name: 'Gemini 3.5 Flash-Lite', tier: 'Fast · High Quota', tierCls: 'tier-unlimited', desc: 'Fastest 1M-context Gemini model for instant Ask & Plan replies with minimal quota burn.' }
+    ]
+  },
+  {
+    group: 'Groq · Sub-Second Fast Models',
+    items: [
+      { id: 'groq', kind: 'fast', name: 'Groq · Llama 3.3 70B', tier: 'Ultra Fast · API Key', tierCls: 'tier-unlimited', desc: 'Sub-second 70B open model on Groq LPUs for fast brainstorming, Q&A, and planning.' },
       { id: 'groq-qwen', kind: 'fast', name: 'Groq · Qwen 3 32B', tier: 'Fast · Coder', tierCls: 'tier-unlimited', desc: 'Alibaba Qwen 3 32B running on Groq for crisp coding explanations, debugging, and structured plans.' },
       { id: 'groq-gemma', kind: 'fast', name: 'Groq · Llama 4 Scout', tier: 'Fast · Vision', tierCls: 'tier-unlimited', desc: 'Fast multimodal vision model on Groq for analyzing uploaded screenshots and images.' }
     ]
   },
   {
-    group: 'Ask & Plan · Strong Reasoning Models',
+    group: 'Cloud Runner (GitHub Actions) · Unlimited & Repo Secrets',
     items: [
-      { id: 'antigravity-pro', kind: 'fast', name: 'Antigravity Pro (GCP Bridge)', tier: 'Pro · 5h Reset', tierCls: 'tier-power', desc: 'Your Antigravity Pro plan via your Google Cloud Always Free e2-micro bridge (or local PC). Set Bridge URL & Token in Settings → AI.' },
-      { id: 'gemini-4-hydrogen', kind: 'fast', name: 'Gemini 4 Hydrogen', tier: 'High Power · Quota', tierCls: 'tier-power', desc: 'Google’s balanced Gemini 4 daily driver (1M context + vision). Auto-falls back if overloaded.' },
-      { id: 'gemini-4-argon', kind: 'fast', name: 'Gemini 4 Argon', tier: 'Frontier · Quota', tierCls: 'tier-power', desc: 'Stronger interactive coding and deep research reasoning with 1M context.' },
-      { id: 'gemini-4-neon', kind: 'fast', name: 'Gemini 4 Neon', tier: 'Frontier · Strict', tierCls: 'tier-power', desc: 'Maximum intelligence for tough architecture decisions and complex multi-step plans.' }
-    ]
-  },
-  {
-    group: 'Agent Mode · Strongest Frontier Models (Repo API Secret)',
-    items: [
-      { id: 'google/gemini-4-neon', kind: 'agent', name: 'Gemini 4 Neon', tier: 'Frontier · API Key', tierCls: 'tier-power', desc: 'Google’s strongest coding & architecture agent (needs GEMINI_API_KEY in repo Actions Secrets).' },
-      { id: 'google/gemini-4-argon', kind: 'agent', name: 'Gemini 4 Argon', tier: 'Frontier · API Key', tierCls: 'tier-power', desc: 'Deep multi-file coding and research agent (needs GEMINI_API_KEY in repo Actions Secrets).' },
-      { id: 'google/gemini-4-hydrogen', kind: 'agent', name: 'Gemini 4 Hydrogen', tier: 'High Power · API Key', tierCls: 'tier-power', desc: 'Fast, balanced Gemini 4 agent for daily PRs (needs GEMINI_API_KEY in repo Actions Secrets).' },
-      { id: 'anthropic/claude-sonnet-4-6', kind: 'agent', name: 'Claude Sonnet 4.6', tier: 'Frontier · API Key', tierCls: 'tier-power', desc: 'Elite software engineering, refactoring, and UI polish (needs ANTHROPIC_API_KEY secret).' },
-      { id: 'anthropic/claude-opus-4-6', kind: 'agent', name: 'Claude Opus 4.6', tier: 'Frontier · API Key', tierCls: 'tier-power', desc: 'Maximum depth for complex system design and hardest bugs (needs ANTHROPIC_API_KEY secret).' },
-      { id: 'openai/gpt-5.3-codex', kind: 'agent', name: 'GPT-5.3 Codex', tier: 'Frontier · API Key', tierCls: 'tier-power', desc: 'Dedicated agentic coding & debugging model (needs OPENAI_API_KEY in repo Actions Secrets).' }
-    ]
-  },
-  {
-    group: 'Agent Mode · Unlimited Cloud Models (Zero API Key)',
-    items: [
-      { id: 'opencode/nemotron-3.5-super-vl-free', kind: 'agent', name: 'Nemotron 3.5 Super', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Default unlimited all-rounder for GAEO Agent. Strong full-stack coding, UI reasoning, and clean PRs.' },
-      { id: 'opencode/flint-40b-free', kind: 'agent', name: 'Flint 40B', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Dense 40B engineering model for heavy backend logic, multi-file refactors, and architecture.' },
-      { id: 'opencode/mimo-v2.6-flash-free', kind: 'agent', name: 'MiMo V2.6 Flash', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Fast, sharp coder ideal for rapid iterations, bug fixes, and writing automated tests.' },
-      { id: 'opencode/hy4-flash-free', kind: 'agent', name: 'HY4 Flash', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Balanced general-purpose cloud model for clean explanations and structured code changes.' }
+      { id: 'opencode/nemotron-3.5-super-vl-free', kind: 'agent', name: 'Nemotron 3.5 Super', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Default unlimited cloud runner for GitHub Actions PRs without needing an active PC/VM bridge.' },
+      { id: 'opencode/flint-40b-free', kind: 'agent', name: 'Flint 40B', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Dense 40B engineering model for heavy backend logic and multi-file refactors in CI.' },
+      { id: 'opencode/mimo-v2.6-flash-free', kind: 'agent', name: 'MiMo V2.6 Flash', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Fast, sharp cloud coder ideal for rapid iterations, bug fixes, and automated tests.' },
+      { id: 'google/gemini-4-neon', kind: 'agent', name: 'Gemini 4 Neon (CI)', tier: 'Repo Secret', tierCls: 'tier-power', desc: 'Runs Gemini 4 Neon inside GitHub Actions using GEMINI_API_KEY in repo secrets.' },
+      { id: 'anthropic/claude-sonnet-4-6', kind: 'agent', name: 'Claude Sonnet 4.6 (CI)', tier: 'Repo Secret', tierCls: 'tier-power', desc: 'Runs Claude Sonnet inside GitHub Actions using ANTHROPIC_API_KEY secret.' }
     ]
   },
   {
@@ -144,7 +226,7 @@ const MODEL_GUIDE_CATALOG = [
     localOnly: true,
     items: [
       { id: 'ollama-gemma12', kind: 'fast', name: 'Gemma 4 12B (Local)', tier: 'Local · Unlimited', tierCls: 'tier-unlimited', desc: 'Private, offline reasoning & planning running locally on your PC via Ollama.' },
-      { id: 'ollama-qwen7', kind: 'fast', name: 'Qwen 2.5 Coder 7B (Local)', tier: 'Local · Unlimited', tierCls: 'tier-unlimited', desc: 'Fits 100% in your RTX 3060 GPU VRAM for fast, unlimited local coding.' }
+      { id: 'ollama-qwen7', kind: 'fast', name: 'Qwen 2.5 Coder 7B (Local)', tier: 'Local · Unlimited', tierCls: 'tier-unlimited', desc: 'Fits in local GPU VRAM for fast, unlimited offline coding.' }
     ]
   }
 ];
@@ -168,7 +250,8 @@ const OLLAMA_PROVIDER_MODELS = {
 const GEMINI_PROVIDER_MODELS = {
   'gemini': 'gemini-4-hydrogen',
   'gemini-4-hydrogen': 'gemini-4-hydrogen',
-  'gemini-4-argon': 'gemini-4-argon',
+  'gemini-4-carbon': 'gemini-4-carbon',
+  'gemini-4-argon': 'gemini-4-carbon',
   'gemini-4-neon': 'gemini-4-neon',
   'gemini-3.5-flash-lite': 'gemini-3.5-flash-lite'
 };
@@ -182,7 +265,8 @@ function isGeminiProvider(provider = state.fastProvider) {
 }
 
 function isAntigravityBridgeProvider(provider = state.fastProvider) {
-  return provider === 'antigravity-pro';
+  const p = String(provider || '').trim();
+  return p === 'antigravity-pro' || p === 'antigravity/pro' || p.startsWith('agy/') || p.startsWith('antigravity/');
 }
 
 const STRICT_HONESTY_RULE = 'STRICT HONESTY RULE: Never claim, imply, or exaggerate that a repository, file, branch, commit, or PR action succeeded unless you directly received "ok": true from a tool execution in this session or see direct proof in the provided context. If a tool fails (for example, missing GitHub token scope), report the real error honestly.';
@@ -235,12 +319,16 @@ const state = {
   syncRepo: localStorage.getItem(STORAGE_KEYS.syncRepo) || DEFAULT_SYNC_REPO,
   vaultPass: localStorage.getItem(STORAGE_KEYS.vaultPass) || '',
   repoVisibility: {},
-  model: localStorage.getItem(STORAGE_KEYS.model) || 'opencode/nemotron-3.5-super-vl-free',
+  model: localStorage.getItem(STORAGE_KEYS.model) || 'agy/gemini-4-neon',
   mode: normalizeMode(localStorage.getItem(STORAGE_KEYS.mode) || 'agent'),
-  fastProvider: localStorage.getItem(STORAGE_KEYS.fastProvider) || 'gemini-3.5-flash-lite',
+  fastProvider: normalizeAntigravityModelId(localStorage.getItem(STORAGE_KEYS.fastProvider) || 'agy/gemini-4-neon'),
   fastKey: localStorage.getItem(STORAGE_KEYS.fastKey) || '',
+  thinkingEffort: localStorage.getItem(STORAGE_KEYS.thinkingEffort) || 'medium',
   agBridgeUrl: localStorage.getItem(STORAGE_KEYS.agBridgeUrl) || '',
   agBridgeToken: localStorage.getItem(STORAGE_KEYS.agBridgeToken) || '',
+  liveUsage: loadJson(STORAGE_KEYS.liveUsage, null),
+  bridgeInfo: null,
+  bridgeSyncing: false,
   threads: [],
   activeThread: null,
   messages: [],
@@ -317,12 +405,15 @@ const els = {
   modelSelect: document.getElementById('modelSelect'),
   fastModelPill: document.getElementById('fastModelPill'),
   fastModelSelect: document.getElementById('fastModelSelect'),
+  effortPill: document.getElementById('effortPill'),
+  effortSelect: document.getElementById('effortSelect'),
   webSearchBtn: document.getElementById('webSearchBtn'),
   openModelsBtn: document.getElementById('openModelsBtn'),
   quotaBarWrap: document.getElementById('quotaBarWrap'),
   quotaBarLabel: document.getElementById('quotaBarLabel'),
   quotaBarPct: document.getElementById('quotaBarPct'),
   quotaBarFill: document.getElementById('quotaBarFill'),
+  refreshQuotaBtn: document.getElementById('refreshQuotaBtn'),
   modelsModal: document.getElementById('modelsModal'),
   closeModelsBtn: document.getElementById('closeModelsBtn'),
   modelsCatalogBody: document.getElementById('modelsCatalogBody'),
@@ -354,8 +445,13 @@ const els = {
   vaultPassInput: document.getElementById('vaultPassInput'),
   fastProviderSelect: document.getElementById('fastProviderSelect'),
   fastKeyInput: document.getElementById('fastKeyInput'),
+  settingsEffortChip: document.getElementById('settingsEffortChip'),
+  settingsEffortSwitch: document.getElementById('settingsEffortSwitch'),
   agBridgeUrlInput: document.getElementById('agBridgeUrlInput'),
   agBridgeTokenInput: document.getElementById('agBridgeTokenInput'),
+  bridgeStatusChip: document.getElementById('bridgeStatusChip'),
+  testBridgeBtn: document.getElementById('testBridgeBtn'),
+  bridgeLiveSummary: document.getElementById('bridgeLiveSummary'),
   resetTimerCountdownChip: document.getElementById('resetTimerCountdownChip'),
   resetHoursInput: document.getElementById('resetHoursInput'),
   resetMinsInput: document.getElementById('resetMinsInput'),
@@ -1108,11 +1204,63 @@ function hasDirectLlmConfigured() {
   return Boolean(String(state.fastKey || '').trim());
 }
 
+function activeComposerModelId() {
+  const isAsk = state.mode === 'ask';
+  const isPlan = state.mode === 'plan';
+  const isAgent = state.mode === 'agent';
+  const contact = activeContactInfo();
+  const showFastPicker = isAsk || isPlan || (isAgent && contact.allProjects && hasDirectLlmConfigured());
+  return showFastPicker ? normalizeAntigravityModelId(state.fastProvider) : state.model;
+}
+
+function setThinkingEffort(nextEffort, { announce = false } = {}) {
+  const clean = ['low', 'medium', 'high', 'xhigh'].includes(String(nextEffort || '').toLowerCase())
+    ? String(nextEffort).toLowerCase()
+    : 'medium';
+  state.thinkingEffort = clean;
+  localStorage.setItem(STORAGE_KEYS.thinkingEffort, clean);
+  updateEffortUi();
+  updateQuotaBarUi();
+  if (announce) {
+    showGaeoToast(`Thinking · ${effortFullLabel(clean)}`, 'Applied to Antigravity and Gemini 4 turns.');
+  }
+}
+
+function updateEffortUi() {
+  const activeModel = activeComposerModelId();
+  const supported = getSupportedEffortsForModel(activeModel);
+  const effective = resolveEffortForModel(activeModel, state.thinkingEffort);
+
+  if (els.effortPill) {
+    els.effortPill.classList.toggle('hidden', !supported.length);
+  }
+  if (els.effortSelect && supported.length) {
+    const xhighOpt = els.effortSelect.querySelector('option[value="xhigh"]');
+    if (xhighOpt) {
+      const hasXHigh = supported.includes('xhigh');
+      xhighOpt.disabled = !hasXHigh;
+      xhighOpt.hidden = !hasXHigh;
+    }
+    els.effortSelect.value = effective;
+  }
+  if (els.settingsEffortChip) {
+    els.settingsEffortChip.textContent = effortFullLabel(state.thinkingEffort);
+  }
+  if (els.settingsEffortSwitch) {
+    els.settingsEffortSwitch.querySelectorAll('.effort-opt-btn').forEach((btn) => {
+      const active = btn.dataset.effortChoice === state.thinkingEffort;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+  }
+}
+
 function updateModeUi() {
   const isAsk = state.mode === 'ask';
   const isPlan = state.mode === 'plan';
   const isAgent = state.mode === 'agent';
   const contact = activeContactInfo();
+  const isLocal = isLocalOllamaProvider();
 
   els.modeAskBtn.classList.toggle('active', isAsk);
   els.modePlanBtn.classList.toggle('active', isPlan);
@@ -1122,8 +1270,16 @@ function updateModeUi() {
   if (els.fastModelPill) {
     els.fastModelPill.classList.toggle('hidden', !showFastPicker);
   }
+  if (els.modelSelect) {
+    const normAgent = normalizeAntigravityModelId(state.model);
+    if ([...els.modelSelect.options].some((o) => o.value === normAgent)) {
+      els.modelSelect.value = normAgent;
+    }
+  }
   if (els.fastModelSelect) {
-    const normalizedFast = state.fastProvider === 'gemini' ? 'gemini-3.5-flash-lite' : state.fastProvider;
+    const normalizedFast = state.fastProvider === 'gemini'
+      ? 'gemini-3.5-flash-lite'
+      : normalizeAntigravityModelId(state.fastProvider);
     if ([...els.fastModelSelect.options].some((o) => o.value === normalizedFast)) {
       els.fastModelSelect.value = normalizedFast;
     }
@@ -1142,19 +1298,22 @@ function updateModeUi() {
   // Keep the current open chat intact — never reset activeThread when toggling Ask / Plan / Agent
   state.fastMessages = loadJson(fastChatStorageKey(), []);
   const modeLabel = isPlan ? 'Plan' : (isAsk ? 'Ask' : 'Agent');
+  const activeModelId = activeComposerModelId();
+  const eff = resolveEffortForModel(activeModelId);
+  const effSuffix = eff ? ` · ${effortShortLabel(eff)}` : '';
   const engineLabel = (isAsk || isPlan)
     ? (!navigator.onLine && !isLocal
       ? 'Offline Local Assistant'
-      : (isAntigravityBridgeProvider()
-        ? 'Antigravity Pro (GCP Bridge)'
+      : (isAntigravityBridgeProvider(state.fastProvider)
+        ? `${MODEL_LABELS[normalizeAntigravityModelId(state.fastProvider)] || 'Antigravity'}${effSuffix}`
         : (isLocal
           ? (MODEL_LABELS[`ollama/${OLLAMA_PROVIDER_MODELS[state.fastProvider]}`] || 'Local Ollama')
           : (state.fastKey
             ? (isGeminiProvider()
-              ? (MODEL_LABELS[`gemini/${GEMINI_PROVIDER_MODELS[state.fastProvider]}`] || 'Gemini 3.5 Flash-Lite')
+              ? `${MODEL_LABELS[`gemini/${GEMINI_PROVIDER_MODELS[state.fastProvider]}`] || 'Gemini'}${effSuffix}`
               : (MODEL_LABELS[`groq/${GROQ_PROVIDER_MODELS[state.fastProvider] || 'llama-3.3-70b-versatile'}`] || 'Llama 3.3 70B'))
-            : (isPlan ? 'Offline / Cloud Planner' : 'Add Ask key or use Offline')))))
-    : (MODEL_LABELS[state.model] || state.model);
+            : (isPlan ? 'Offline / Cloud Planner' : 'Connect Bridge or API key')))))
+    : `${MODEL_LABELS[activeModelId] || activeModelId}${effSuffix}`;
 
   if (state.activeThread) {
     els.chatTitle.textContent = state.activeThread.title;
@@ -1164,6 +1323,7 @@ function updateModeUi() {
     els.chatSubtitle.textContent = `${contact.subtitle} · ${engineLabel}`;
   }
 
+  updateEffortUi();
   updateScheduleButton();
   updateQuotaBarUi();
   updateWebSearchBtnUi();
@@ -1545,11 +1705,18 @@ function updateScheduleButton() {
   els.scheduleToggleText.textContent = hasAuto ? '8 AM: ON' : '8 AM';
 }
 
+function agyConvStorageKey() {
+  const contact = activeContactInfo();
+  const threadPart = state.activeThread ? `t_${state.activeThread.number}` : 'draft';
+  return `${STORAGE_KEYS.agyConvPrefix}${contact.id}_${threadPart}`;
+}
+
 function startNewChat() {
   state.activeThread = null;
   state.messages = [];
   state.fastMessages = [];
   saveJson(fastChatStorageKey(), []);
+  try { localStorage.removeItem(agyConvStorageKey()); } catch { /* ignore */ }
   updateModeUi();
   updatePlaceholder();
   closeDrawer();
@@ -2457,17 +2624,19 @@ function saveAttachmentsToArtifacts(attachments) {
   }
 }
 
-// ---------- Daily Token Quota Tracker (for non-unlimited models) & Live Web Scraper ----------
+// ---------- Live Antigravity Plan Quota Sync & API Session Tracker ----------
 
 const MODEL_DAILY_TOKEN_BUDGET = {
   'gemini-3.5-flash-lite': 1000000,
   'gemini-4-hydrogen': 500000,
+  'gemini-4-carbon': 250000,
   'gemini-4-argon': 250000,
   'gemini-4-neon': 100000,
   'groq': 100000,
   'groq-qwen': 100000,
   'groq-gemma': 100000,
   'google/gemini-4-neon': 100000,
+  'google/gemini-4-carbon': 250000,
   'google/gemini-4-argon': 250000,
   'google/gemini-4-hydrogen': 500000,
   'anthropic/claude-sonnet-4-6': 200000,
@@ -2494,17 +2663,17 @@ function saveQuotaStore(store) {
 function normalizeQuotaModelId(id) {
   if (!id) return '';
   if (id === 'gemini') return 'gemini-4-hydrogen';
-  return id;
+  return normalizeAntigravityModelId(id);
 }
 
 function isQuotaTrackedModel(modelId) {
   const key = normalizeQuotaModelId(modelId);
-  return Object.prototype.hasOwnProperty.call(MODEL_DAILY_TOKEN_BUDGET, key);
+  return isAntigravityBridgeProvider(key) || Object.prototype.hasOwnProperty.call(MODEL_DAILY_TOKEN_BUDGET, key);
 }
 
 function recordTokenUsage(modelId, tokensUsed, exactRemaining = null, exactLimit = null) {
   const key = normalizeQuotaModelId(modelId);
-  if (!isQuotaTrackedModel(key)) return;
+  if (!Object.prototype.hasOwnProperty.call(MODEL_DAILY_TOKEN_BUDGET, key)) return;
   const store = loadQuotaStore();
   const prev = store.models[key] || { used: 0, limit: MODEL_DAILY_TOKEN_BUDGET[key] };
   if (typeof exactLimit === 'number' && exactLimit > 0 && typeof exactRemaining === 'number' && exactRemaining >= 0) {
@@ -2518,41 +2687,265 @@ function recordTokenUsage(modelId, tokensUsed, exactRemaining = null, exactLimit
   updateQuotaBarUi();
 }
 
-function getRemainingQuotaPct(modelId) {
+function getLocalSessionQuota(modelId) {
   const key = normalizeQuotaModelId(modelId);
-  if (!isQuotaTrackedModel(key)) return null;
+  if (!Object.prototype.hasOwnProperty.call(MODEL_DAILY_TOKEN_BUDGET, key)) return null;
   const store = loadQuotaStore();
   const rec = store.models[key];
   const limit = rec?.limit || MODEL_DAILY_TOKEN_BUDGET[key];
   const used = rec?.used || 0;
-  return Math.max(0, Math.min(100, Math.round(((limit - used) / limit) * 100)));
+  const pct = Math.max(0, Math.min(100, Math.round(((limit - used) / limit) * 100)));
+  return { used, limit, pct };
+}
+
+function formatResetCountdown(isoStr) {
+  if (!isoStr) return '';
+  const ts = Date.parse(isoStr);
+  if (!Number.isFinite(ts)) return '';
+  const diff = ts - Date.now();
+  if (diff <= 0) return 'now';
+  const totalMins = Math.ceil(diff / 60000);
+  const days = Math.floor(totalMins / (60 * 24));
+  const hrs = Math.floor((totalMins % (60 * 24)) / 60);
+  const mins = totalMins % 60;
+  if (days > 0) return `${days}d ${hrs}h`;
+  return hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
+}
+
+function getLiveUsageForModel(modelId) {
+  const live = state.liveUsage;
+  if (!live?.ok || !Array.isArray(live.groups) || !live.groups.length) return null;
+  const raw = String(modelId || '').toLowerCase();
+  const wantsClaudeGpt = /claude|gpt|anthropic|openai/.test(raw);
+  const group = live.groups.find((g) => wantsClaudeGpt ? /claude|gpt/i.test(g.name || '') : /gemini/i.test(g.name || ''))
+    || live.groups[0];
+  if (!group || !Array.isArray(group.buckets)) return null;
+
+  const fiveHour = group.buckets.find((b) => b.window === '5h' || /5h/i.test(b.id || '')) || null;
+  const weekly = group.buckets.find((b) => b.window === 'weekly' || /weekly/i.test(b.id || '')) || null;
+  return {
+    groupName: group.name,
+    fiveHour,
+    weekly,
+    fetchedAt: live.fetched_at || 0
+  };
+}
+
+function updateBridgeStatusUi() {
+  const hasCfg = Boolean(state.agBridgeUrl && state.agBridgeToken);
+  const live = state.liveUsage;
+  if (els.bridgeStatusChip) {
+    if (state.bridgeSyncing) {
+      els.bridgeStatusChip.textContent = 'Syncing...';
+      els.bridgeStatusChip.classList.remove('active-chip');
+    } else if (live?.ok) {
+      const ver = state.bridgeInfo?.agy_version || live.agy_version || '';
+      els.bridgeStatusChip.textContent = ver ? `Live · agy ${ver}` : 'Live · Connected';
+      els.bridgeStatusChip.classList.add('active-chip');
+    } else if (hasCfg) {
+      els.bridgeStatusChip.textContent = 'Configured';
+      els.bridgeStatusChip.classList.remove('active-chip');
+    } else {
+      els.bridgeStatusChip.textContent = 'Not connected';
+      els.bridgeStatusChip.classList.remove('active-chip');
+    }
+  }
+  if (els.bridgeLiveSummary) {
+    if (live?.ok && Array.isArray(live.groups) && live.groups.length) {
+      const bits = live.groups.map((g) => {
+        const b5 = g.buckets?.find((b) => b.window === '5h');
+        const bw = g.buckets?.find((b) => b.window === 'weekly');
+        const shortG = /claude|gpt/i.test(g.name) ? 'Claude/GPT' : 'Gemini';
+        const p5 = b5?.remaining_pct != null ? `${b5.remaining_pct}%` : '--';
+        const pw = bw?.remaining_pct != null ? `${bw.remaining_pct}%` : '--';
+        return `${shortG}: 5h ${p5} · Wk ${pw}`;
+      });
+      els.bridgeLiveSummary.textContent = `Live Antigravity quota — ${bits.join(' | ')}`;
+    } else if (hasCfg && live?.error) {
+      els.bridgeLiveSummary.textContent = `Bridge check: ${live.error}`;
+    } else {
+      els.bridgeLiveSummary.innerHTML = 'Runs your real signed-in <code>agy</code> CLI for live models, thinking effort, and real 5h / weekly quota.';
+    }
+  }
+}
+
+async function syncAntigravityBridge({ force = false, quiet = true, urlOverride = null, tokenOverride = null } = {}) {
+  const baseUrl = String(urlOverride ?? state.agBridgeUrl ?? '').trim().replace(/\/+$/, '');
+  const token = String(tokenOverride ?? state.agBridgeToken ?? '').trim();
+  if (!baseUrl || !token || !navigator.onLine) {
+    updateBridgeStatusUi();
+    return { ok: false, error: 'Bridge URL and token required.' };
+  }
+
+  state.bridgeSyncing = true;
+  els.refreshQuotaBtn?.classList.add('spinning');
+  updateBridgeStatusUi();
+
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 12000);
+    const [healthRes, usageRes] = await Promise.all([
+      fetch(`${baseUrl}/health`, { signal: ctrl.signal }).catch(() => null),
+      fetch(`${baseUrl}/v1/usage${force ? '?refresh=1' : ''}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: ctrl.signal
+      })
+    ]);
+    clearTimeout(timer);
+
+    if (healthRes?.ok) {
+      state.bridgeInfo = await healthRes.json().catch(() => null);
+    }
+    if (!usageRes.ok) {
+      const errData = await usageRes.json().catch(() => ({}));
+      const msg = errData?.detail || `Bridge HTTP ${usageRes.status}`;
+      if (!quiet) showGaeoToast('Bridge Sync Failed', msg);
+      return { ok: false, error: msg };
+    }
+    const usage = await usageRes.json();
+    if (usage?.ok) {
+      state.liveUsage = usage;
+      saveJson(STORAGE_KEYS.liveUsage, usage);
+      // Sync 5-hour reset timer automatically to real Antigravity reset timestamp!
+      const gemGroup = usage.groups?.find((g) => /gemini/i.test(g.name || ''));
+      const b5 = gemGroup?.buckets?.find((b) => b.window === '5h');
+      const resetTs = b5?.reset_time ? Date.parse(b5.reset_time) : NaN;
+      if (Number.isFinite(resetTs) && resetTs > Date.now()) {
+        resetTimerState = { enabled: true, nextResetAt: resetTs };
+        saveJson(RESET_TIMER_KEY, resetTimerState);
+        updateResetTimerUi();
+      }
+      if (!quiet) {
+        const p5 = b5?.remaining_pct != null ? `${b5.remaining_pct}%` : '--';
+        const bw = gemGroup?.buckets?.find((b) => b.window === 'weekly');
+        const pw = bw?.remaining_pct != null ? `${bw.remaining_pct}%` : '--';
+        showGaeoToast('Antigravity Quota Synced', `Gemini 5h: ${p5} remaining · Weekly: ${pw} remaining.`);
+      }
+      return { ok: true, usage };
+    }
+    const errMsg = usage?.error || 'Live quota unavailable from bridge.';
+    state.liveUsage = { ok: false, error: errMsg, groups: [] };
+    if (!quiet) showGaeoToast('Bridge Notice', errMsg);
+    return { ok: false, error: errMsg };
+  } catch (err) {
+    const msg = err?.name === 'AbortError'
+      ? 'Timed out reaching Antigravity Bridge.'
+      : `Could not reach bridge at ${baseUrl}.`;
+    if (!quiet) showGaeoToast('Bridge Unreachable', msg);
+    return { ok: false, error: msg };
+  } finally {
+    state.bridgeSyncing = false;
+    els.refreshQuotaBtn?.classList.remove('spinning');
+    updateBridgeStatusUi();
+    updateQuotaBarUi();
+    if (els.modelsModal && !els.modelsModal.classList.contains('hidden')) {
+      renderModelsGuide();
+    }
+  }
+}
+
+function getRemainingQuotaPct(modelId) {
+  const key = normalizeQuotaModelId(modelId);
+  if (isAntigravityBridgeProvider(key) || (state.liveUsage?.ok && /gemini-4|claude/i.test(key))) {
+    const live = getLiveUsageForModel(key);
+    if (live?.fiveHour?.remaining_pct != null) return live.fiveHour.remaining_pct;
+    if (isAntigravityBridgeProvider(key)) return null;
+  }
+  const local = getLocalSessionQuota(key);
+  return local ? local.pct : null;
 }
 
 function activeSelectedModelIdForQuota() {
-  if (state.mode === 'agent') return state.model;
-  if (!navigator.onLine || isLocalOllamaProvider()) return null;
-  return normalizeQuotaModelId(state.fastProvider);
+  if (!navigator.onLine && isDirectMode()) return null;
+  const active = activeComposerModelId();
+  if (isLocalOllamaProvider(active)) return null;
+  return normalizeQuotaModelId(active);
 }
 
 function updateQuotaBarUi() {
   if (!els.quotaBarWrap) return;
   const modelId = activeSelectedModelIdForQuota();
-  const pct = getRemainingQuotaPct(modelId);
-  if (pct === null) {
+  if (!modelId || !isQuotaTrackedModel(modelId)) {
     els.quotaBarWrap.classList.add('hidden');
     return;
   }
+
+  const isAgy = isAntigravityBridgeProvider(modelId);
+  const eff = resolveEffortForModel(modelId);
+  const effTag = eff ? ` · ${effortShortLabel(eff)}` : '';
+  const niceName = (MODEL_LABELS[modelId] || MODEL_LABELS[`gemini/${modelId}`] || MODEL_LABELS[`groq/${GROQ_PROVIDER_MODELS[modelId]}`] || modelId)
+    .replace(/\s*\(AGY\)$/i, '');
+
+  const live = getLiveUsageForModel(modelId);
+  const showLive = Boolean(live && (isAgy || (state.agBridgeUrl && /gemini-4|claude/i.test(modelId))));
+
   els.quotaBarWrap.classList.remove('hidden');
-  const niceName = MODEL_LABELS[modelId] || MODEL_LABELS[`gemini/${modelId}`] || MODEL_LABELS[`groq/${GROQ_PROVIDER_MODELS[modelId]}`] || modelId;
-  if (els.quotaBarLabel) {
-    const resetSuffix = getResetTimerShortLabel();
-    els.quotaBarLabel.textContent = `${niceName} · daily tokens left${resetSuffix ? ` · Reset in ${resetSuffix}` : ''}`;
+  if (els.refreshQuotaBtn) {
+    els.refreshQuotaBtn.classList.toggle('hidden', !Boolean(state.agBridgeUrl && state.agBridgeToken));
   }
-  if (els.quotaBarPct) els.quotaBarPct.textContent = `${pct}%`;
+
+  if (showLive && live.fiveHour?.remaining_pct != null) {
+    const p5 = live.fiveHour.remaining_pct;
+    const pw = live.weekly?.remaining_pct;
+    const reset5 = formatResetCountdown(live.fiveHour.reset_time) || getResetTimerShortLabel();
+    if (els.quotaBarLabel) {
+      const wkPart = pw != null ? ` · Wk ${pw}%` : '';
+      const rstPart = reset5 ? ` · ${reset5}` : '';
+      els.quotaBarLabel.textContent = `${niceName}${effTag} · 5h${rstPart}${wkPart}`;
+    }
+    if (els.quotaBarPct) {
+      els.quotaBarPct.textContent = `${p5}%`;
+      els.quotaBarPct.classList.toggle('warn', p5 <= 35 && p5 > 15);
+      els.quotaBarPct.classList.toggle('low', p5 <= 15);
+    }
+    if (els.quotaBarFill) {
+      els.quotaBarFill.style.width = `${p5}%`;
+      els.quotaBarFill.classList.toggle('warn', p5 <= 35 && p5 > 15);
+      els.quotaBarFill.classList.toggle('low', p5 <= 15);
+      els.quotaBarFill.classList.remove('muted-bar');
+    }
+    return;
+  }
+
+  if (isAgy) {
+    const hasBridge = Boolean(state.agBridgeUrl && state.agBridgeToken);
+    if (els.quotaBarLabel) {
+      els.quotaBarLabel.textContent = hasBridge
+        ? `${niceName}${effTag} · Tap refresh to sync live Antigravity quota`
+        : `${niceName}${effTag} · Connect Antigravity Bridge in Settings → AI for live quota`;
+    }
+    if (els.quotaBarPct) {
+      els.quotaBarPct.textContent = hasBridge ? 'Sync' : 'Bridge';
+      els.quotaBarPct.classList.remove('warn', 'low');
+    }
+    if (els.quotaBarFill) {
+      els.quotaBarFill.style.width = '0%';
+      els.quotaBarFill.classList.remove('warn', 'low');
+      els.quotaBarFill.classList.add('muted-bar');
+    }
+    return;
+  }
+
+  // Direct API Key Mode (honestly labeled as browser session estimate, NEVER pretending to be Antigravity plan quota)
+  const local = getLocalSessionQuota(modelId);
+  if (!local) {
+    els.quotaBarWrap.classList.add('hidden');
+    return;
+  }
+  if (els.quotaBarLabel) {
+    const usedK = local.used > 0 ? ` (${(local.used / 1000).toFixed(1)}k tok used)` : ' (API key · not linked to AGY plan)';
+    els.quotaBarLabel.textContent = `${niceName}${effTag} · Session est.${usedK}`;
+  }
+  if (els.quotaBarPct) {
+    els.quotaBarPct.textContent = local.used > 0 ? `~${local.pct}%` : 'Est.';
+    els.quotaBarPct.classList.toggle('warn', local.used > 0 && local.pct <= 35 && local.pct > 15);
+    els.quotaBarPct.classList.toggle('low', local.used > 0 && local.pct <= 15);
+  }
   if (els.quotaBarFill) {
-    els.quotaBarFill.style.width = `${pct}%`;
-    els.quotaBarFill.classList.toggle('warn', pct <= 35 && pct > 15);
-    els.quotaBarFill.classList.toggle('low', pct <= 15);
+    els.quotaBarFill.style.width = `${local.used > 0 ? local.pct : 100}%`;
+    els.quotaBarFill.classList.toggle('warn', local.used > 0 && local.pct <= 35 && local.pct > 15);
+    els.quotaBarFill.classList.toggle('low', local.used > 0 && local.pct <= 15);
+    els.quotaBarFill.classList.toggle('muted-bar', local.used === 0);
   }
 }
 
@@ -2631,13 +3024,13 @@ async function fetchWebContextForPrompt(promptText, provider, signal = undefined
 
 let cachedWorkingGeminiModel = null;
 
-async function callGeminiWithFallback(apiKey, body, preferredModel = 'gemini-3.5-flash-lite', signal = undefined, useWebGrounding = false) {
+async function callGeminiWithFallback(apiKey, body, preferredModel = 'gemini-3.5-flash-lite', signal = undefined, useWebGrounding = false, thinkingEffort = '') {
   const candidates = [];
   if (preferredModel) candidates.push(preferredModel);
   if (cachedWorkingGeminiModel && !candidates.includes(cachedWorkingGeminiModel)) {
     candidates.push(cachedWorkingGeminiModel);
   }
-  for (const m of ['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-4-argon']) {
+  for (const m of ['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-4-carbon', 'gemini-3.1-flash-lite']) {
     if (!candidates.includes(m)) candidates.push(m);
   }
 
@@ -2648,9 +3041,19 @@ async function callGeminiWithFallback(apiKey, body, preferredModel = 'gemini-3.5
     }
   });
 
-  const tryModel = async (model, allowRetry = true, withTools = useWebGrounding) => {
+  const tryModel = async (model, allowRetry = true, withTools = useWebGrounding, withThinking = Boolean(thinkingEffort)) => {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const reqBody = withTools ? { ...body, tools: [{ google_search: {} }] } : body;
+    const reqBody = { ...body };
+    if (withTools) reqBody.tools = [{ google_search: {} }];
+    if (withThinking && thinkingEffort) {
+      const eff = resolveEffortForModel(model, thinkingEffort);
+      if (eff) {
+        reqBody.generationConfig = {
+          ...(body.generationConfig || {}),
+          thinkingConfig: { thinkingLevel: eff }
+        };
+      }
+    }
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -2683,13 +3086,17 @@ async function callGeminiWithFallback(apiKey, body, preferredModel = 'gemini-3.5
       const errJson = await res.json();
       detail = errJson?.error?.message || '';
     } catch { /* noop */ }
+    // If thinkingConfig isn't supported on a fallback model, retry cleanly without thinkingConfig
+    if (withThinking && res.status === 400 && /thinking/i.test(detail)) {
+      return tryModel(model, allowRetry, withTools, false);
+    }
     // If google_search tool isn't supported on this model, retry cleanly without tools
     if (withTools && res.status === 400) {
-      return tryModel(model, allowRetry, false);
+      return tryModel(model, allowRetry, false, withThinking);
     }
     if (allowRetry && [500, 502, 503].includes(res.status)) {
       await sleep(350);
-      return tryModel(model, false, withTools);
+      return tryModel(model, false, withTools, withThinking);
     }
     return { ok: false, status: res.status, detail };
   };
@@ -2741,6 +3148,9 @@ async function callGeminiWithFallback(apiKey, body, preferredModel = 'gemini-3.5
 
 async function invokeSingleLlmTurn({
   resolvedProvider,
+  selectedModelId,
+  modeKind = 'ask',
+  nativeAgent = false,
   cleanFastKey,
   systemPrompt,
   turns,
@@ -2756,11 +3166,18 @@ async function invokeSingleLlmTurn({
   if (resolvedProvider === 'antigravity') {
     const bridgeBase = String(state.agBridgeUrl || '').trim().replace(/\/+$/, '');
     const bridgeTok = String(state.agBridgeToken || '').trim();
-    modelTag = 'antigravity/pro';
+    const normModel = normalizeAntigravityModelId(selectedModelId || state.fastProvider || 'agy/gemini-4-neon');
+    const cleanModel = stripModelPrefix(normModel) || 'gemini-4-neon';
+    const eff = resolveEffortForModel(normModel, state.thinkingEffort);
+    modelTag = `antigravity/${cleanModel}`;
+
+    const convKey = agyConvStorageKey();
+    const savedConvId = !turns.some((t) => t.isToolResult) ? (localStorage.getItem(convKey) || '') : '';
     const messagesPayload = turns.map((m, idx) => {
       const isInitialLatestUser = idx === turns.length - 1 && m.role === 'user' && !m.isToolResult;
       return { role: m.role, content: m.content + (isInitialLatestUser ? attachmentTextBlock : '') };
     });
+
     let res;
     try {
       res = await fetch(`${bridgeBase}/v1/chat`, {
@@ -2772,13 +3189,17 @@ async function invokeSingleLlmTurn({
         body: JSON.stringify({
           system: systemPrompt,
           messages: messagesPayload,
-          mode: isPlan ? 'plan' : 'ask'
+          mode: modeKind || (isPlan ? 'plan' : 'ask'),
+          model: cleanModel,
+          effort: eff || undefined,
+          conversation_id: savedConvId || undefined,
+          native_agent: Boolean(nativeAgent)
         }),
         signal
       });
     } catch (err) {
       if (err?.name === 'AbortError') throw err;
-      throw new Error(`Could not reach Antigravity Bridge at ${bridgeBase}. Check that your Google Cloud VM & Cloudflare Tunnel are running.`);
+      throw new Error(`Could not reach Antigravity Bridge at ${bridgeBase}. Start your PC bridge (antigravity-bridge/start-local-windows.ps1) or check your GCP VM & Cloudflare Tunnel.`);
     }
     if (!res.ok) {
       const errData = await res.json().catch(() => ({}));
@@ -2789,7 +3210,14 @@ async function invokeSingleLlmTurn({
       throw new Error(data.error || 'Antigravity Bridge returned an error');
     }
     replyText = data.text || 'No response.';
-    if (data.model) modelTag = data.model;
+    if (data.conversation_id) {
+      try { localStorage.setItem(convKey, data.conversation_id); } catch { /* ignore */ }
+    }
+    const usedEffort = data.effort || eff;
+    const baseTag = data.model || modelTag;
+    modelTag = usedEffort ? `${MODEL_LABELS[baseTag] || baseTag} · ${effortShortLabel(usedEffort)}` : baseTag;
+    // Refresh live Antigravity quota in the background right after a real turn!
+    syncAntigravityBridge({ force: true, quiet: true });
   } else if (resolvedProvider === 'ollama') {
     const localModel = OLLAMA_PROVIDER_MODELS[state.fastProvider] || 'gemma4:12b';
     modelTag = `ollama/${localModel}`;
@@ -2808,7 +3236,7 @@ async function invokeSingleLlmTurn({
       });
     } catch (err) {
       if (err?.name === 'AbortError') throw err;
-      throw new Error('Could not reach Local Ollama at http://localhost:11434. Start Ollama on your PC (with OLLAMA_ORIGINS=* for web) or switch to Groq/Gemini.');
+      throw new Error('Could not reach Local Ollama at http://localhost:11434. Start Ollama on your PC (with OLLAMA_ORIGINS=* for web) or switch to Antigravity/Gemini/Groq.');
     }
     if (!res.ok) throw new Error(`Local Ollama error (${res.status}) — make sure ${localModel} is pulled.`);
     const data = await res.json();
@@ -2831,9 +3259,11 @@ async function invokeSingleLlmTurn({
       systemInstruction: { parts: [{ text: systemPrompt }] },
       contents
     };
-    const preferredGemini = GEMINI_PROVIDER_MODELS[state.fastProvider] || 'gemini-3.5-flash-lite';
-    const geminiResult = await callGeminiWithFallback(cleanFastKey, payload, preferredGemini, signal, allowWebGrounding);
-    modelTag = `gemini/${geminiResult.model}`;
+    const preferredGemini = GEMINI_PROVIDER_MODELS[selectedModelId || state.fastProvider] || 'gemini-3.5-flash-lite';
+    const eff = resolveEffortForModel(preferredGemini, state.thinkingEffort);
+    const geminiResult = await callGeminiWithFallback(cleanFastKey, payload, preferredGemini, signal, allowWebGrounding, eff);
+    const gemLabel = MODEL_LABELS[`gemini/${geminiResult.model}`] || geminiResult.model;
+    modelTag = eff ? `${gemLabel} · ${effortShortLabel(eff)}` : `gemini/${geminiResult.model}`;
     replyText = geminiResult.text || 'No response.';
     recordTokenUsage(geminiResult.model, geminiResult.totalTokens || Math.ceil(replyText.length / 3));
   } else {
@@ -2940,12 +3370,14 @@ async function runInstantWorkspaceIntent(trimmed, directIntent, contact) {
   }
 }
 
-async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
+async function sendDirectPrompt(trimmed, modeKind, attachments = [], directOpts = {}) {
   const contact = activeContactInfo();
-  const useLocalOllama = isLocalOllamaProvider() && !isMobileDevice();
-  const useAntigravityBridge = isAntigravityBridgeProvider();
+  const chosenModelId = normalizeAntigravityModelId(directOpts.overrideModel || state.fastProvider);
+  const useLocalOllama = isLocalOllamaProvider(chosenModelId) && !isMobileDevice();
+  const useAntigravityBridge = isAntigravityBridgeProvider(chosenModelId);
   const isPlan = modeKind === 'plan';
   const isAutonomousAgent = modeKind === 'agent';
+  const nativeAgent = Boolean(directOpts.nativeAgent || (useAntigravityBridge && isAutonomousAgent));
 
   // Offline Ask & Plan: run locally over cached artifacts & chats (unlimited, no key required)
   if (!useLocalOllama && !navigator.onLine) {
@@ -3013,10 +3445,12 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
   const ctrl = new AbortController();
   state.activeAbort = ctrl;
   setGenerating(true);
+  const effActive = resolveEffortForModel(chosenModelId, state.thinkingEffort);
+  const statusModelHint = MODEL_LABELS[chosenModelId] ? `${MODEL_LABELS[chosenModelId].replace(/\s*\(AGY\)$/i, '')}${effActive ? ` (${effortShortLabel(effActive)})` : ''}` : contact.name;
   setCloudStatus(
     isPlan
-      ? `${contact.name} is inspecting & planning...`
-      : (isAutonomousAgent ? `${contact.name} is working autonomously...` : `${contact.name} is thinking...`)
+      ? `${statusModelHint} is inspecting & planning...`
+      : (isAutonomousAgent ? `${statusModelHint} is working autonomously...` : `${statusModelHint} is thinking...`)
   );
 
   let wasAborted = false;
@@ -3094,6 +3528,9 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = []) {
 
       const { replyText, modelTag } = await invokeSingleLlmTurn({
         resolvedProvider,
+        selectedModelId: chosenModelId,
+        modeKind,
+        nativeAgent,
         cleanFastKey,
         systemPrompt,
         turns,
@@ -3230,6 +3667,17 @@ async function sendPrompt(text, opts = {}) {
   }
 
   const contact = activeContactInfo();
+
+  // Real Antigravity CLI Agent Mode (works for GAEO AND every Floor Manager when an agy/* model is chosen!)
+  const activeAgentModel = normalizeAntigravityModelId(opts.model || state.model);
+  if (!opts.forceCloudRunner && isAntigravityBridgeProvider(activeAgentModel) && navigator.onLine) {
+    if (!state.agBridgeUrl || !state.agBridgeToken) {
+      openSettings('Enter your Antigravity Bridge URL and GAEO_BRIDGE_TOKEN in Settings → AI to run real Antigravity models.');
+      return;
+    }
+    await sendDirectPrompt(trimmed, 'agent', attachments, { overrideModel: activeAgentModel, nativeAgent: true });
+    return;
+  }
 
   // When talking directly to GAEO (All Floors) in Agent mode, run GAEO's full autonomous
   // multi-repo tool engine directly (instead of dumping an issue into a single repo's workflow)
@@ -3549,10 +3997,15 @@ function openSettings(message = '') {
     .join('\n');
   els.syncRepoInput.value = state.syncRepo;
   els.vaultPassInput.value = state.vaultPass;
-  els.fastProviderSelect.value = state.fastProvider;
+  const normFast = normalizeAntigravityModelId(state.fastProvider);
+  if ([...els.fastProviderSelect.options].some((o) => o.value === normFast)) {
+    els.fastProviderSelect.value = normFast;
+  }
   els.fastKeyInput.value = state.fastKey;
   if (els.agBridgeUrlInput) els.agBridgeUrlInput.value = state.agBridgeUrl;
   if (els.agBridgeTokenInput) els.agBridgeTokenInput.value = state.agBridgeToken;
+  updateEffortUi();
+  updateBridgeStatusUi();
   els.settingsStatus.textContent = message;
   els.settingsStatus.className = 'settings-status';
   openAnimatedModal(els.settingsModal, { onClose: closeSettings });
@@ -3608,6 +4061,11 @@ async function saveSettings() {
   loadArtifacts();
   pullSyncedArtifacts();
   updateModeUi();
+  if (state.agBridgeUrl && state.agBridgeToken) {
+    syncAntigravityBridge({ force: true, quiet: true });
+  } else {
+    updateBridgeStatusUi();
+  }
 
   if (token && navigator.onLine) {
     els.settingsStatus.textContent = 'Verifying @Ricksmer...';
@@ -3696,8 +4154,8 @@ function setMode(nextMode) {
   localStorage.setItem(STORAGE_KEYS.mode, nextMode);
   updateModeUi();
   updatePlaceholder();
-  if (nextMode === 'ask' && navigator.onLine && !isLocalOllamaProvider() && !state.fastKey) {
-    openSettings('Add a Groq or Gemini API key in Settings for online Ask (or use Ask offline anytime).');
+  if (nextMode === 'ask' && navigator.onLine && !isLocalOllamaProvider() && !hasDirectLlmConfigured()) {
+    openSettings('Connect your Antigravity Bridge or add a Groq / Gemini API key in Settings → AI.');
   }
 }
 els.modeAskBtn.addEventListener('click', () => setMode('ask'));
@@ -3825,7 +4283,7 @@ els.artifactFileInput.addEventListener('change', async () => {
   saveArtifacts();
 });
 
-els.modelSelect.value = state.model;
+els.modelSelect.value = normalizeAntigravityModelId(state.model);
 els.modelSelect.addEventListener('change', () => {
   state.model = els.modelSelect.value;
   localStorage.setItem(STORAGE_KEYS.model, state.model);
@@ -3836,6 +4294,46 @@ els.fastModelSelect?.addEventListener('change', () => {
   localStorage.setItem(STORAGE_KEYS.fastProvider, state.fastProvider);
   if (els.fastProviderSelect) els.fastProviderSelect.value = state.fastProvider;
   updateModeUi();
+});
+els.effortSelect?.addEventListener('change', () => {
+  setThinkingEffort(els.effortSelect.value, { announce: true });
+});
+els.settingsEffortSwitch?.querySelectorAll('.effort-opt-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    setThinkingEffort(btn.dataset.effortChoice, { announce: false });
+  });
+});
+els.refreshQuotaBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  syncAntigravityBridge({ force: true, quiet: false });
+});
+els.quotaBarWrap?.addEventListener('click', () => {
+  const modelId = activeSelectedModelIdForQuota();
+  if (isAntigravityBridgeProvider(modelId) && (!state.agBridgeUrl || !state.agBridgeToken)) {
+    openSettings('Connect your Antigravity Bridge URL and token to stream real 5-hour & weekly quota.');
+    document.querySelector('[data-settings-tab="ai"]')?.click();
+  }
+});
+els.testBridgeBtn?.addEventListener('click', async () => {
+  const urlVal = (els.agBridgeUrlInput?.value || '').trim().replace(/\/+$/, '');
+  const tokVal = (els.agBridgeTokenInput?.value || '').trim();
+  if (!urlVal || !tokVal) {
+    els.settingsStatus.textContent = 'Enter both Bridge URL and GAEO_BRIDGE_TOKEN first.';
+    els.settingsStatus.className = 'settings-status err';
+    return;
+  }
+  els.testBridgeBtn.disabled = true;
+  els.testBridgeBtn.textContent = 'Checking...';
+  const res = await syncAntigravityBridge({ force: true, quiet: true, urlOverride: urlVal, tokenOverride: tokVal });
+  els.testBridgeBtn.disabled = false;
+  els.testBridgeBtn.textContent = 'Test & Sync Quota';
+  if (res.ok) {
+    els.settingsStatus.textContent = 'Connected to real Antigravity CLI — live models & quota synced.';
+    els.settingsStatus.className = 'settings-status ok';
+  } else {
+    els.settingsStatus.textContent = res.error || 'Could not reach bridge.';
+    els.settingsStatus.className = 'settings-status err';
+  }
 });
 
 els.promptInput.addEventListener('input', () => {
@@ -4226,30 +4724,102 @@ window.addEventListener('resize', applyPreviewScale);
 
 function renderModelsGuide() {
   if (!els.modelsCatalogBody) return;
-  const activeAgent = state.model;
-  const activeFast = state.fastProvider === 'gemini' ? 'gemini-3.5-flash-lite' : state.fastProvider;
+  const activeAgent = normalizeAntigravityModelId(state.model);
+  const activeFast = state.fastProvider === 'gemini' ? 'gemini-3.5-flash-lite' : normalizeAntigravityModelId(state.fastProvider);
   const mobile = isMobileDevice();
   const visibleSections = MODEL_GUIDE_CATALOG.filter((section) => !(mobile && section.localOnly));
 
-  els.modelsCatalogBody.innerHTML = visibleSections.map((section) => `
+  const live = state.liveUsage;
+  const liveBannerHtml = live?.ok && Array.isArray(live.groups) && live.groups.length
+    ? `
+      <div class="models-live-banner">
+        <div class="models-live-head">
+          <span class="models-live-title">Antigravity Live Plan Quota</span>
+          <button type="button" id="modelsRefreshUsageBtn" class="pill-btn small">Refresh</button>
+        </div>
+        <div class="models-live-grid">
+          ${live.groups.map((g) => {
+      const b5 = g.buckets?.find((b) => b.window === '5h');
+      const bw = g.buckets?.find((b) => b.window === 'weekly');
+      const p5 = b5?.remaining_pct ?? 0;
+      const pw = bw?.remaining_pct ?? 0;
+      const r5 = formatResetCountdown(b5?.reset_time);
+      const rw = formatResetCountdown(bw?.reset_time);
+      return `
+              <div class="models-live-card">
+                <div class="models-live-group">${escapeHtml(g.name)}</div>
+                <div class="model-card-quota-row"><span>5-Hour Limit${r5 ? ` · ${escapeHtml(r5)}` : ''}</span><span class="quota-bar-pct ${p5 <= 15 ? 'low' : (p5 <= 35 ? 'warn' : '')}">${p5}%</span></div>
+                <div class="quota-bar-track"><div class="quota-bar-fill ${p5 <= 15 ? 'low' : (p5 <= 35 ? 'warn' : '')}" style="width:${p5}%"></div></div>
+                <div class="model-card-quota-row" style="margin-top:4px;"><span>Weekly Limit${rw ? ` · ${escapeHtml(rw)}` : ''}</span><span class="quota-bar-pct ${pw <= 15 ? 'low' : (pw <= 35 ? 'warn' : '')}">${pw}%</span></div>
+                <div class="quota-bar-track"><div class="quota-bar-fill ${pw <= 15 ? 'low' : (pw <= 35 ? 'warn' : '')}" style="width:${pw}%"></div></div>
+              </div>
+            `;
+    }).join('')}
+        </div>
+      </div>
+    `
+    : `
+      <div class="models-live-banner muted-banner">
+        <div class="models-live-head">
+          <span class="models-live-title">Antigravity Live Quota</span>
+          <button type="button" id="modelsOpenBridgeBtn" class="pill-btn small">${state.agBridgeUrl ? 'Sync Now' : 'Connect Bridge'}</button>
+        </div>
+        <div class="models-live-sub">Connect your local PC or GCP Antigravity Bridge in Settings → AI to run actual Antigravity models &amp; view real 5-hour / weekly quota.</div>
+      </div>
+    `;
+
+  const effortControlHtml = `
+    <div class="models-effort-bar">
+      <div class="models-effort-meta">
+        <span class="models-live-title">Thinking Effort</span>
+        <span class="models-effort-hint">Controls depth &amp; 5h quota burn (${escapeHtml(effortFullLabel(state.thinkingEffort))})</span>
+      </div>
+      <div class="effort-switch" role="group" aria-label="Select thinking effort">
+        ${['low', 'medium', 'high', 'xhigh'].map((lvl) => `
+          <button type="button" class="effort-opt-btn ${state.thinkingEffort === lvl ? 'active' : ''}" data-guide-effort="${lvl}" aria-pressed="${state.thinkingEffort === lvl}">
+            ${lvl === 'xhigh' ? 'Extra High' : effortFullLabel(lvl)}
+          </button>
+        `).join('')}
+      </div>
+    </div>
+  `;
+
+  els.modelsCatalogBody.innerHTML = liveBannerHtml + effortControlHtml + visibleSections.map((section) => `
     <div>
       <div class="models-section-head">${escapeHtml(section.group)}</div>
       <div class="models-grid">
         ${section.items.map((m) => {
-    const isActive = m.kind === 'agent' ? activeAgent === m.id : activeFast === m.id;
-    const modeTag = m.kind === 'agent' ? 'Agent Mode' : 'Ask / Plan';
-    const remPct = getRemainingQuotaPct(m.id);
-    const quotaHtml = remPct !== null ? `
-            <div class="model-card-quota">
-              <div class="model-card-quota-row">
-                <span>Daily tokens left</span>
-                <span class="quota-bar-pct">${remPct}%</span>
-              </div>
-              <div class="quota-bar-track">
-                <div class="quota-bar-fill ${remPct <= 15 ? 'low' : (remPct <= 35 ? 'warn' : '')}" style="width: ${remPct}%;"></div>
-              </div>
+    const isActive = m.kind === 'agy'
+      ? (activeFast === m.id || activeAgent === m.id)
+      : (m.kind === 'agent' ? activeAgent === m.id : activeFast === m.id);
+    const modeTag = m.kind === 'agy' ? 'Ask · Plan · Agent' : (m.kind === 'agent' ? 'Agent (CI)' : 'Ask / Plan');
+    const liveU = m.kind === 'agy' ? getLiveUsageForModel(m.id) : null;
+    const localU = m.kind !== 'agy' ? getLocalSessionQuota(m.id) : null;
+    const quotaHtml = liveU?.fiveHour?.remaining_pct != null
+      ? `
+          <div class="model-card-quota">
+            <div class="model-card-quota-row">
+              <span>5h remaining${liveU.weekly?.remaining_pct != null ? ` · Wk ${liveU.weekly.remaining_pct}%` : ''}</span>
+              <span class="quota-bar-pct ${liveU.fiveHour.remaining_pct <= 15 ? 'low' : (liveU.fiveHour.remaining_pct <= 35 ? 'warn' : '')}">${liveU.fiveHour.remaining_pct}%</span>
             </div>
-          ` : '';
+            <div class="quota-bar-track">
+              <div class="quota-bar-fill ${liveU.fiveHour.remaining_pct <= 15 ? 'low' : (liveU.fiveHour.remaining_pct <= 35 ? 'warn' : '')}" style="width: ${liveU.fiveHour.remaining_pct}%;"></div>
+            </div>
+          </div>
+        `
+      : (localU && localU.used > 0
+        ? `
+          <div class="model-card-quota">
+            <div class="model-card-quota-row">
+              <span>Session est. (${(localU.used / 1000).toFixed(1)}k tok)</span>
+              <span class="quota-bar-pct">~${localU.pct}%</span>
+            </div>
+            <div class="quota-bar-track">
+              <div class="quota-bar-fill ${localU.pct <= 15 ? 'low' : (localU.pct <= 35 ? 'warn' : '')}" style="width: ${localU.pct}%;"></div>
+            </div>
+          </div>
+        `
+        : '');
     return `
             <div class="model-guide-card ${isActive ? 'active-model' : ''}">
               <div class="model-card-top">
@@ -4271,11 +4841,38 @@ function renderModelsGuide() {
     </div>
   `).join('');
 
+  els.modelsCatalogBody.querySelector('#modelsRefreshUsageBtn')?.addEventListener('click', () => {
+    syncAntigravityBridge({ force: true, quiet: false });
+  });
+  els.modelsCatalogBody.querySelector('#modelsOpenBridgeBtn')?.addEventListener('click', () => {
+    if (state.agBridgeUrl && state.agBridgeToken) {
+      syncAntigravityBridge({ force: true, quiet: false });
+    } else {
+      closeModelsModal();
+      openSettings('Paste your Antigravity Bridge URL and GAEO_BRIDGE_TOKEN to sync live quota.');
+      document.querySelector('[data-settings-tab="ai"]')?.click();
+    }
+  });
+  els.modelsCatalogBody.querySelectorAll('[data-guide-effort]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setThinkingEffort(btn.dataset.guideEffort, { announce: false });
+      renderModelsGuide();
+    });
+  });
+
   els.modelsCatalogBody.querySelectorAll('.pick-guide-model-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const kind = btn.dataset.mKind;
       const id = btn.dataset.mId;
-      if (kind === 'agent') {
+      if (kind === 'agy') {
+        state.fastProvider = id;
+        state.model = id;
+        localStorage.setItem(STORAGE_KEYS.fastProvider, id);
+        localStorage.setItem(STORAGE_KEYS.model, id);
+        if (els.fastProviderSelect) els.fastProviderSelect.value = id;
+        if (els.fastModelSelect) els.fastModelSelect.value = id;
+        if (els.modelSelect) els.modelSelect.value = id;
+      } else if (kind === 'agent') {
         state.model = id;
         localStorage.setItem(STORAGE_KEYS.model, id);
         if (els.modelSelect) els.modelSelect.value = id;
@@ -4506,10 +5103,12 @@ document.addEventListener('visibilitychange', () => {
 
 initThemeSystem();
 initSegmentedControl(document.getElementById('themeSwitch'), '.theme-opt-btn');
+initSegmentedControl(document.getElementById('settingsEffortSwitch'), '.effort-opt-btn');
 enforceOwnerGate();
 syncMobileModelVisibility();
 updateNotifyUi();
 updateResetTimerUi();
+updateBridgeStatusUi();
 renderRepoSelect();
 updatePreviewButton();
 loadArtifacts();
@@ -4518,6 +5117,9 @@ updateModeUi();
 updatePlaceholder();
 updateNetworkUi();
 loadThreads();
+if (state.agBridgeUrl && state.agBridgeToken && navigator.onLine) {
+  syncAntigravityBridge({ force: false, quiet: true });
+}
 if (!state.token) {
   openSettings();
 }

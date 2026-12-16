@@ -1,36 +1,67 @@
-# GAEO Antigravity Pro Bridge (Google Cloud Always Free `e2-micro`)
+# GAEO <-> Real Antigravity Bridge (v2.0)
 
-Run the official `google-antigravity` Python SDK 24/7 on a **\$0/month Google Cloud Always Free VM** so your phone can use Antigravity Pro inside GAEO even when your laptop is off.
+Connect GAEO directly to your **real signed-in Antigravity CLI (`agy`)** so GAEO uses:
+- **Actual Antigravity models:** Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Hydrogen, Orchestrator (Neon / Carbon / Argon), Claude Opus 5.5, and Claude Sonnet 5.5
+- **Real Thinking Effort controls:** `low`, `medium`, `high`, and `xhigh` (Extra High)
+- **Live Plan Quota Sync:** pulls your exact 5-hour and weekly remaining percentages + reset timers via `agy usage --json`
+- **Real Antigravity Agent Autonomy:** full tool use, planning (`--mode plan`), and execution (`--mode auto`) with multi-turn `--conversation` continuity
 
-## 1. Create the \$0/month Google Cloud VM
-In [Google Cloud Console → Compute Engine → VM instances](https://console.cloud.google.com/compute/instances):
-- **Region:** `us-central1`, `us-west1`, or `us-east1` *(must be one of these 3 for Always Free)*
-- **Machine type:** `e2-micro` (2 vCPU shared, 1 GB RAM)
-- **Boot disk:** Ubuntu 24.04 LTS, **Standard persistent disk**, **30 GB** *(do NOT pick Balanced/SSD — Standard 30 GB is the Always Free tier)*
-- **Firewall:** No public ports needed (Cloudflare Tunnel connects outbound over HTTPS!).
+---
 
-## 2. Install & Start the Bridge (SSH into the VM)
-Click **SSH** in Google Cloud Console, then run:
+## Option A — Quickest on Your Windows PC (Zero Python Installs!)
 
-```bash
-git clone https://github.com/Ricksmer/ai-dev-console.git
-cd ai-dev-console/antigravity-bridge
-chmod +x setup-gcp.sh
-./setup-gcp.sh
+Your Windows PC already has `agy.exe` signed in (`~/.gemini/bin/agy.exe`) and Node.js installed:
+
+```powershell
+cd antigravity-bridge
+.\start-local-windows.ps1
 ```
 
-The script installs `google-antigravity`, generates your private `GAEO_BRIDGE_TOKEN`, and starts `gaeo-antigravity.service` 24/7.
+This prints your private `GAEO_BRIDGE_TOKEN` and listens on `http://127.0.0.1:8787`.
 
-## 3. Authenticate Antigravity Once on the VM
-Run `agy` (or follow the Google login link shown in the terminal) to sign into your Pro account once. Because the VM has a persistent 30 GB disk, your session stays saved.
+To use GAEO from your **iPhone 15** over HTTPS, open a second terminal and run:
 
-## 4. Connect to GAEO on Your Phone
-1. Start a free HTTPS tunnel on the VM:
+```powershell
+cloudflared tunnel --url http://127.0.0.1:8787
+```
+
+Then open **GAEO → Settings → AI**:
+1. Paste your **Bridge URL** (`https://xxxx.trycloudflare.com` or `http://127.0.0.1:8787` on desktop)
+2. Paste your **Bridge Token**
+3. Tap **Save** — GAEO immediately syncs your live Antigravity models & real 5h/weekly quota!
+
+*(Set `$env:AGY_AUTO_APPROVE = "1"` before starting only if you want hands-free tool approval in remote Agent mode.)*
+
+---
+
+## Option B — 24/7 Google Cloud Always Free `e2-micro` VM
+
+Run the bridge 24/7 on a **\$0/month Google Cloud Always Free VM** so your iPhone 15 can reach Antigravity even when your laptop is off.
+
+1. In Google Cloud Console → Compute Engine → VM instances:
+   - **Region:** `us-central1`, `us-west1`, or `us-east1`
+   - **Machine type:** `e2-micro`, **Boot disk:** Ubuntu 24.04 LTS, **Standard persistent disk**, **30 GB**
+2. SSH into the VM and run:
+   ```bash
+   git clone https://github.com/Ricksmer/ai-dev-console.git
+   cd ai-dev-console/antigravity-bridge
+   chmod +x setup-gcp.sh
+   ./setup-gcp.sh
+   ```
+3. Sign into Antigravity once on the VM (`agy login`) so the bridge uses your actual Antigravity plan & quota.
+4. Start a free HTTPS tunnel:
    ```bash
    cloudflared tunnel --url http://127.0.0.1:8787
    ```
-   *(For a permanent URL that survives VM reboots, set up a free named tunnel in Cloudflare Zero Trust → Networks → Tunnels pointing to `http://127.0.0.1:8787`.)*
-2. Open **GAEO → Settings → AI**:
-   - Select **Antigravity Pro (GCP / PC Bridge)**
-   - Paste your **Bridge URL** (`https://...`) and **Bridge Token**
-   - Tap **Save**!
+5. Paste the HTTPS URL and printed `GAEO_BRIDGE_TOKEN` into **GAEO → Settings → AI**.
+
+---
+
+## Bridge API Endpoints
+
+| Endpoint | Auth | Purpose |
+| --- | --- | --- |
+| `GET /health` | None | Bridge status, version, `agy` CLI detection & capabilities |
+| `GET /v1/models` | Bearer | Live models & supported effort levels from `agy models` |
+| `GET /v1/usage` | Bearer | Live 5-hour & weekly plan quota remaining % + reset times from `agy usage --json` |
+| `POST /v1/chat` | Bearer | Execute a prompt via `agy -p --model ... --effort ... --mode ... --output-format json` |

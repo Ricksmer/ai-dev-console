@@ -10,31 +10,26 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  /* Atmospheric Dark Studio Wallpaper (Multi-Layer Radial Blooms + Aurora Base) */
-  --bg: #080c14;
+  /* Cohesive Dark macOS Studio Wallpaper (Harmonious Diagonal Lighting, Restrained Contours & Fine Grain) */
+  --bg: #080b10;
   --bg-atmosphere:
-    radial-gradient(ellipse 68% 58% at 12% 14%, rgba(36, 108, 218, 0.36) 0%, rgba(22, 66, 146, 0.14) 46%, transparent 74%),
-    radial-gradient(ellipse 64% 52% at 86% 12%, rgba(132, 222, 36, 0.24) 0%, rgba(44, 152, 88, 0.14) 44%, transparent 72%),
-    radial-gradient(ellipse 64% 52% at 22% 92%, rgba(28, 150, 126, 0.26) 0%, transparent 66%),
-    radial-gradient(ellipse 58% 50% at 88% 82%, rgba(62, 136, 232, 0.28) 0%, transparent 64%),
-    linear-gradient(142deg, #0b1220 0%, #0a0f18 40%, #0c1513 72%, #080c14 100%);
-  --wp-orb-1: radial-gradient(circle, rgba(164, 248, 56, 0.34) 0%, rgba(46, 188, 98, 0.16) 46%, transparent 72%);
-  --wp-orb-2: radial-gradient(circle, rgba(54, 138, 250, 0.36) 0%, rgba(34, 92, 198, 0.16) 48%, transparent 72%);
-  --wp-orb-3: radial-gradient(circle, rgba(38, 196, 162, 0.3) 0%, rgba(124, 224, 56, 0.14) 50%, transparent 74%);
-  --wp-grid-line: rgba(255, 255, 255, 0.058);
-  --wp-grid-dot: rgba(255, 255, 255, 0.15);
-  --wp-arc-color: rgba(186, 232, 196, 0.85);
-  --grain-opacity: 0.11;
+    radial-gradient(ellipse 72% 58% at 86% 10%, rgba(146, 224, 52, 0.14) 0%, rgba(44, 128, 76, 0.065) 42%, transparent 72%),
+    radial-gradient(ellipse 68% 56% at 14% 90%, rgba(46, 98, 174, 0.16) 0%, rgba(24, 54, 102, 0.065) 46%, transparent 74%),
+    linear-gradient(150deg, #0b1119 0%, #090d13 48%, #0a100e 100%);
+  --wp-sweep-1: radial-gradient(ellipse 60% 52% at 50% 50%, rgba(164, 240, 62, 0.16) 0%, rgba(50, 146, 88, 0.08) 46%, transparent 72%);
+  --wp-sweep-2: radial-gradient(ellipse 62% 54% at 50% 50%, rgba(56, 122, 214, 0.17) 0%, rgba(30, 72, 142, 0.075) 48%, transparent 74%);
+  --wp-contour-color: rgba(196, 232, 184, 0.85);
+  --grain-opacity: 0.052;
   --grain-blend: soft-light;
 
-  /* Modern macOS Translucent Frosted Glass Chrome (Shows Wallpaper Through) */
-  --glass-chrome: linear-gradient(180deg, rgba(16, 22, 34, 0.54) 0%, rgba(11, 16, 25, 0.62) 100%);
-  --glass-sidebar: linear-gradient(168deg, rgba(15, 21, 32, 0.54) 0%, rgba(10, 14, 22, 0.64) 100%);
-  --glass-panel: linear-gradient(160deg, rgba(20, 27, 40, 0.68) 0%, rgba(13, 18, 28, 0.76) 100%);
-  --glass-popover: rgba(18, 25, 38, 0.64);
-  --glass-blur: blur(24px) saturate(180%);
-  --card-blur: blur(18px) saturate(165%);
-  --scrim: rgba(4, 7, 14, 0.58);
+  /* Modern macOS Translucent Frosted Glass Chrome (Natural Depth & High Legibility) */
+  --glass-chrome: linear-gradient(180deg, rgba(15, 20, 30, 0.64) 0%, rgba(10, 14, 22, 0.72) 100%);
+  --glass-sidebar: linear-gradient(168deg, rgba(14, 19, 29, 0.66) 0%, rgba(10, 13, 20, 0.76) 100%);
+  --glass-panel: linear-gradient(160deg, rgba(19, 25, 36, 0.76) 0%, rgba(12, 17, 26, 0.84) 100%);
+  --glass-popover: rgba(17, 23, 34, 0.76);
+  --glass-blur: blur(28px) saturate(165%);
+  --card-blur: blur(18px) saturate(150%);
+  --scrim: rgba(4, 7, 14, 0.6);
 
   /* Refined Translucent Satin Neumorphic Surface Ramp */
   --bg-elevated: #101622;
@@ -162,28 +157,23 @@
 [data-theme="light"] {
   color-scheme: light;
 
-  --bg: #e7eef8;
+  --bg: #edf1f6;
   --bg-atmosphere:
-    radial-gradient(ellipse 68% 58% at 14% 14%, rgba(92, 152, 242, 0.36) 0%, rgba(132, 180, 248, 0.14) 48%, transparent 74%),
-    radial-gradient(ellipse 64% 52% at 86% 12%, rgba(152, 228, 42, 0.34) 0%, rgba(114, 202, 74, 0.15) 45%, transparent 72%),
-    radial-gradient(ellipse 66% 52% at 20% 92%, rgba(68, 192, 166, 0.28) 0%, transparent 66%),
-    radial-gradient(ellipse 58% 50% at 88% 84%, rgba(98, 160, 242, 0.3) 0%, transparent 64%),
-    linear-gradient(142deg, #e5eef9 0%, #eef2f7 40%, #e9f3e7 72%, #e2eaf6 100%);
-  --wp-orb-1: radial-gradient(circle, rgba(148, 226, 38, 0.42) 0%, rgba(86, 198, 108, 0.18) 46%, transparent 72%);
-  --wp-orb-2: radial-gradient(circle, rgba(84, 150, 248, 0.4) 0%, rgba(112, 172, 250, 0.16) 48%, transparent 72%);
-  --wp-orb-3: radial-gradient(circle, rgba(64, 198, 164, 0.36) 0%, rgba(148, 224, 56, 0.16) 50%, transparent 74%);
-  --wp-grid-line: rgba(15, 23, 42, 0.068);
-  --wp-grid-dot: rgba(15, 23, 42, 0.14);
-  --wp-arc-color: rgba(34, 72, 54, 0.65);
-  --grain-opacity: 0.08;
+    radial-gradient(ellipse 70% 56% at 86% 10%, rgba(132, 206, 38, 0.17) 0%, rgba(92, 176, 68, 0.07) 44%, transparent 72%),
+    radial-gradient(ellipse 68% 56% at 14% 90%, rgba(86, 146, 224, 0.16) 0%, rgba(118, 168, 236, 0.065) 48%, transparent 74%),
+    linear-gradient(150deg, #e9eff7 0%, #f3f6fa 48%, #ebf2ea 100%);
+  --wp-sweep-1: radial-gradient(ellipse 60% 52% at 50% 50%, rgba(142, 216, 44, 0.18) 0%, rgba(88, 178, 86, 0.08) 46%, transparent 72%);
+  --wp-sweep-2: radial-gradient(ellipse 62% 54% at 50% 50%, rgba(92, 152, 236, 0.18) 0%, rgba(118, 170, 240, 0.07) 48%, transparent 74%);
+  --wp-contour-color: rgba(38, 72, 54, 0.45);
+  --grain-opacity: 0.038;
   --grain-blend: multiply;
 
-  --glass-chrome: linear-gradient(180deg, rgba(255, 255, 255, 0.56) 0%, rgba(244, 248, 255, 0.48) 100%);
-  --glass-sidebar: linear-gradient(168deg, rgba(255, 255, 255, 0.56) 0%, rgba(240, 246, 253, 0.5) 100%);
-  --glass-panel: linear-gradient(160deg, rgba(255, 255, 255, 0.72) 0%, rgba(244, 248, 254, 0.66) 100%);
-  --glass-popover: rgba(255, 255, 255, 0.66);
-  --glass-blur: blur(24px) saturate(195%);
-  --card-blur: blur(18px) saturate(180%);
+  --glass-chrome: linear-gradient(180deg, rgba(255, 255, 255, 0.68) 0%, rgba(246, 249, 254, 0.6) 100%);
+  --glass-sidebar: linear-gradient(168deg, rgba(255, 255, 255, 0.68) 0%, rgba(242, 247, 253, 0.62) 100%);
+  --glass-panel: linear-gradient(160deg, rgba(255, 255, 255, 0.8) 0%, rgba(245, 249, 254, 0.74) 100%);
+  --glass-popover: rgba(255, 255, 255, 0.78);
+  --glass-blur: blur(28px) saturate(175%);
+  --card-blur: blur(18px) saturate(160%);
   --scrim: rgba(15, 23, 42, 0.28);
 
   --bg-elevated: #eef3fa;
@@ -314,8 +304,8 @@ body {
 }
 
 /* =========================================================
-   Full-Viewport Living Atmospheric Wallpaper
-   (Multi-Layer Gradients + Blurred Ambient Orbs + Geometric Grid/Arcs + Visible Film Grain)
+   Cohesive macOS Studio Wallpaper
+   (Harmonious Diagonal Studio Lighting + Restrained Silk Contours + Subtle Photographic Grain)
    ========================================================= */
 .gaeo-wallpaper {
   position: fixed;
@@ -326,78 +316,50 @@ body {
   background: var(--bg-atmosphere);
 }
 
-.wp-orb {
+.wp-sweep {
   position: absolute;
   border-radius: 50%;
   pointer-events: none;
   will-change: transform;
 }
 
-.wp-orb-1 {
-  width: min(640px, 95vw);
-  height: min(640px, 95vw);
-  top: -16%;
-  right: -12%;
-  background: var(--wp-orb-1);
-  filter: blur(74px);
-  animation: wpOrbDriftA 22s ease-in-out infinite alternate;
+.wp-sweep-primary {
+  width: min(860px, 118vw);
+  height: min(640px, 90vw);
+  top: -22%;
+  right: -18%;
+  background: var(--wp-sweep-1);
+  filter: blur(104px);
+  animation: wpSweepA 34s ease-in-out infinite alternate;
 }
 
-.wp-orb-2 {
-  width: min(680px, 105vw);
-  height: min(680px, 105vw);
-  top: 18%;
-  left: -18%;
-  background: var(--wp-orb-2);
-  filter: blur(82px);
-  animation: wpOrbDriftB 26s ease-in-out infinite alternate;
+.wp-sweep-secondary {
+  width: min(880px, 120vw);
+  height: min(660px, 92vw);
+  bottom: -24%;
+  left: -20%;
+  background: var(--wp-sweep-2);
+  filter: blur(114px);
+  animation: wpSweepB 40s ease-in-out infinite alternate;
 }
 
-.wp-orb-3 {
-  width: min(580px, 92vw);
-  height: min(580px, 92vw);
-  bottom: -18%;
-  right: 6%;
-  background: var(--wp-orb-3);
-  filter: blur(78px);
-  animation: wpOrbDriftC 24s ease-in-out infinite alternate;
-}
-
-@keyframes wpOrbDriftA {
+@keyframes wpSweepA {
   from { transform: translate3d(0, 0, 0) scale(1); }
-  to { transform: translate3d(-28px, 24px, 0) scale(1.06); }
+  to { transform: translate3d(-20px, 16px, 0) scale(1.04); }
 }
 
-@keyframes wpOrbDriftB {
+@keyframes wpSweepB {
   from { transform: translate3d(0, 0, 0) scale(1); }
-  to { transform: translate3d(32px, -22px, 0) scale(1.05); }
+  to { transform: translate3d(22px, -16px, 0) scale(1.04); }
 }
 
-@keyframes wpOrbDriftC {
-  from { transform: translate3d(0, 0, 0) scale(1); }
-  to { transform: translate3d(-24px, -28px, 0) scale(1.07); }
-}
-
-.wp-grid {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(to right, var(--wp-grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--wp-grid-line) 1px, transparent 1px),
-    radial-gradient(circle, var(--wp-grid-dot) 1.15px, transparent 1.15px);
-  background-size: 56px 56px, 56px 56px, 28px 28px;
-  background-position: -1px -1px, -1px -1px, 0 0;
-  mask-image: radial-gradient(ellipse 88% 82% at 50% 48%, rgba(0, 0, 0, 0.92) 32%, rgba(0, 0, 0, 0.42) 100%);
-  -webkit-mask-image: radial-gradient(ellipse 88% 82% at 50% 48%, rgba(0, 0, 0, 0.92) 32%, rgba(0, 0, 0, 0.42) 100%);
-}
-
-.wp-arcs {
+.wp-contours {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  color: var(--wp-arc-color);
-  opacity: 0.72;
+  color: var(--wp-contour-color);
+  opacity: 0.78;
 }
 
 .wp-grain {
@@ -405,7 +367,7 @@ body {
   inset: 0;
   opacity: var(--grain-opacity);
   mix-blend-mode: var(--grain-blend);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.86' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)' opacity='1'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)' opacity='1'/%3E%3C/svg%3E");
   background-repeat: repeat;
 }
 
@@ -1750,7 +1712,8 @@ a,
 
 /* Concave Segmented Track + Tactile Sliding Raised Thumb */
 .mode-switch,
-.theme-switch {
+.theme-switch,
+.effort-switch {
   position: relative;
   display: inline-flex;
   background: var(--surface-well);
@@ -1763,7 +1726,8 @@ a,
   align-items: stretch;
 }
 
-.theme-switch {
+.theme-switch,
+.effort-switch {
   width: 100%;
 }
 
@@ -1789,7 +1753,8 @@ a,
 }
 
 .mode-btn,
-.theme-opt-btn {
+.theme-opt-btn,
+.effort-opt-btn {
   position: relative;
   z-index: 1;
   display: inline-flex;
@@ -1809,24 +1774,35 @@ a,
   transition: color var(--dur-ui) var(--ease-out), transform var(--dur-press) var(--ease-out);
 }
 
-.theme-opt-btn {
+.theme-opt-btn,
+.effort-opt-btn {
   flex: 1;
+  padding: 6px 8px;
+  font-size: 12.5px;
+  white-space: nowrap;
 }
 
 .mode-btn:active,
-.theme-opt-btn:active {
+.theme-opt-btn:active,
+.effort-opt-btn:active {
   transform: scale(0.96);
 }
 
 .mode-btn.active,
-.theme-opt-btn.active {
+.theme-opt-btn.active,
+.effort-opt-btn.active {
   color: var(--text);
 }
 
 .mode-switch:not(.has-seg-slider) .mode-btn.active,
-.theme-switch:not(.has-seg-slider) .theme-opt-btn.active {
+.theme-switch:not(.has-seg-slider) .theme-opt-btn.active,
+.effort-switch:not(.has-seg-slider) .effort-opt-btn.active {
   background: var(--surface-2);
   box-shadow: var(--neu-raised-sm);
+}
+
+.effort-opt-btn.active {
+  color: var(--accent-text);
 }
 
 .mode-btn.active svg,
@@ -1851,7 +1827,29 @@ a,
 
 .control-pill.flex-pill {
   flex: 1;
-  max-width: 280px;
+  max-width: 260px;
+}
+
+.control-pill.effort-pill {
+  flex: 0 0 auto;
+  gap: 6px;
+  padding: 6px 11px;
+  min-width: 84px;
+  color: var(--accent-text);
+}
+
+.effort-pill svg {
+  flex-shrink: 0;
+  opacity: 0.9;
+}
+
+.effort-select {
+  width: auto;
+  min-width: 44px;
+  padding-right: 18px;
+  font-size: 12.5px;
+  font-weight: 620;
+  color: var(--text);
 }
 
 .pill-select {
@@ -4035,6 +4033,117 @@ body.auth-locked .gaeo-toast {
   background: var(--danger);
 }
 
+.quota-bar-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quota-bar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.quota-sync-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-well);
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 0;
+  transition: color var(--dur-ui) var(--ease-out), border-color var(--dur-ui) var(--ease-out), transform var(--dur-press) var(--ease-out);
+}
+
+.quota-sync-btn:active {
+  transform: scale(0.92);
+}
+
+.quota-sync-btn.spinning svg {
+  animation: spin 0.72s linear infinite;
+}
+
+.quota-bar-pct.warn {
+  color: var(--amber-text);
+}
+
+.quota-bar-pct.low {
+  color: var(--danger);
+}
+
+.quota-bar-fill.muted-bar {
+  background: var(--border-strong);
+  opacity: 0.45;
+}
+
+/* Models Guide Live Antigravity Quota & Thinking Effort Bar */
+.models-live-banner,
+.models-effort-bar {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--neu-raised-sm);
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.models-live-head,
+.models-effort-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.models-live-title {
+  font-size: 12.5px;
+  font-weight: 680;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.models-live-sub,
+.models-effort-hint {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.models-live-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.models-live-card {
+  padding: 11px 13px;
+  border-radius: 13px;
+  background: var(--surface-well);
+  border: 1px solid var(--border);
+  box-shadow: var(--neu-inset-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.models-live-group {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--text-secondary);
+  margin-bottom: 2px;
+}
+
 .model-card-quota {
   display: flex;
   flex-direction: column;
@@ -4486,21 +4595,32 @@ body.auth-locked .gaeo-toast {
   .composer-model-group {
     flex: 1 1 100%;
     width: 100%;
+    gap: 6px;
   }
 
   .composer-model-group .control-pill.flex-pill {
-    flex: 1;
+    flex: 1 1 0;
+    min-width: 110px;
     max-width: none;
     min-height: 42px;
     height: 42px;
+    padding: 6px 11px;
+  }
+
+  .composer-model-group .control-pill.effort-pill {
+    flex: 0 0 auto;
+    min-height: 42px;
+    height: 42px;
+    min-width: 78px;
+    padding: 6px 9px;
   }
 
   .models-guide-btn,
   .attach-btn,
   .send-btn,
   .stop-btn {
-    width: 42px;
-    height: 42px;
+    width: 40px;
+    height: 40px;
   }
 
   .settings-tab {
@@ -4647,7 +4767,7 @@ body.auth-locked .gaeo-toast {
    ========================================================= */
 @media (prefers-reduced-motion: reduce) {
 
-  .wp-orb,
+  .wp-sweep,
   .boot-mark,
   .boot-eye,
   .boot-bar-fill,
@@ -4673,6 +4793,31 @@ body.auth-locked .gaeo-toast {
 
   .modal-card {
     transform: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  [data-theme="dark"] {
+    --glass-chrome: #0f141e;
+    --glass-sidebar: #0d121b;
+    --glass-panel: #131924;
+    --glass-popover: #151c28;
+    --ai-bubble: #141b27;
+    --user-bubble: #1d2f16;
+    --glass-blur: none;
+    --card-blur: none;
+  }
+
+  [data-theme="light"] {
+    --glass-chrome: #f6f8fb;
+    --glass-sidebar: #f2f5fa;
+    --glass-panel: #ffffff;
+    --glass-popover: #ffffff;
+    --ai-bubble: #ffffff;
+    --user-bubble: #e6f4ce;
+    --glass-blur: none;
+    --card-blur: none;
   }
 }
 

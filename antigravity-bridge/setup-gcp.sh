@@ -5,6 +5,7 @@ set -euo pipefail
 APP_DIR="$HOME/gaeo-antigravity-bridge"
 mkdir -p "$APP_DIR"
 cp -f "$(dirname "$0")/antigravity_bridge.py" "$APP_DIR/"
+cp -f "$(dirname "$0")/antigravity_bridge.mjs" "$APP_DIR/"
 cp -f "$(dirname "$0")/requirements.txt" "$APP_DIR/"
 
 echo "[1/5] Installing Python venv & curl..."

@@ -24,24 +24,38 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
-  <link rel="stylesheet" href="styles.css?v=57" />
-  <link rel="stylesheet" href="artifacts.css?v=57" />
+  <link rel="stylesheet" href="styles.css?v=58" />
+  <link rel="stylesheet" href="artifacts.css?v=58" />
 </head>
 
 <body class="auth-locked">
-  <!-- Full-Viewport Atmospheric Wallpaper (Layered Gradients, Ambient Orbs, Geometric Mesh & Film Grain) -->
+  <!-- Cohesive macOS Studio Wallpaper (Harmonious Diagonal Lighting, Restrained Silk Contours & Fine Grain) -->
   <div class="gaeo-wallpaper" aria-hidden="true">
-    <div class="wp-orb wp-orb-1"></div>
-    <div class="wp-orb wp-orb-2"></div>
-    <div class="wp-orb wp-orb-3"></div>
-    <div class="wp-grid"></div>
-    <svg class="wp-arcs" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" fill="none">
-      <circle cx="1160" cy="140" r="340" stroke="currentColor" stroke-width="1" opacity="0.24" />
-      <circle cx="1160" cy="140" r="520" stroke="currentColor" stroke-width="0.9" stroke-dasharray="6 10" opacity="0.17" />
-      <circle cx="220" cy="760" r="300" stroke="currentColor" stroke-width="1" opacity="0.2" />
-      <circle cx="220" cy="760" r="480" stroke="currentColor" stroke-width="0.9" opacity="0.14" />
-      <path d="M-80 620 C 320 440, 680 760, 1520 340" stroke="currentColor" stroke-width="1.1" opacity="0.18" />
-      <path d="M-60 280 C 420 420, 880 120, 1520 560" stroke="currentColor" stroke-width="0.9" opacity="0.13" />
+    <div class="wp-sweep wp-sweep-primary"></div>
+    <div class="wp-sweep wp-sweep-secondary"></div>
+    <svg class="wp-contours" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" fill="none">
+      <defs>
+        <linearGradient id="wpRibbonStrokeA" x1="0%" y1="100%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="currentColor" stop-opacity="0" />
+          <stop offset="28%" stop-color="currentColor" stop-opacity="0.22" />
+          <stop offset="68%" stop-color="currentColor" stop-opacity="0.14" />
+          <stop offset="100%" stop-color="currentColor" stop-opacity="0" />
+        </linearGradient>
+        <linearGradient id="wpRibbonStrokeB" x1="10%" y1="90%" x2="95%" y2="10%">
+          <stop offset="0%" stop-color="currentColor" stop-opacity="0" />
+          <stop offset="36%" stop-color="currentColor" stop-opacity="0.14" />
+          <stop offset="76%" stop-color="currentColor" stop-opacity="0.09" />
+          <stop offset="100%" stop-color="currentColor" stop-opacity="0" />
+        </linearGradient>
+        <linearGradient id="wpRibbonFill" x1="0%" y1="100%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="currentColor" stop-opacity="0" />
+          <stop offset="50%" stop-color="currentColor" stop-opacity="0.032" />
+          <stop offset="100%" stop-color="currentColor" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+      <path d="M-120 790 C 260 660, 560 460, 940 310 C 1180 215, 1340 120, 1560 30 L 1560 220 C 1320 300, 1120 390, 880 490 C 520 640, 220 820, -120 930 Z" fill="url(#wpRibbonFill)" />
+      <path d="M-120 790 C 260 660, 560 460, 940 310 C 1180 215, 1340 120, 1560 30" stroke="url(#wpRibbonStrokeA)" stroke-width="1.15" />
+      <path d="M-90 865 C 300 725, 620 520, 1000 365 C 1220 275, 1370 185, 1560 105" stroke="url(#wpRibbonStrokeB)" stroke-width="0.9" />
     </svg>
     <div class="wp-grain"></div>
   </div>
@@ -656,7 +670,7 @@
     </div>
   </div>
 
-  <script type="module" src="artifacts.js?v=57"></script>
+  <script type="module" src="artifacts.js?v=58"></script>
   <script>
     // Failsafe: if a stale cached module ever fails to boot, auto-clear SW cache and reload once
     setTimeout(function () {

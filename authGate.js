@@ -3,10 +3,15 @@
 // 2. Supports an optional salted PBKDF2-SHA256 local App Passcode + instant Lock button
 // 3. Keeps the entire UI hidden until verified so unauthorized visitors see nothing
 
-import { dismissBootVeil } from './uiMotion.js?v=54';
+import { dismissBootVeil } from './uiMotion.js?v=60';
 
+export const GAEO_GATEWAY_URL = 'https://gaeo-gateway.ricksmer-gaeo.workers.dev';
 const OWNER_LOGIN = 'ricksmer';
 const TOKEN_KEY = 'devconsole_gh_token';
+const GW_SESSION_KEY = 'devconsole_gw_session';
+const BRIDGE_TOKEN_KEY = 'devconsole_ag_bridge_token';
+const BRIDGE_URL_KEY = 'devconsole_ag_bridge_url';
+const PREVIEW_URLS_KEY = 'devconsole_preview_urls';
 const VERIFIED_HASH_KEY = 'devconsole_owner_verified_hash';
 const PASSCODE_META_KEY = 'devconsole_owner_passcode_v1';
 const SESSION_UNLOCK_KEY = 'gaeo_session_unlocked_v1';
@@ -140,11 +145,49 @@ export async function verifyOwnerGitHubToken(token) {
   }
 }
 
+export async function unlockViaGatewayPassword(password) {
+  const clean = String(password || '').trim();
+  if (!clean) return { ok: false, error: 'Enter your GAEO password.' };
+  if (!navigator.onLine) {
+    return { ok: false, error: 'Connect to the internet once to unlock GAEO.' };
+  }
+  try {
+    const res = await fetch(`${GAEO_GATEWAY_URL}/v1/unlock`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: clean })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.ok) {
+      return { ok: false, error: data?.error || (res.status === 403 ? 'Incorrect GAEO password.' : `Unlock failed (${res.status}).`) };
+    }
+    if (data.sessionToken) localStorage.setItem(GW_SESSION_KEY, data.sessionToken);
+    if (data.ghToken) {
+      localStorage.setItem(TOKEN_KEY, data.ghToken);
+      const tokenHash = await sha256Hex(`${OWNER_LOGIN}:${data.ghToken}`);
+      localStorage.setItem(VERIFIED_HASH_KEY, tokenHash);
+    }
+    if (data.bridgeToken) localStorage.setItem(BRIDGE_TOKEN_KEY, data.bridgeToken);
+    if (data.previewUrls && typeof data.previewUrls === 'object') {
+      try {
+        const existing = JSON.parse(localStorage.getItem(PREVIEW_URLS_KEY) || '{}');
+        const merged = { ...existing, ...data.previewUrls };
+        localStorage.setItem(PREVIEW_URLS_KEY, JSON.stringify(merged));
+      } catch {
+        localStorage.setItem(PREVIEW_URLS_KEY, JSON.stringify(data.previewUrls));
+      }
+    }
+    return { ok: true, owner: data.owner || OWNER_LOGIN, hasCloudAi: !!data.hasCloudAi, data };
+  } catch {
+    return { ok: false, error: 'Could not reach GAEO private gateway. Check your connection.' };
+  }
+}
+
 export function lockSessionNow() {
   sessionStorage.removeItem(SESSION_UNLOCK_KEY);
   document.body.classList.add('auth-locked');
   ensureGateOverlay();
-  renderGateStep(hasAppPasscode() ? 'passcode' : 'token');
+  renderGateStep(hasAppPasscode() ? 'passcode' : 'password');
 }
 
 export function signOutAndWipeLocal() {
@@ -237,15 +280,55 @@ function renderGateStep(mode, message = '') {
     return;
   }
 
-  // Default: GitHub Owner Token verification
+  if (mode === 'password') {
+    gate.innerHTML = `
+      <form id="authGatewayForm" class="auth-card">
+        <div class="auth-logo">${ROBOT_LOGO_SVG}</div>
+        <h1 class="auth-title">GAEO Private Access</h1>
+        <p class="auth-sub">Enter your private password to unlock <strong>@Ricksmer</strong> &amp; all connected AI models.</p>
+        <input id="authGatewayInput" type="password" autocomplete="current-password" class="auth-input" placeholder="GAEO password" required />
+        <div id="authErr" class="auth-err">${message}</div>
+        <button id="authSubmitBtn" type="submit" class="auth-btn">Unlock GAEO</button>
+        <button id="authSwitchTokenBtn" type="button" class="auth-link-btn">Use GitHub Token instead</button>
+      </form>
+    `;
+    const form = gate.querySelector('#authGatewayForm');
+    const inp = gate.querySelector('#authGatewayInput');
+    const errEl = gate.querySelector('#authErr');
+    const btn = gate.querySelector('#authSubmitBtn');
+    inp?.focus();
+
+    form?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errEl.textContent = '';
+      btn.disabled = true;
+      btn.textContent = 'Unlocking...';
+      const res = await unlockViaGatewayPassword(inp.value);
+      if (res.ok) {
+        unlockUi();
+        window.location.reload();
+      } else {
+        errEl.textContent = res.error;
+        btn.disabled = false;
+        btn.textContent = 'Unlock GAEO';
+        inp.value = '';
+        inp.focus();
+      }
+    });
+    gate.querySelector('#authSwitchTokenBtn')?.addEventListener('click', () => renderGateStep('token'));
+    return;
+  }
+
+  // Fallback: Manual GitHub Owner Token verification
   gate.innerHTML = `
     <form id="authTokenForm" class="auth-card">
       <div class="auth-logo">${ROBOT_LOGO_SVG}</div>
       <h1 class="auth-title">GAEO Private Access</h1>
-      <p class="auth-sub">Restricted exclusively to <strong>@Ricksmer</strong>. Sign in with your GitHub token to continue.</p>
+      <p class="auth-sub">Restricted exclusively to <strong>@Ricksmer</strong>. Sign in with your GitHub token or private password.</p>
       <input id="authTokenInput" type="password" autocomplete="off" class="auth-input" placeholder="ghp_... or github_pat_..." required />
       <div id="authErr" class="auth-err">${message}</div>
       <button id="authSubmitBtn" type="submit" class="auth-btn">Verify Owner</button>
+      <button id="authSwitchPassBtn" type="button" class="auth-link-btn">Unlock with GAEO Password instead</button>
     </form>
   `;
   const form = gate.querySelector('#authTokenForm');
@@ -270,6 +353,7 @@ function renderGateStep(mode, message = '') {
       inp.focus();
     }
   });
+  gate.querySelector('#authSwitchPassBtn')?.addEventListener('click', () => renderGateStep('password'));
 }
 
 export async function enforceOwnerGate(options = {}) {
@@ -280,7 +364,7 @@ export async function enforceOwnerGate(options = {}) {
 
   if (!existingToken) {
     document.body.classList.add('auth-locked');
-    renderGateStep('token');
+    renderGateStep('password');
     return false;
   }
 
@@ -298,7 +382,7 @@ export async function enforceOwnerGate(options = {}) {
         localStorage.removeItem(TOKEN_KEY);
         localStorage.removeItem(VERIFIED_HASH_KEY);
         document.body.classList.add('auth-locked');
-        renderGateStep('token', res.error);
+        renderGateStep('password', res.error);
       }
     });
     return false;
@@ -314,7 +398,7 @@ export async function enforceOwnerGate(options = {}) {
           localStorage.removeItem(VERIFIED_HASH_KEY);
           sessionStorage.removeItem(SESSION_UNLOCK_KEY);
           document.body.classList.add('auth-locked');
-          renderGateStep('token', res.error);
+          renderGateStep('password', res.error);
         }
       });
     }
@@ -335,7 +419,7 @@ export async function enforceOwnerGate(options = {}) {
   } else {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(VERIFIED_HASH_KEY);
-    renderGateStep('token', res.error);
+    renderGateStep('password', res.error);
     return false;
   }
 }

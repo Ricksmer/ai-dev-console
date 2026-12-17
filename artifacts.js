@@ -5,16 +5,16 @@ import {
   decryptBinaryBytes,
   bytesToBase64,
   base64ToBytes
-} from './vaultCrypto.js?v=59';
+} from './vaultCrypto.js?v=60';
 import {
   ALLOWED_ARTIFACT_EXTS,
   fileExt,
   isAllowedArtifactFile,
   buildArtifactFromFile
-} from './mediaHelper.js?v=59';
-import { saveFileBlob, getFileBlob, deleteFileBlob, clearFileBlobs } from './fileStore.js?v=59';
-import { renderActualFile } from './fileViewer.js?v=59';
-import { enforceOwnerGate } from './authGate.js?v=59';
+} from './mediaHelper.js?v=60';
+import { saveFileBlob, getFileBlob, deleteFileBlob, clearFileBlobs } from './fileStore.js?v=60';
+import { renderActualFile } from './fileViewer.js?v=60';
+import { GAEO_GATEWAY_URL, enforceOwnerGate } from './authGate.js?v=60';
 import {
   openAnimatedModal,
   closeAnimatedModal,
@@ -22,10 +22,11 @@ import {
   attachAdaptivePanelGesture,
   initSegmentedControl,
   initThemeSystem
-} from './uiMotion.js?v=59';
+} from './uiMotion.js?v=60';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
+  gwSession: 'devconsole_gw_session',
   repos: 'devconsole_repos',
   activeRepo: 'devconsole_active_repo',
   syncRepo: 'devconsole_sync_repo',
@@ -2008,12 +2009,13 @@ async function runAutoConnect() {
   els.aiConnectLabel.textContent = 'Linking...';
 
   try {
-    if (navigator.onLine && state.fastKey) {
+    const gwSession = (localStorage.getItem(STORAGE_KEYS.gwSession) || '').trim();
+    if (navigator.onLine && (gwSession || state.fastKey)) {
       const added = await aiAutoLinkWithModel();
       showStatus(added > 0 ? `AI added ${added} connection(s) and organized folders.` : 'AI checked all artifacts — connections are up to date.');
     } else {
       const added = localSmartAutoLink();
-      showStatus(added > 0 ? `Smart offline scan added ${added} connection(s).` : 'No new keyword matches found. Add a Fast Chat API key in Settings for AI auto-linking.');
+      showStatus(added > 0 ? `Smart offline scan added ${added} connection(s).` : 'No new keyword matches found. Unlock GAEO Cloud AI to enable AI auto-linking.');
     }
     saveAll();
     renderAll();
@@ -2031,10 +2033,12 @@ async function runAutoConnect() {
 }
 
 function resolveFastEndpoint() {
+  const gwSession = (localStorage.getItem(STORAGE_KEYS.gwSession) || '').trim();
+  if (gwSession) return { provider: 'cloudflare', key: gwSession, err: null };
   const key = String(state.fastKey || '').trim().replace(/^["']|["']$/g, '');
-  if (!key) return { provider: state.fastProvider, key: '', err: 'No API key configured' };
+  if (!key) return { provider: state.fastProvider, key: '', err: 'No AI gateway session or API key configured' };
   if (/^(ghp_|github_pat_|gho_|ghu_)/i.test(key)) {
-    return { provider: state.fastProvider, key, err: 'Fast Key looks like a GitHub token — use a Groq (gsk_...) or Gemini (AIza...) key in Settings' };
+    return { provider: state.fastProvider, key, err: 'Fast Key looks like a GitHub token — unlock GAEO with your password or use a Groq/Gemini key' };
   }
   if (key.startsWith('AIza')) return { provider: 'gemini', key, err: null };
   if (key.startsWith('gsk_')) return { provider: 'groq', key, err: null };
@@ -2068,7 +2072,22 @@ Return ONLY valid JSON (no markdown fences) with this exact shape:
 Only include genuinely meaningful connections (max 16).`;
 
   let raw = '';
-  if (ep.provider === 'gemini') {
+  if (ep.provider === 'cloudflare') {
+    const res = await fetch(`${GAEO_GATEWAY_URL}/v1/ai/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ep.key}` },
+      body: JSON.stringify({
+        model: 'cf/qwen-3.8-27b',
+        effort: 'medium',
+        mode: 'ask',
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.2
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.ok === false) throw new Error(data?.error || `Cloud AI ${res.status}`);
+    raw = data.text || '';
+  } else if (ep.provider === 'gemini') {
     const body = JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }] });
     let geminiCandidates = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
     let lastStatus = 404;
@@ -3202,8 +3221,9 @@ function buildLocalOrgPlan() {
 }
 
 async function buildAiOrgPlan() {
+  const gwSession = (localStorage.getItem(STORAGE_KEYS.gwSession) || '').trim();
   const cleanKey = String(state.fastKey || '').trim().replace(/^["']|["']$/g, '');
-  if (!navigator.onLine || !cleanKey || /^(ghp_|github_pat_)/i.test(cleanKey)) return null;
+  if (!navigator.onLine || (!gwSession && (!cleanKey || /^(ghp_|github_pat_)/i.test(cleanKey)))) return null;
 
   const manifest = state.artifacts.map((a) => ({
     id: a.id,
@@ -3221,7 +3241,22 @@ Artifacts:
 ${JSON.stringify(manifest)}`;
 
   let rawText = '';
-  if (cleanKey.startsWith('AIza')) {
+  if (gwSession) {
+    const res = await fetch(`${GAEO_GATEWAY_URL}/v1/ai/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${gwSession}` },
+      body: JSON.stringify({
+        model: 'cf/qwen-3.8-27b',
+        effort: 'medium',
+        mode: 'ask',
+        temperature: 0.2,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => ({}));
+    rawText = data.text || '';
+  } else if (cleanKey.startsWith('AIza')) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(cleanKey)}`;
     const res = await fetch(url, {
       method: 'POST',

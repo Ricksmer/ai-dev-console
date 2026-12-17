@@ -2116,9 +2116,9 @@
     min-width: 204px;
     padding: 8px;
     border-radius: 20px;
-    background: var(--glass-popover);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
+    background: var(--popover-opaque);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     border: 1px solid var(--border-strong);
     box-shadow: var(--shadow-float);
     flex-direction: column;

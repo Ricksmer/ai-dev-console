@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport"
-    content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="theme-color" content="#0b0d12" />
   <meta name="color-scheme" content="dark light" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -24,12 +24,13 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
-  <link rel="stylesheet" href="styles.css?v=59" />
+  <link rel="stylesheet" href="styles.css?v=60" />
 </head>
 
 <body class="auth-locked">
-  <!-- Cohesive macOS Studio Wallpaper (Harmonious Diagonal Lighting, Restrained Silk Contours & Fine Grain) -->
+  <!-- Cohesive macOS Studio Wallpaper (Living Moving Gradient Flow, Diagonal Lighting, Silk Contours & Fine Grain) -->
   <div class="gaeo-wallpaper" aria-hidden="true">
+    <div class="wp-gradient-flow"></div>
     <div class="wp-sweep wp-sweep-primary"></div>
     <div class="wp-sweep wp-sweep-secondary"></div>
     <svg class="wp-contours" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" fill="none">
@@ -150,7 +151,7 @@
       </button>
 
       <div class="sidebar-workspace-nav" aria-label="Workspace pages">
-        <a href="./artifacts.html?v=59" class="sidebar-nav-tile" title="Open Artifacts Graph &amp; Files">
+        <a href="./artifacts.html?v=60" class="sidebar-nav-tile" title="Open Artifacts Graph &amp; Files">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
@@ -235,7 +236,7 @@
         </div>
         <div class="topbar-actions-wrap">
           <!-- Page Navigation (Always Direct — Never Mixed Into Chat/App Menu) -->
-          <a id="openArtifactsBtn" href="./artifacts.html?v=59" class="pill-btn topbar-icon-pill topbar-page-link"
+          <a id="openArtifactsBtn" href="./artifacts.html?v=60" class="pill-btn topbar-icon-pill topbar-page-link"
             title="Open Artifacts Graph &amp; Folders" aria-label="Open Artifacts">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -586,38 +587,63 @@
                 <rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect>
                 <rect x="9" y="9" width="6" height="6"></rect>
               </svg>
-              <select id="modelSelect" class="pill-select" aria-label="Select Agent model">
+              <select id="modelSelect" class="pill-select" aria-label="Select AI model">
+                <optgroup label="GAEO Cloud AI · Always On">
+                  <option value="cf/gemma-4-26b">Gemma 4 26B</option>
+                  <option value="cf/qwen-3.8-27b">Qwen 3.8 27B</option>
+                  <option value="cf/gpt-oss-120b">GPT-OSS 120B</option>
+                  <option value="cf/qwen-2.5-coder-32b">Qwen Coder 32B</option>
+                  <option value="cf/llama-3.3-70b">Llama 3.3 70B</option>
+                  <option value="cf/llama-4-scout">Llama 4 Scout</option>
+                </optgroup>
                 <optgroup label="Antigravity · Live Plan (Bridge)">
-                  <option value="agy/gemini-4-neon">Gemini 4 Neon (AGY)</option>
-                  <option value="agy/gemini-4-carbon">Gemini 4 Carbon (AGY)</option>
-                  <option value="agy/gemini-4-hydrogen">Gemini 4 Hydrogen (AGY)</option>
-                  <option value="agy/gemini-pro-orchestrator-neon">Orchestrator · Neon (AGY)</option>
-                  <option value="agy/gemini-pro-orchestrator">Orchestrator · Carbon (AGY)</option>
-                  <option value="agy/claude-opus-5-5">Claude Opus 5.5 (AGY)</option>
-                  <option value="agy/claude-sonnet-5-5">Claude Sonnet 5.5 (AGY)</option>
+                  <option value="agy/gemini-4-neon">Gemini 4 Neon</option>
+                  <option value="agy/gemini-4-carbon">Gemini 4 Carbon</option>
+                  <option value="agy/gemini-4-hydrogen">Gemini 4 Hydrogen</option>
+                  <option value="agy/gemini-pro-orchestrator-neon">Orchestrator Neon</option>
+                  <option value="agy/gemini-pro-orchestrator">Orchestrator Carbon</option>
+                  <option value="agy/claude-opus-5-5">Claude Opus 5.5</option>
+                  <option value="agy/claude-sonnet-5-5">Claude Sonnet 5.5</option>
                 </optgroup>
-                <optgroup label="Cloud Runner · Frontier (Repo Secret)">
+                <optgroup label="GitHub Actions · Cloud PR Runner">
+                  <option value="opencode/nemotron-3.5-super-vl-free">Nemotron 3.5 (CI)</option>
+                  <option value="opencode/flint-40b-free">Flint 40B (CI)</option>
+                  <option value="opencode/mimo-v2.6-flash-free">MiMo V2.6 (CI)</option>
+                  <option value="opencode/hy4-flash-free">HY4 Flash (CI)</option>
                   <option value="google/gemini-4-neon">Gemini 4 Neon (CI)</option>
-                  <option value="google/gemini-4-carbon">Gemini 4 Carbon (CI)</option>
-                  <option value="google/gemini-4-hydrogen">Gemini 4 Hydrogen (CI)</option>
-                  <option value="anthropic/claude-sonnet-4-6">Claude Sonnet 4.6</option>
-                  <option value="anthropic/claude-opus-4-6">Claude Opus 4.6</option>
-                  <option value="openai/gpt-5.3-codex">GPT-5.3 Codex</option>
+                  <option value="anthropic/claude-sonnet-4-6">Claude 4.6 (CI)</option>
+                  <option value="openai/gpt-5.3-codex">GPT-5.3 Codex (CI)</option>
                 </optgroup>
-                <optgroup label="Unlimited Cloud (No Key Needed)">
-                  <option value="opencode/nemotron-3.5-super-vl-free">Nemotron 3.5 Super</option>
-                  <option value="opencode/flint-40b-free">Flint 40B</option>
-                  <option value="opencode/mimo-v2.6-flash-free">MiMo V2.6 Flash</option>
-                  <option value="opencode/hy4-flash-free">HY4 Flash</option>
+                <optgroup label="Direct API Keys (Optional)">
+                  <option value="gemini-4-neon">Neon (API)</option>
+                  <option value="gemini-4-carbon">Carbon (API)</option>
+                  <option value="gemini-4-hydrogen">Hydrogen (API)</option>
+                  <option value="gemini-3.5-flash-lite">Flash-Lite (API)</option>
+                  <option value="groq">Llama 3.3 (Groq)</option>
+                  <option value="groq-qwen">Qwen 3 32B (Groq)</option>
+                  <option value="groq-gemma">Scout (Groq)</option>
+                </optgroup>
+                <optgroup label="Local PC (Ollama · Desktop)" data-local-only="1">
+                  <option value="ollama-gemma12" data-local-only="1">Gemma 4 12B (Local)</option>
+                  <option value="ollama-qwen7" data-local-only="1">Qwen 7B (Local)</option>
+                  <option value="ollama-gemma26" data-local-only="1">Gemma 4 26B (Local)</option>
                 </optgroup>
               </select>
             </div>
-            <div id="fastModelPill" class="control-pill flex-pill hidden">
+            <div id="fastModelPill" class="control-pill flex-pill hidden" aria-hidden="true">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
                 stroke-linecap="round" stroke-linejoin="round">
                 <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
               </svg>
-              <select id="fastModelSelect" class="pill-select" aria-label="Select Ask &amp; Plan model">
+              <select id="fastModelSelect" class="pill-select" aria-label="Secondary model selector">
+                <optgroup label="GAEO Cloud AI · Always On">
+                  <option value="cf/gemma-4-26b">Gemma 4 26B (Cloud)</option>
+                  <option value="cf/qwen-3.8-27b">Qwen 3.8 27B (Cloud)</option>
+                  <option value="cf/gpt-oss-120b">GPT-OSS 120B (Cloud)</option>
+                  <option value="cf/qwen-2.5-coder-32b">Qwen 2.5 Coder 32B</option>
+                  <option value="cf/llama-3.3-70b">Llama 3.3 70B Fast</option>
+                  <option value="cf/llama-4-scout">Llama 4 Scout 17B</option>
+                </optgroup>
                 <optgroup label="Antigravity · Live Plan (Bridge)">
                   <option value="agy/gemini-4-neon">Gemini 4 Neon (AGY)</option>
                   <option value="agy/gemini-4-carbon">Gemini 4 Carbon (AGY)</option>
@@ -627,20 +653,28 @@
                   <option value="agy/claude-opus-5-5">Claude Opus 5.5 (AGY)</option>
                   <option value="agy/claude-sonnet-5-5">Claude Sonnet 5.5 (AGY)</option>
                 </optgroup>
-                <optgroup label="Direct Gemini API">
+                <optgroup label="GitHub Actions · Cloud PR Runner">
+                  <option value="opencode/nemotron-3.5-super-vl-free">Nemotron 3.5 Super (CI)</option>
+                  <option value="opencode/flint-40b-free">Flint 40B (CI)</option>
+                  <option value="opencode/mimo-v2.6-flash-free">MiMo V2.6 Flash (CI)</option>
+                  <option value="opencode/hy4-flash-free">HY4 Flash (CI)</option>
+                  <option value="google/gemini-4-neon">Gemini 4 Neon (CI)</option>
+                  <option value="anthropic/claude-sonnet-4-6">Claude Sonnet 4.6 (CI)</option>
+                  <option value="openai/gpt-5.3-codex">GPT-5.3 Codex (CI)</option>
+                </optgroup>
+                <optgroup label="Direct API Keys (Optional)">
                   <option value="gemini-4-neon">Gemini 4 Neon (API)</option>
                   <option value="gemini-4-carbon">Gemini 4 Carbon (API)</option>
                   <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (API)</option>
                   <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite</option>
-                </optgroup>
-                <optgroup label="Groq · Fast">
                   <option value="groq">Groq · Llama 3.3 70B</option>
                   <option value="groq-qwen">Groq · Qwen 3 32B</option>
                   <option value="groq-gemma">Groq · Llama 4 Scout</option>
                 </optgroup>
-                <optgroup label="Local PC (Ollama · Unlimited)" data-local-only="1">
+                <optgroup label="Local PC (Ollama · Desktop)" data-local-only="1">
                   <option value="ollama-gemma12" data-local-only="1">Gemma 4 12B (Local)</option>
                   <option value="ollama-qwen7" data-local-only="1">Qwen 2.5 Coder 7B (Local)</option>
+                  <option value="ollama-gemma26" data-local-only="1">Gemma 4 26B (Local)</option>
                 </optgroup>
               </select>
             </div>
@@ -911,8 +945,16 @@
           </div>
 
           <div class="settings-group">
-            <label class="field-label" for="fastProviderSelect">Ask / Plan Engine</label>
+            <label class="field-label" for="fastProviderSelect">Default AI Model (All Modes)</label>
             <select id="fastProviderSelect" class="select-input">
+              <optgroup label="GAEO Cloud AI · Always On (No Key Needed)">
+                <option value="cf/gemma-4-26b">Gemma 4 26B (Cloud)</option>
+                <option value="cf/qwen-3.8-27b">Qwen 3.8 27B (Cloud)</option>
+                <option value="cf/gpt-oss-120b">GPT-OSS 120B (Cloud)</option>
+                <option value="cf/qwen-2.5-coder-32b">Qwen 2.5 Coder 32B (Cloud)</option>
+                <option value="cf/llama-3.3-70b">Llama 3.3 70B Fast (Cloud)</option>
+                <option value="cf/llama-4-scout">Llama 4 Scout 17B (Cloud)</option>
+              </optgroup>
               <optgroup label="Antigravity · Live Plan (Bridge)">
                 <option value="agy/gemini-4-neon">Gemini 4 Neon (Antigravity)</option>
                 <option value="agy/gemini-4-carbon">Gemini 4 Carbon (Antigravity)</option>
@@ -922,16 +964,23 @@
                 <option value="agy/claude-opus-5-5">Claude Opus 5.5 (Antigravity)</option>
                 <option value="agy/claude-sonnet-5-5">Claude Sonnet 5.5 (Antigravity)</option>
               </optgroup>
-              <optgroup label="Direct Gemini API">
+              <optgroup label="GitHub Actions · Cloud PR Runner">
+                <option value="opencode/nemotron-3.5-super-vl-free">Nemotron 3.5 Super (CI)</option>
+                <option value="opencode/flint-40b-free">Flint 40B (CI)</option>
+                <option value="opencode/mimo-v2.6-flash-free">MiMo V2.6 Flash (CI)</option>
+                <option value="opencode/hy4-flash-free">HY4 Flash (CI)</option>
+                <option value="google/gemini-4-neon">Gemini 4 Neon (CI)</option>
+                <option value="anthropic/claude-sonnet-4-6">Claude Sonnet 4.6 (CI)</option>
+                <option value="openai/gpt-5.3-codex">GPT-5.3 Codex (CI)</option>
+              </optgroup>
+              <optgroup label="Direct API Keys (Optional)">
                 <option value="gemini-4-neon">Gemini 4 Neon (API Key)</option>
                 <option value="gemini-4-carbon">Gemini 4 Carbon (API Key)</option>
                 <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (API Key)</option>
-                <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Fast · High Quota)</option>
-              </optgroup>
-              <optgroup label="Groq · Fast">
-                <option value="groq">Groq · Llama 3.3 70B (Ultra Fast)</option>
-                <option value="groq-qwen">Groq · Qwen 3 32B (Fast Coder)</option>
-                <option value="groq-gemma">Groq · Llama 4 Scout (Fast Vision)</option>
+                <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite</option>
+                <option value="groq">Groq · Llama 3.3 70B</option>
+                <option value="groq-qwen">Groq · Qwen 3 32B</option>
+                <option value="groq-gemma">Groq · Llama 4 Scout</option>
               </optgroup>
               <optgroup label="Local Ollama" data-local-only="1">
                 <option value="ollama-gemma12" data-local-only="1">Local Ollama · Gemma 4 12B</option>
@@ -1166,6 +1215,14 @@
           <h2 id="previewHeading">Desktop Preview</h2>
         </div>
         <div class="preview-head-actions">
+          <button id="previewRefreshBtn" type="button" class="icon-btn preview-refresh-btn" title="Refresh page"
+            aria-label="Refresh preview page">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+            </svg>
+          </button>
           <button id="previewModeDesktopBtn" type="button" class="icon-btn preview-mode-btn active" title="Desktop view"
             aria-label="Desktop view">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -1204,8 +1261,15 @@
       <div id="previewProjectTabs" class="preview-project-tabs"></div>
       <div class="preview-url-bar">
         <input id="previewUrlBarInput" type="url" class="text-input mono"
-          placeholder="Enter live preview URL (https://...pages.dev or onrender.com)" />
-        <button id="previewGoBtn" type="button" class="secondary-btn compact">Go &amp; Save</button>
+          placeholder="Enter live preview URL (https://...onrender.com or pages.dev)" />
+        <button id="previewGoBtn" type="button" class="icon-btn preview-go-icon-btn" title="Go &amp; Save URL"
+          aria-label="Go and save URL">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+            <polyline points="12 5 19 12 12 19"></polyline>
+          </svg>
+        </button>
       </div>
       <div id="previewStageWrap" class="preview-stage-wrap">
         <div id="previewScaleBox" class="preview-scale-box">
@@ -1249,7 +1313,7 @@
 
   <div id="gaeoToast" class="gaeo-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="app.js?v=59"></script>
+  <script type="module" src="app.js?v=60"></script>
   <script>
     setTimeout(function () {
       if (document.body.classList.contains('auth-locked') && !document.getElementById('ownerAuthGate')) {

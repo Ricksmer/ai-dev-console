@@ -1,7 +1,7 @@
-import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js?v=59';
-import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=59';
-import { saveFileBlob } from './fileStore.js?v=59';
-import { initGaeoBuddy } from './gaeoBuddy.js?v=59';
+import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js?v=60';
+import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=60';
+import { saveFileBlob } from './fileStore.js?v=60';
+import { initGaeoBuddy } from './gaeoBuddy.js?v=60';
 import {
   extractToolCalls,
   stripToolProtocol,
@@ -9,14 +9,16 @@ import {
   describeToolActivity,
   executeGaeoTool,
   tryDetectDirectWorkspaceIntent
-} from './gaeoTools.js?v=59';
+} from './gaeoTools.js?v=60';
 import {
+  GAEO_GATEWAY_URL,
+  unlockViaGatewayPassword,
   enforceOwnerGate,
   verifyOwnerGitHubToken,
   hasAppPasscode,
   setAppPasscode,
   lockSessionNow
-} from './authGate.js?v=59';
+} from './authGate.js?v=60';
 import {
   openAnimatedModal,
   closeAnimatedModal,
@@ -26,10 +28,11 @@ import {
   initSegmentedControl,
   syncAnimatedCollapse,
   initThemeSystem
-} from './uiMotion.js?v=59';
+} from './uiMotion.js?v=60';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
+  gwSession: 'devconsole_gw_session',
   repos: 'devconsole_repos',
   activeRepo: 'devconsole_active_repo',
   activeContact: 'devconsole_active_contact',
@@ -57,7 +60,7 @@ const DEFAULT_REPOS = [
   'Ricksmer/ai-dev-console'
 ];
 const DEFAULT_PREVIEW_URLS = {
-  'Ricksmer/Klaro-Cabatingan-Ricksmer-G1': 'https://klaro-preview.pages.dev',
+  'Ricksmer/Klaro-Cabatingan-Ricksmer-G1': 'https://klaro-u2ud.onrender.com/',
   'Ricksmer/gitutor-agent': 'https://gitutor.onrender.com',
   'Ricksmer/ai-dev-console': 'https://ricksmer.github.io/ai-dev-console/'
 };
@@ -73,6 +76,12 @@ function isSelfDevMode() {
 }
 
 const MODEL_LABELS = {
+  'cf/gemma-4-26b': 'Gemma 4 26B (Cloud)',
+  'cf/qwen-3.8-27b': 'Qwen 3.8 27B (Cloud)',
+  'cf/gpt-oss-120b': 'GPT-OSS 120B (Cloud)',
+  'cf/qwen-2.5-coder-32b': 'Qwen 2.5 Coder 32B',
+  'cf/llama-3.3-70b': 'Llama 3.3 70B Fast',
+  'cf/llama-4-scout': 'Llama 4 Scout 17B',
   'agy/gemini-4-neon': 'Gemini 4 Neon (AGY)',
   'agy/gemini-4-carbon': 'Gemini 4 Carbon (AGY)',
   'agy/gemini-4-hydrogen': 'Gemini 4 Hydrogen (AGY)',
@@ -121,7 +130,7 @@ const MODEL_LABELS = {
   'ollama/gemma4:26b': 'Gemma 4 26B (Local)'
 };
 
-const MODEL_EFFORT_SPECS = {
+const NATIVE_EFFORT_CAPS = {
   'gemini-4-neon': ['low', 'medium', 'high', 'xhigh'],
   'gemini-4-hydrogen': ['low', 'medium', 'high', 'xhigh'],
   'gemini-4-carbon': ['low', 'medium', 'high'],
@@ -135,28 +144,46 @@ const MODEL_EFFORT_SPECS = {
 function stripModelPrefix(modelId) {
   return String(modelId || '')
     .trim()
-    .replace(/^(agy|antigravity|google|anthropic|gemini)\//i, '')
+    .replace(/^(agy|antigravity|google|anthropic|gemini|cf|openai)\//i, '')
     .replace(/-(low|medium|high|xhigh)$/i, '')
     .toLowerCase();
 }
 
-function getSupportedEffortsForModel(modelId) {
-  if (!modelId) return [];
-  const norm = modelId === 'antigravity-pro' ? 'agy/gemini-4-neon' : modelId;
-  if (/^(groq|ollama|opencode\/|offline\/)/i.test(norm)) return [];
-  const base = stripModelPrefix(norm);
-  if (base.includes('orchestrator')) return [];
-  return MODEL_EFFORT_SPECS[base] || [];
+function getSupportedEffortsForModel() {
+  // All 4 thinking effort levels are universally available on every model and mode.
+  return ['low', 'medium', 'high', 'xhigh'];
 }
 
 function resolveEffortForModel(modelId, desired = state.thinkingEffort) {
-  const supported = getSupportedEffortsForModel(modelId);
-  if (!supported.length) return '';
   let val = String(desired || 'medium').trim().toLowerCase();
   if (['extra', 'extra-high', 'extra_high', 'max'].includes(val)) val = 'xhigh';
-  if (supported.includes(val)) return val;
-  if (val === 'xhigh' && supported.includes('high')) return 'high';
-  return supported.includes('medium') ? 'medium' : supported[0];
+  return ['low', 'medium', 'high', 'xhigh'].includes(val) ? val : 'medium';
+}
+
+function resolveNativeBridgeEffort(modelId, desired = state.thinkingEffort) {
+  const val = resolveEffortForModel(modelId, desired);
+  const base = stripModelPrefix(modelId);
+  if (base.includes('orchestrator')) return '';
+  const nativeCap = NATIVE_EFFORT_CAPS[base];
+  if (!nativeCap) return val === 'xhigh' ? 'high' : val;
+  if (nativeCap.includes(val)) return val;
+  return val === 'xhigh' && nativeCap.includes('high') ? 'high' : nativeCap[nativeCap.length - 1];
+}
+
+function effortDirectiveFor(effort) {
+  const e = resolveEffortForModel('', effort);
+  if (e === 'low') return 'Thinking effort: LOW. Keep your answer crisp, direct, and minimal.';
+  if (e === 'high') return 'Thinking effort: HIGH. Analyze edge cases, architecture, and verification steps carefully before responding.';
+  if (e === 'xhigh') return 'Thinking effort: EXTRA HIGH. Perform exhaustive step-by-step reasoning, verify all failure modes and dependencies, and deliver a thorough solution.';
+  return 'Thinking effort: MEDIUM. Balance clarity, precision, and depth.';
+}
+
+function effortTemperatureFor(effort, isPlan = false) {
+  const e = resolveEffortForModel('', effort);
+  if (e === 'xhigh') return 0.15;
+  if (e === 'high') return 0.2;
+  if (e === 'low') return isPlan ? 0.25 : 0.35;
+  return isPlan ? 0.25 : 0.3;
 }
 
 function effortShortLabel(effort) {
@@ -165,7 +192,7 @@ function effortShortLabel(effort) {
   if (e === 'medium') return 'Med';
   if (e === 'high') return 'High';
   if (e === 'xhigh') return 'XHigh';
-  return '';
+  return 'Med';
 }
 
 function effortFullLabel(effort) {
@@ -174,59 +201,67 @@ function effortFullLabel(effort) {
   if (e === 'medium') return 'Medium';
   if (e === 'high') return 'High';
   if (e === 'xhigh') return 'Extra High';
-  return 'Auto';
+  return 'Medium';
 }
 
 function normalizeAntigravityModelId(id) {
   if (id === 'antigravity-pro' || id === 'antigravity/pro') return 'agy/gemini-4-neon';
+  if (id === 'cf/deepseek-v4.1' || id === 'cf/deepseek-r1-32b') return 'cf/qwen-3.8-27b';
+  if (id === 'cf/gemma-3-12b') return 'cf/gemma-4-26b';
   return id;
 }
 
 const MODEL_GUIDE_CATALOG = [
   {
-    group: 'Antigravity · Your Real Plan (Live Bridge)',
+    group: 'GAEO Cloud AI · Always On (Password Unlocked · Zero Keys)',
     items: [
-      { id: 'agy/gemini-4-neon', kind: 'agy', name: 'Gemini 4 Neon', tier: 'Real AGY · Low–XHigh', tierCls: 'tier-power', desc: 'Your actual Antigravity flagship model with full Low, Medium, High, and Extra High thinking effort plus real agent execution.' },
-      { id: 'agy/gemini-4-carbon', kind: 'agy', name: 'Gemini 4 Carbon', tier: 'Real AGY · Low–High', tierCls: 'tier-power', desc: 'Your real Antigravity balanced reasoning model. Ideal daily driver to stretch your 5-hour Gemini quota further.' },
-      { id: 'agy/gemini-4-hydrogen', kind: 'agy', name: 'Gemini 4 Hydrogen', tier: 'Real AGY · Low–XHigh', tierCls: 'tier-power', desc: 'Fast, quota-efficient Gemini 4 model on your Antigravity account with Low through Extra High thinking levels.' },
-      { id: 'agy/gemini-pro-orchestrator-neon', kind: 'agy', name: 'Orchestrator (Neon)', tier: 'Real AGY · Multi-Step', tierCls: 'tier-power', desc: 'Antigravity’s native Orchestrator powered by Neon for coordinating complex multi-step engineering workflows.' },
-      { id: 'agy/claude-opus-5-5', kind: 'agy', name: 'Claude Opus 5.5', tier: 'Real AGY · Claude', tierCls: 'tier-power', desc: 'Uses your Antigravity Claude/GPT quota bucket with Low, Medium, and High thinking effort.' },
-      { id: 'agy/claude-sonnet-5-5', kind: 'agy', name: 'Claude Sonnet 5.5', tier: 'Real AGY · Claude', tierCls: 'tier-power', desc: 'Fast, sharp Claude coding model on your Antigravity Claude/GPT quota bucket.' }
+      { id: 'cf/gemma-4-26b', kind: 'universal', name: 'Gemma 4 26B', tier: 'Cloud · Always On', tierCls: 'tier-unlimited', desc: 'Google Gemma 4 26B running 24/7 through your private GAEO gateway. Great all-around speed and quality in Ask, Plan, and Agent.' },
+      { id: 'cf/qwen-3.8-27b', kind: 'universal', name: 'Qwen 3.8 27B', tier: 'Cloud · Fast Reasoning', tierCls: 'tier-unlimited', desc: 'Sub-second Qwen 3.8 27B reasoning & coding engine on your private Cloudflare gateway with full Low–XHigh thinking depth.' },
+      { id: 'cf/gpt-oss-120b', kind: 'universal', name: 'GPT-OSS 120B', tier: 'Cloud · 120B Power', tierCls: 'tier-power', desc: 'Heavyweight 120B reasoning model with native reasoning effort control for complex architecture, debugging, and autonomous tool use.' },
+      { id: 'cf/qwen-2.5-coder-32b', kind: 'universal', name: 'Qwen 2.5 Coder 32B', tier: 'Cloud · Coder', tierCls: 'tier-unlimited', desc: '32B code-specialized model tuned for multi-file edits, PR diffs, and clean refactoring.' },
+      { id: 'cf/llama-3.3-70b', kind: 'universal', name: 'Llama 3.3 70B Fast', tier: 'Cloud · Ultra Fast', tierCls: 'tier-unlimited', desc: 'FP8-accelerated 70B model on Cloudflare edge for rapid Q&A, code reviews, and autonomous workspace tasks.' },
+      { id: 'cf/llama-4-scout', kind: 'universal', name: 'Llama 4 Scout 17B', tier: 'Cloud · Versatile', tierCls: 'tier-unlimited', desc: 'Meta Llama 4 Scout MoE model for crisp planning, summaries, and repo workflows.' }
     ]
   },
   {
-    group: 'Direct Gemini API · With Thinking Control',
+    group: 'Antigravity · Your Real Plan (Live PC / VM Bridge)',
     items: [
-      { id: 'gemini-4-neon', kind: 'fast', name: 'Gemini 4 Neon (API)', tier: 'API Key · Low–XHigh', tierCls: 'tier-power', desc: 'Direct Gemini API call using your AIza key with thinkingLevel control (Low, Medium, High, Extra High).' },
-      { id: 'gemini-4-carbon', kind: 'fast', name: 'Gemini 4 Carbon (API)', tier: 'API Key · Low–High', tierCls: 'tier-power', desc: 'Direct Gemini API balanced model with configurable thinking effort.' },
-      { id: 'gemini-4-hydrogen', kind: 'fast', name: 'Gemini 4 Hydrogen (API)', tier: 'API Key · Low–XHigh', tierCls: 'tier-power', desc: 'Fast Gemini 4 daily driver via direct API key (1M context + vision).' },
-      { id: 'gemini-3.5-flash-lite', kind: 'fast', name: 'Gemini 3.5 Flash-Lite', tier: 'Fast · High Quota', tierCls: 'tier-unlimited', desc: 'Fastest 1M-context Gemini model for instant Ask & Plan replies with minimal quota burn.' }
+      { id: 'agy/gemini-4-neon', kind: 'universal', name: 'Gemini 4 Neon', tier: 'Real AGY · Low–XHigh', tierCls: 'tier-power', desc: 'Your actual Antigravity flagship model with full Low, Medium, High, and Extra High thinking effort plus real agent execution.' },
+      { id: 'agy/gemini-4-carbon', kind: 'universal', name: 'Gemini 4 Carbon', tier: 'Real AGY · Balanced', tierCls: 'tier-power', desc: 'Your real Antigravity balanced reasoning model. Ideal daily driver to stretch your 5-hour Gemini quota further.' },
+      { id: 'agy/gemini-4-hydrogen', kind: 'universal', name: 'Gemini 4 Hydrogen', tier: 'Real AGY · Low–XHigh', tierCls: 'tier-power', desc: 'Fast, quota-efficient Gemini 4 model on your Antigravity account with Low through Extra High thinking levels.' },
+      { id: 'agy/gemini-pro-orchestrator-neon', kind: 'universal', name: 'Orchestrator (Neon)', tier: 'Real AGY · Multi-Step', tierCls: 'tier-power', desc: 'Antigravity’s native Orchestrator powered by Neon for coordinating complex multi-step engineering workflows.' },
+      { id: 'agy/claude-opus-5-5', kind: 'universal', name: 'Claude Opus 5.5', tier: 'Real AGY · Claude', tierCls: 'tier-power', desc: 'Uses your Antigravity Claude/GPT quota bucket with full Low–XHigh thinking controls.' },
+      { id: 'agy/claude-sonnet-5-5', kind: 'universal', name: 'Claude Sonnet 5.5', tier: 'Real AGY · Claude', tierCls: 'tier-power', desc: 'Fast, sharp Claude coding model on your Antigravity Claude/GPT quota bucket.' }
     ]
   },
   {
-    group: 'Groq · Sub-Second Fast Models',
+    group: 'GitHub Actions · Async Cloud PR Runner',
     items: [
-      { id: 'groq', kind: 'fast', name: 'Groq · Llama 3.3 70B', tier: 'Ultra Fast · API Key', tierCls: 'tier-unlimited', desc: 'Sub-second 70B open model on Groq LPUs for fast brainstorming, Q&A, and planning.' },
-      { id: 'groq-qwen', kind: 'fast', name: 'Groq · Qwen 3 32B', tier: 'Fast · Coder', tierCls: 'tier-unlimited', desc: 'Alibaba Qwen 3 32B running on Groq for crisp coding explanations, debugging, and structured plans.' },
-      { id: 'groq-gemma', kind: 'fast', name: 'Groq · Llama 4 Scout', tier: 'Fast · Vision', tierCls: 'tier-unlimited', desc: 'Fast multimodal vision model on Groq for analyzing uploaded screenshots and images.' }
+      { id: 'opencode/nemotron-3.5-super-vl-free', kind: 'universal', name: 'Nemotron 3.5 Super (CI)', tier: 'Cloud CI', tierCls: 'tier-unlimited', desc: 'Runs inside GitHub Actions for full repo checkout, build tests, and automated Pull Requests.' },
+      { id: 'opencode/flint-40b-free', kind: 'universal', name: 'Flint 40B (CI)', tier: 'Cloud CI', tierCls: 'tier-unlimited', desc: 'Dense 40B engineering model for heavy backend logic and multi-file refactors in CI.' },
+      { id: 'opencode/mimo-v2.6-flash-free', kind: 'universal', name: 'MiMo V2.6 Flash (CI)', tier: 'Cloud CI', tierCls: 'tier-unlimited', desc: 'Fast, sharp cloud coder ideal for rapid iterations, bug fixes, and automated tests.' },
+      { id: 'google/gemini-4-neon', kind: 'universal', name: 'Gemini 4 Neon (CI)', tier: 'Repo Secret', tierCls: 'tier-power', desc: 'Runs Gemini 4 Neon inside GitHub Actions using GEMINI_API_KEY in repo secrets.' },
+      { id: 'anthropic/claude-sonnet-4-6', kind: 'universal', name: 'Claude Sonnet 4.6 (CI)', tier: 'Repo Secret', tierCls: 'tier-power', desc: 'Runs Claude Sonnet inside GitHub Actions using ANTHROPIC_API_KEY secret.' }
     ]
   },
   {
-    group: 'Cloud Runner (GitHub Actions) · Unlimited & Repo Secrets',
+    group: 'Direct API Keys (Optional Fallback)',
     items: [
-      { id: 'opencode/nemotron-3.5-super-vl-free', kind: 'agent', name: 'Nemotron 3.5 Super', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Default unlimited cloud runner for GitHub Actions PRs without needing an active PC/VM bridge.' },
-      { id: 'opencode/flint-40b-free', kind: 'agent', name: 'Flint 40B', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Dense 40B engineering model for heavy backend logic and multi-file refactors in CI.' },
-      { id: 'opencode/mimo-v2.6-flash-free', kind: 'agent', name: 'MiMo V2.6 Flash', tier: 'Unlimited', tierCls: 'tier-unlimited', desc: 'Fast, sharp cloud coder ideal for rapid iterations, bug fixes, and automated tests.' },
-      { id: 'google/gemini-4-neon', kind: 'agent', name: 'Gemini 4 Neon (CI)', tier: 'Repo Secret', tierCls: 'tier-power', desc: 'Runs Gemini 4 Neon inside GitHub Actions using GEMINI_API_KEY in repo secrets.' },
-      { id: 'anthropic/claude-sonnet-4-6', kind: 'agent', name: 'Claude Sonnet 4.6 (CI)', tier: 'Repo Secret', tierCls: 'tier-power', desc: 'Runs Claude Sonnet inside GitHub Actions using ANTHROPIC_API_KEY secret.' }
+      { id: 'gemini-4-neon', kind: 'universal', name: 'Gemini 4 Neon (API)', tier: 'API Key', tierCls: 'tier-power', desc: 'Direct Gemini API call using your AIza key with thinkingLevel control.' },
+      { id: 'gemini-4-carbon', kind: 'universal', name: 'Gemini 4 Carbon (API)', tier: 'API Key', tierCls: 'tier-power', desc: 'Direct Gemini API balanced model with configurable thinking effort.' },
+      { id: 'gemini-4-hydrogen', kind: 'universal', name: 'Gemini 4 Hydrogen (API)', tier: 'API Key', tierCls: 'tier-power', desc: 'Fast Gemini 4 daily driver via direct API key (1M context + vision).' },
+      { id: 'gemini-3.5-flash-lite', kind: 'universal', name: 'Gemini 3.5 Flash-Lite', tier: 'API Key · Fast', tierCls: 'tier-unlimited', desc: 'Fastest 1M-context Gemini model for instant replies with minimal quota burn.' },
+      { id: 'groq', kind: 'universal', name: 'Groq · Llama 3.3 70B', tier: 'API Key · Fast', tierCls: 'tier-unlimited', desc: 'Sub-second 70B open model on Groq LPUs.' },
+      { id: 'groq-qwen', kind: 'universal', name: 'Groq · Qwen 3 32B', tier: 'API Key · Coder', tierCls: 'tier-unlimited', desc: 'Alibaba Qwen 3 32B running on Groq for crisp coding and structured plans.' },
+      { id: 'groq-gemma', kind: 'universal', name: 'Groq · Llama 4 Scout', tier: 'API Key · Vision', tierCls: 'tier-unlimited', desc: 'Fast multimodal vision model on Groq for analyzing screenshots and images.' }
     ]
   },
   {
-    group: 'Local Models on Your PC (Ollama · Unlimited)',
+    group: 'Local Models on Your PC (Ollama · Desktop)',
     localOnly: true,
     items: [
-      { id: 'ollama-gemma12', kind: 'fast', name: 'Gemma 4 12B (Local)', tier: 'Local · Unlimited', tierCls: 'tier-unlimited', desc: 'Private, offline reasoning & planning running locally on your PC via Ollama.' },
-      { id: 'ollama-qwen7', kind: 'fast', name: 'Qwen 2.5 Coder 7B (Local)', tier: 'Local · Unlimited', tierCls: 'tier-unlimited', desc: 'Fits in local GPU VRAM for fast, unlimited offline coding.' }
+      { id: 'ollama-gemma12', kind: 'universal', name: 'Gemma 4 12B (Local)', tier: 'Local · Offline', tierCls: 'tier-unlimited', desc: 'Private, offline reasoning & planning running locally on your PC via Ollama.' },
+      { id: 'ollama-qwen7', kind: 'universal', name: 'Qwen 2.5 Coder 7B (Local)', tier: 'Local · Offline', tierCls: 'tier-unlimited', desc: 'Fits in local GPU VRAM for fast, unlimited offline coding.' }
     ]
   }
 ];
@@ -256,15 +291,27 @@ const GEMINI_PROVIDER_MODELS = {
   'gemini-3.5-flash-lite': 'gemini-3.5-flash-lite'
 };
 
-function isLocalOllamaProvider(provider = state.fastProvider) {
+function isCloudGatewayModel(modelId = state.model) {
+  return String(modelId || '').trim().startsWith('cf/');
+}
+
+function isCiRunnerModel(modelId = state.model) {
+  return /^(opencode\/|google\/|anthropic\/|openai\/)/i.test(String(modelId || '').trim());
+}
+
+function isLocalOllamaProvider(provider = state.model) {
   return Boolean(OLLAMA_PROVIDER_MODELS[provider]);
 }
 
-function isGeminiProvider(provider = state.fastProvider) {
+function isGeminiProvider(provider = state.model) {
   return Boolean(GEMINI_PROVIDER_MODELS[provider]);
 }
 
-function isAntigravityBridgeProvider(provider = state.fastProvider) {
+function isGroqProvider(provider = state.model) {
+  return Boolean(GROQ_PROVIDER_MODELS[provider]);
+}
+
+function isAntigravityBridgeProvider(provider = state.model) {
   const p = String(provider || '').trim();
   return p === 'antigravity-pro' || p === 'antigravity/pro' || p.startsWith('agy/') || p.startsWith('antigravity/');
 }
@@ -308,8 +355,13 @@ function normalizeMode(raw) {
   return 'agent';
 }
 
+const initialSavedModel = normalizeAntigravityModelId(
+  localStorage.getItem(STORAGE_KEYS.model) || localStorage.getItem(STORAGE_KEYS.fastProvider) || 'cf/gemma-4-26b'
+);
+
 const state = {
   token: localStorage.getItem(STORAGE_KEYS.token) || '',
+  gwSession: localStorage.getItem(STORAGE_KEYS.gwSession) || '',
   repos: loadJson(STORAGE_KEYS.repos, DEFAULT_REPOS),
   activeRepo: localStorage.getItem(STORAGE_KEYS.activeRepo) || DEFAULT_REPOS[0],
   // 'gaeo' (Personal Assistant across all floors) OR 'manager:<owner/repo>' (dedicated floor manager)
@@ -319,9 +371,9 @@ const state = {
   syncRepo: localStorage.getItem(STORAGE_KEYS.syncRepo) || DEFAULT_SYNC_REPO,
   vaultPass: localStorage.getItem(STORAGE_KEYS.vaultPass) || '',
   repoVisibility: {},
-  model: localStorage.getItem(STORAGE_KEYS.model) || 'agy/gemini-4-neon',
+  model: initialSavedModel,
   mode: normalizeMode(localStorage.getItem(STORAGE_KEYS.mode) || 'agent'),
-  fastProvider: normalizeAntigravityModelId(localStorage.getItem(STORAGE_KEYS.fastProvider) || 'agy/gemini-4-neon'),
+  fastProvider: initialSavedModel,
   fastKey: localStorage.getItem(STORAGE_KEYS.fastKey) || '',
   thinkingEffort: localStorage.getItem(STORAGE_KEYS.thinkingEffort) || 'medium',
   agBridgeUrl: localStorage.getItem(STORAGE_KEYS.agBridgeUrl) || '',
@@ -475,6 +527,7 @@ const els = {
   saveSettingsBtn: document.getElementById('saveSettingsBtn'),
   previewModal: document.getElementById('previewModal'),
   previewHeading: document.getElementById('previewHeading'),
+  previewRefreshBtn: document.getElementById('previewRefreshBtn'),
   previewModeDesktopBtn: document.getElementById('previewModeDesktopBtn'),
   previewModeMobileBtn: document.getElementById('previewModeMobileBtn'),
   previewOpenExtBtn: document.getElementById('previewOpenExtBtn'),
@@ -687,14 +740,14 @@ function showPreviewFallback(heading, bodyHtml) {
   els.previewFrame.srcdoc = `<html><body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#08090c;color:#cbd5e1;font-family:-apple-system,BlinkMacSystemFont,Inter,sans-serif;text-align:center;padding:40px;box-sizing:border-box;"><div style="max-width:560px;"><h2 style="margin:0 0 12px;color:#b8ff3b;font-size:28px;">${escapeHtml(heading)}</h2><p style="margin:0;color:#94a3b8;font-size:18px;line-height:1.55;">${bodyHtml}</p></div></body></html>`;
 }
 
-function loadPreviewUrl(cleanUrl) {
+function loadPreviewUrl(cleanUrl, { forceReload = false } = {}) {
   const token = ++previewCheckToken;
   if (!/^https?:\/\//i.test(cleanUrl)) {
     els.previewOpenExtBtn.href = '#';
     els.previewOpenExtBtn.classList.add('hidden');
     showPreviewFallback(
       'No Live Preview URL Set Yet',
-      'Paste a Cloudflare Pages, Vercel, Render, or GitHub Pages URL in the bar above and tap <strong>Go &amp; Save</strong>.'
+      'Paste a Render, Cloudflare Pages, Vercel, or GitHub Pages URL in the bar above and tap the arrow button.'
     );
     return;
   }
@@ -702,17 +755,25 @@ function loadPreviewUrl(cleanUrl) {
   els.previewOpenExtBtn.href = cleanUrl;
   els.previewOpenExtBtn.classList.remove('hidden');
   els.previewFrame.removeAttribute('srcdoc');
-  els.previewFrame.src = cleanUrl;
+  if (forceReload) {
+    els.previewFrame.src = 'about:blank';
+    setTimeout(() => {
+      if (token !== previewCheckToken || els.previewModal.classList.contains('hidden')) return;
+      els.previewFrame.src = cleanUrl;
+    }, 45);
+  } else {
+    els.previewFrame.src = cleanUrl;
+  }
 
-  // Detect undeployed / unreachable *.pages.dev URLs so users aren't left with a blank screen
+  // Detect undeployed / unreachable URLs so users aren't left with a blank screen
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 7000);
+  const timer = setTimeout(() => ctrl.abort(), 9000);
   fetch(cleanUrl, { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal })
     .catch(() => {
       if (token !== previewCheckToken || els.previewModal.classList.contains('hidden')) return;
       showPreviewFallback(
-        'Preview Not Deployed Yet',
-        `Could not reach <code style="color:#e2e8f0;">${escapeHtml(cleanUrl)}</code>.<br/><br/>For Cloudflare Pages previews, run an <strong>Agent</strong> task in this project so GitHub Actions builds and deploys your first preview, or paste an active URL above and tap <strong>Go &amp; Save</strong>.`
+        'Preview Unavailable or Waking Up',
+        `Could not reach <code style="color:#e2e8f0;">${escapeHtml(cleanUrl)}</code>.<br/><br/>Render free instances may take ~20–30s to wake from sleep — tap the <strong>Refresh</strong> icon above or open it in a new tab.`
       );
     })
     .finally(() => clearTimeout(timer));
@@ -1332,23 +1393,42 @@ function isDirectMode() {
   return state.mode === 'ask' || state.mode === 'plan';
 }
 
-function hasDirectLlmConfigured() {
-  if (isAntigravityBridgeProvider()) {
+function hasDirectLlmConfigured(modelId = state.model) {
+  const m = normalizeAntigravityModelId(modelId);
+  if (isCloudGatewayModel(m)) {
+    return Boolean(String(state.gwSession || '').trim());
+  }
+  if (isAntigravityBridgeProvider(m)) {
     return Boolean(state.agBridgeUrl && state.agBridgeToken);
   }
-  if (isLocalOllamaProvider()) {
+  if (isLocalOllamaProvider(m)) {
     return !isMobileDevice();
+  }
+  if (isCiRunnerModel(m)) {
+    return false;
   }
   return Boolean(String(state.fastKey || '').trim());
 }
 
+function selectUnifiedModel(modelId) {
+  const norm = normalizeAntigravityModelId(modelId || 'cf/gemma-4-26b');
+  state.model = norm;
+  state.fastProvider = norm;
+  localStorage.setItem(STORAGE_KEYS.model, norm);
+  localStorage.setItem(STORAGE_KEYS.fastProvider, norm);
+  if (els.modelSelect && [...els.modelSelect.options].some((o) => o.value === norm)) {
+    els.modelSelect.value = norm;
+  }
+  if (els.fastModelSelect && [...els.fastModelSelect.options].some((o) => o.value === norm)) {
+    els.fastModelSelect.value = norm;
+  }
+  if (els.fastProviderSelect && [...els.fastProviderSelect.options].some((o) => o.value === norm)) {
+    els.fastProviderSelect.value = norm;
+  }
+}
+
 function activeComposerModelId() {
-  const isAsk = state.mode === 'ask';
-  const isPlan = state.mode === 'plan';
-  const isAgent = state.mode === 'agent';
-  const contact = activeContactInfo();
-  const showFastPicker = isAsk || isPlan || (isAgent && contact.allProjects && hasDirectLlmConfigured());
-  return showFastPicker ? normalizeAntigravityModelId(state.fastProvider) : state.model;
+  return normalizeAntigravityModelId(state.model || state.fastProvider || 'cf/gemma-4-26b');
 }
 
 function setThinkingEffort(nextEffort, { announce = false } = {}) {
@@ -1360,25 +1440,22 @@ function setThinkingEffort(nextEffort, { announce = false } = {}) {
   updateEffortUi();
   updateQuotaBarUi();
   if (announce) {
-    showGaeoToast(`Thinking · ${effortFullLabel(clean)}`, 'Applied to Antigravity and Gemini 4 turns.');
+    showGaeoToast(`Thinking · ${effortFullLabel(clean)}`, 'Applied to all models across Ask, Plan, and Agent.');
   }
 }
 
 function updateEffortUi() {
   const activeModel = activeComposerModelId();
-  const supported = getSupportedEffortsForModel(activeModel);
   const effective = resolveEffortForModel(activeModel, state.thinkingEffort);
 
   if (els.effortPill) {
-    els.effortPill.classList.toggle('hidden', !supported.length);
+    els.effortPill.classList.remove('hidden');
   }
-  if (els.effortSelect && supported.length) {
-    const xhighOpt = els.effortSelect.querySelector('option[value="xhigh"]');
-    if (xhighOpt) {
-      const hasXHigh = supported.includes('xhigh');
-      xhighOpt.disabled = !hasXHigh;
-      xhighOpt.hidden = !hasXHigh;
-    }
+  if (els.effortSelect) {
+    els.effortSelect.querySelectorAll('option').forEach((opt) => {
+      opt.disabled = false;
+      opt.hidden = false;
+    });
     els.effortSelect.value = effective;
   }
   if (els.settingsEffortChip) {
@@ -1398,28 +1475,31 @@ function updateModeUi() {
   const isPlan = state.mode === 'plan';
   const isAgent = state.mode === 'agent';
   const contact = activeContactInfo();
-  const isLocal = isLocalOllamaProvider();
+  const activeModelId = activeComposerModelId();
+  const isLocal = isLocalOllamaProvider(activeModelId);
 
   els.modeAskBtn.classList.toggle('active', isAsk);
   els.modePlanBtn.classList.toggle('active', isPlan);
   els.modeAgentBtn.classList.toggle('active', isAgent);
-  const showFastPicker = isAsk || isPlan || (isAgent && contact.allProjects && hasDirectLlmConfigured());
-  els.cloudModelPill.classList.toggle('hidden', showFastPicker);
+
+  // Unified single model picker across ALL modes (Ask, Plan, Agent)
+  els.cloudModelPill.classList.remove('hidden');
   if (els.fastModelPill) {
-    els.fastModelPill.classList.toggle('hidden', !showFastPicker);
+    els.fastModelPill.classList.add('hidden');
   }
   if (els.modelSelect) {
-    const normAgent = normalizeAntigravityModelId(state.model);
-    if ([...els.modelSelect.options].some((o) => o.value === normAgent)) {
-      els.modelSelect.value = normAgent;
+    if ([...els.modelSelect.options].some((o) => o.value === activeModelId)) {
+      els.modelSelect.value = activeModelId;
     }
   }
   if (els.fastModelSelect) {
-    const normalizedFast = state.fastProvider === 'gemini'
-      ? 'gemini-3.5-flash-lite'
-      : normalizeAntigravityModelId(state.fastProvider);
-    if ([...els.fastModelSelect.options].some((o) => o.value === normalizedFast)) {
-      els.fastModelSelect.value = normalizedFast;
+    if ([...els.fastModelSelect.options].some((o) => o.value === activeModelId)) {
+      els.fastModelSelect.value = activeModelId;
+    }
+  }
+  if (els.fastProviderSelect) {
+    if ([...els.fastProviderSelect.options].some((o) => o.value === activeModelId)) {
+      els.fastProviderSelect.value = activeModelId;
     }
   }
 
@@ -1436,22 +1516,17 @@ function updateModeUi() {
   // Keep the current open chat intact — never reset activeThread when toggling Ask / Plan / Agent
   state.fastMessages = loadJson(fastChatStorageKey(), []);
   const modeLabel = isPlan ? 'Plan' : (isAsk ? 'Ask' : 'Agent');
-  const activeModelId = activeComposerModelId();
   const eff = resolveEffortForModel(activeModelId);
   const effSuffix = eff ? ` · ${effortShortLabel(eff)}` : '';
-  const engineLabel = (isAsk || isPlan)
-    ? (!navigator.onLine && !isLocal
-      ? 'Offline Local Assistant'
-      : (isAntigravityBridgeProvider(state.fastProvider)
-        ? `${MODEL_LABELS[normalizeAntigravityModelId(state.fastProvider)] || 'Antigravity'}${effSuffix}`
-        : (isLocal
-          ? (MODEL_LABELS[`ollama/${OLLAMA_PROVIDER_MODELS[state.fastProvider]}`] || 'Local Ollama')
-          : (state.fastKey
-            ? (isGeminiProvider()
-              ? `${MODEL_LABELS[`gemini/${GEMINI_PROVIDER_MODELS[state.fastProvider]}`] || 'Gemini'}${effSuffix}`
-              : (MODEL_LABELS[`groq/${GROQ_PROVIDER_MODELS[state.fastProvider] || 'llama-3.3-70b-versatile'}`] || 'Llama 3.3 70B'))
-            : (isPlan ? 'Offline / Cloud Planner' : 'Connect Bridge or API key')))))
-    : `${MODEL_LABELS[activeModelId] || activeModelId}${effSuffix}`;
+  const niceModelName =
+    MODEL_LABELS[activeModelId] ||
+    MODEL_LABELS[`gemini/${GEMINI_PROVIDER_MODELS[activeModelId]}`] ||
+    MODEL_LABELS[`groq/${GROQ_PROVIDER_MODELS[activeModelId]}`] ||
+    MODEL_LABELS[`ollama/${OLLAMA_PROVIDER_MODELS[activeModelId]}`] ||
+    activeModelId;
+  const engineLabel = (!navigator.onLine && !isLocal && (isAsk || isPlan))
+    ? 'Offline Local Assistant'
+    : `${niceModelName}${effSuffix}`;
 
   if (state.activeThread) {
     els.chatTitle.textContent = state.activeThread.title;
@@ -3301,12 +3376,58 @@ async function invokeSingleLlmTurn({
   let replyText = '';
   let modelTag = '';
 
-  if (resolvedProvider === 'antigravity') {
+  if (resolvedProvider === 'cloudflare') {
+    const cfModel = normalizeAntigravityModelId(selectedModelId || state.model || 'cf/gemma-4-26b');
+    const eff = resolveEffortForModel(cfModel, state.thinkingEffort);
+    const gwSession = String(state.gwSession || '').trim();
+    if (!gwSession) {
+      throw new Error('Unlock GAEO with your password (Lock screen or Settings → AI) to use GAEO Cloud AI.');
+    }
+    const messagesPayload = turns.map((m, idx) => {
+      const isInitialLatestUser = idx === turns.length - 1 && m.role === 'user' && !m.isToolResult;
+      return { role: m.role, content: m.content + (isInitialLatestUser ? attachmentTextBlock : '') };
+    });
+    let res;
+    try {
+      res = await fetch(`${GAEO_GATEWAY_URL}/v1/ai/chat`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${gwSession}`
+        },
+        body: JSON.stringify({
+          model: cfModel,
+          effort: eff,
+          mode: modeKind || (isPlan ? 'plan' : 'ask'),
+          system: systemPrompt,
+          messages: messagesPayload,
+          temperature: effortTemperatureFor(eff, isPlan)
+        }),
+        signal
+      });
+    } catch (err) {
+      if (err?.name === 'AbortError') throw err;
+      throw new Error('Could not reach GAEO Cloud Gateway. Check your internet connection.');
+    }
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401) {
+      localStorage.removeItem(STORAGE_KEYS.gwSession);
+      state.gwSession = '';
+      throw new Error('GAEO Cloud session expired. Enter your GAEO password in Settings → AI (Unlock & Fill) to refresh.');
+    }
+    if (!res.ok || data.ok === false) {
+      throw new Error(data?.error || `GAEO Cloud AI error (${res.status})`);
+    }
+    replyText = data.text || 'No response.';
+    const niceCf = MODEL_LABELS[cfModel] || cfModel;
+    modelTag = `${niceCf} · ${effortShortLabel(eff)}`;
+  } else if (resolvedProvider === 'antigravity') {
     const bridgeBase = String(state.agBridgeUrl || '').trim().replace(/\/+$/, '');
     const bridgeTok = String(state.agBridgeToken || '').trim();
-    const normModel = normalizeAntigravityModelId(selectedModelId || state.fastProvider || 'agy/gemini-4-neon');
+    const normModel = normalizeAntigravityModelId(selectedModelId || state.model || 'agy/gemini-4-neon');
     const cleanModel = stripModelPrefix(normModel) || 'gemini-4-neon';
     const eff = resolveEffortForModel(normModel, state.thinkingEffort);
+    const nativeEff = resolveNativeBridgeEffort(normModel, eff);
     modelTag = `antigravity/${cleanModel}`;
 
     const convKey = agyConvStorageKey();
@@ -3315,6 +3436,7 @@ async function invokeSingleLlmTurn({
       const isInitialLatestUser = idx === turns.length - 1 && m.role === 'user' && !m.isToolResult;
       return { role: m.role, content: m.content + (isInitialLatestUser ? attachmentTextBlock : '') };
     });
+    const sysWithEffort = nativeEff !== eff ? `${systemPrompt}\n\n${effortDirectiveFor(eff)}` : systemPrompt;
 
     let res;
     try {
@@ -3325,11 +3447,11 @@ async function invokeSingleLlmTurn({
           Authorization: `Bearer ${bridgeTok}`
         },
         body: JSON.stringify({
-          system: systemPrompt,
+          system: sysWithEffort,
           messages: messagesPayload,
           mode: modeKind || (isPlan ? 'plan' : 'ask'),
           model: cleanModel,
-          effort: eff || undefined,
+          effort: nativeEff || undefined,
           conversation_id: savedConvId || undefined,
           native_agent: Boolean(nativeAgent)
         }),
@@ -3337,7 +3459,7 @@ async function invokeSingleLlmTurn({
       });
     } catch (err) {
       if (err?.name === 'AbortError') throw err;
-      throw new Error(`Could not reach Antigravity Bridge at ${bridgeBase}. Start your PC bridge (antigravity-bridge/start-local-windows.ps1) or check your GCP VM & Cloudflare Tunnel.`);
+      throw new Error(`Could not reach Antigravity Bridge at ${bridgeBase}. Start your PC bridge (antigravity-bridge/start-local-windows.ps1) or switch to a GAEO Cloud AI model.`);
     }
     if (!res.ok) {
       const errData = await res.json().catch(() => ({}));
@@ -3351,15 +3473,15 @@ async function invokeSingleLlmTurn({
     if (data.conversation_id) {
       try { localStorage.setItem(convKey, data.conversation_id); } catch { /* ignore */ }
     }
-    const usedEffort = data.effort || eff;
     const baseTag = data.model || modelTag;
-    modelTag = usedEffort ? `${MODEL_LABELS[baseTag] || baseTag} · ${effortShortLabel(usedEffort)}` : baseTag;
+    modelTag = `${MODEL_LABELS[baseTag] || baseTag} · ${effortShortLabel(eff)}`;
     // Refresh live Antigravity quota in the background right after a real turn!
     syncAntigravityBridge({ force: true, quiet: true });
   } else if (resolvedProvider === 'ollama') {
-    const localModel = OLLAMA_PROVIDER_MODELS[state.fastProvider] || 'gemma4:12b';
-    modelTag = `ollama/${localModel}`;
-    const messagesPayload = [{ role: 'system', content: systemPrompt }];
+    const localModel = OLLAMA_PROVIDER_MODELS[selectedModelId || state.model] || 'gemma4:12b';
+    const eff = resolveEffortForModel(localModel, state.thinkingEffort);
+    modelTag = `${MODEL_LABELS[`ollama/${localModel}`] || `ollama/${localModel}`} · ${effortShortLabel(eff)}`;
+    const messagesPayload = [{ role: 'system', content: `${systemPrompt}\n\n${effortDirectiveFor(eff)}` }];
     turns.forEach((m, idx) => {
       const isInitialLatestUser = idx === turns.length - 1 && m.role === 'user' && !m.isToolResult;
       messagesPayload.push({ role: m.role, content: m.content + (isInitialLatestUser ? attachmentTextBlock : '') });
@@ -3369,12 +3491,12 @@ async function invokeSingleLlmTurn({
       res = await fetch('http://localhost:11434/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: localModel, messages: messagesPayload, temperature: isPlan ? 0.25 : 0.35 }),
+        body: JSON.stringify({ model: localModel, messages: messagesPayload, temperature: effortTemperatureFor(eff, isPlan) }),
         signal
       });
     } catch (err) {
       if (err?.name === 'AbortError') throw err;
-      throw new Error('Could not reach Local Ollama at http://localhost:11434. Start Ollama on your PC (with OLLAMA_ORIGINS=* for web) or switch to Antigravity/Gemini/Groq.');
+      throw new Error('Could not reach Local Ollama at http://localhost:11434. Start Ollama on your PC or switch to a GAEO Cloud AI model.');
     }
     if (!res.ok) throw new Error(`Local Ollama error (${res.status}) — make sure ${localModel} is pulled.`);
     const data = await res.json();
@@ -3393,24 +3515,26 @@ async function invokeSingleLlmTurn({
       }
       return { role: m.role === 'assistant' ? 'model' : 'user', parts };
     });
+    const preferredGemini = GEMINI_PROVIDER_MODELS[selectedModelId || state.model] || 'gemini-3.5-flash-lite';
+    const eff = resolveEffortForModel(preferredGemini, state.thinkingEffort);
+    const nativeGemEff = resolveNativeBridgeEffort(preferredGemini, eff);
     const payload = {
-      systemInstruction: { parts: [{ text: systemPrompt }] },
+      systemInstruction: { parts: [{ text: `${systemPrompt}\n\n${effortDirectiveFor(eff)}` }] },
       contents
     };
-    const preferredGemini = GEMINI_PROVIDER_MODELS[selectedModelId || state.fastProvider] || 'gemini-3.5-flash-lite';
-    const eff = resolveEffortForModel(preferredGemini, state.thinkingEffort);
-    const geminiResult = await callGeminiWithFallback(cleanFastKey, payload, preferredGemini, signal, allowWebGrounding, eff);
+    const geminiResult = await callGeminiWithFallback(cleanFastKey, payload, preferredGemini, signal, allowWebGrounding, nativeGemEff || eff);
     const gemLabel = MODEL_LABELS[`gemini/${geminiResult.model}`] || geminiResult.model;
-    modelTag = eff ? `${gemLabel} · ${effortShortLabel(eff)}` : `gemini/${geminiResult.model}`;
+    modelTag = `${gemLabel} · ${effortShortLabel(eff)}`;
     replyText = geminiResult.text || 'No response.';
     recordTokenUsage(geminiResult.model, geminiResult.totalTokens || Math.ceil(replyText.length / 3));
   } else {
     const useVision = visionImages.length > 0 && !turns.some((t) => t.isToolResult);
     const groqModel = useVision
       ? 'meta-llama/llama-4-scout-17b-16e-instruct'
-      : (GROQ_PROVIDER_MODELS[state.fastProvider] || 'llama-3.3-70b-versatile');
-    modelTag = `groq/${groqModel}`;
-    const messagesPayload = [{ role: 'system', content: systemPrompt }];
+      : (GROQ_PROVIDER_MODELS[selectedModelId || state.model] || 'llama-3.3-70b-versatile');
+    const eff = resolveEffortForModel(groqModel, state.thinkingEffort);
+    modelTag = `${MODEL_LABELS[`groq/${groqModel}`] || `groq/${groqModel}`} · ${effortShortLabel(eff)}`;
+    const messagesPayload = [{ role: 'system', content: `${systemPrompt}\n\n${effortDirectiveFor(eff)}` }];
     turns.forEach((m, idx) => {
       const isInitialLatestUser = idx === turns.length - 1 && m.role === 'user' && !m.isToolResult;
       if (isInitialLatestUser && useVision) {
@@ -3432,7 +3556,7 @@ async function invokeSingleLlmTurn({
       body: JSON.stringify({
         model: groqModel,
         messages: messagesPayload,
-        temperature: isPlan ? 0.25 : 0.35
+        temperature: effortTemperatureFor(eff, isPlan)
       }),
       signal
     });
@@ -3442,7 +3566,7 @@ async function invokeSingleLlmTurn({
     const data = await res.json();
     replyText = data.choices?.[0]?.message?.content || 'No response.';
     const usedTok = data.usage?.total_tokens || Math.ceil(replyText.length / 3);
-    recordTokenUsage(state.fastProvider || 'groq', usedTok, Number.isFinite(remTok) && remTok >= 0 ? remTok : null, Number.isFinite(limTok) && limTok > 0 ? limTok : null);
+    recordTokenUsage(selectedModelId || state.model || 'groq', usedTok, Number.isFinite(remTok) && remTok >= 0 ? remTok : null, Number.isFinite(limTok) && limTok > 0 ? limTok : null);
   }
 
   return { replyText, modelTag };
@@ -3510,7 +3634,8 @@ async function runInstantWorkspaceIntent(trimmed, directIntent, contact) {
 
 async function sendDirectPrompt(trimmed, modeKind, attachments = [], directOpts = {}) {
   const contact = activeContactInfo();
-  const chosenModelId = normalizeAntigravityModelId(directOpts.overrideModel || state.fastProvider);
+  const chosenModelId = normalizeAntigravityModelId(directOpts.overrideModel || state.model || 'cf/gemma-4-26b');
+  const useCloudGateway = isCloudGatewayModel(chosenModelId);
   const useLocalOllama = isLocalOllamaProvider(chosenModelId) && !isMobileDevice();
   const useAntigravityBridge = isAntigravityBridgeProvider(chosenModelId);
   const isPlan = modeKind === 'plan';
@@ -3545,21 +3670,21 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = [], directOpts 
     return;
   }
 
-  if (useAntigravityBridge && (!state.agBridgeUrl || !state.agBridgeToken)) {
-    openSettings('Enter your Antigravity Bridge URL and GAEO_BRIDGE_TOKEN in Settings → AI.');
+  if (useCloudGateway && !String(state.gwSession || '').trim()) {
+    openSettings('Enter your GAEO password in Settings → AI (Unlock & Fill) to activate GAEO Cloud AI.');
+    document.querySelector('[data-settings-tab="ai"]')?.click();
     return;
   }
 
-  if (!useLocalOllama && !useAntigravityBridge && !state.fastKey) {
-    if (modeKind === 'plan' && state.token) {
-      state.mode = 'agent';
-      localStorage.setItem(STORAGE_KEYS.mode, 'agent');
-      updateModeUi();
-      updatePlaceholder();
-      await sendPrompt(`PLAN ONLY — do NOT edit any files. Inspect the repo and return a clear step-by-step implementation plan for:\n\n${trimmed}`, { forceAgent: true, attachments, bypassQueue: true });
-      return;
-    }
-    openSettings('Add a Groq or Gemini API key in Settings → AI (or use Ask/Plan offline).');
+  if (useAntigravityBridge && (!state.agBridgeUrl || !state.agBridgeToken)) {
+    openSettings('Enter your Antigravity Bridge URL in Settings → AI, or pick a GAEO Cloud AI model (always on, no bridge needed).');
+    document.querySelector('[data-settings-tab="ai"]')?.click();
+    return;
+  }
+
+  if (!useCloudGateway && !useLocalOllama && !useAntigravityBridge && !state.fastKey) {
+    openSettings('Add a Gemini or Groq API key in Settings → AI, or pick a GAEO Cloud AI model (works immediately with no key).');
+    document.querySelector('[data-settings-tab="ai"]')?.click();
     return;
   }
 
@@ -3593,23 +3718,28 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = [], directOpts 
 
   let wasAborted = false;
   try {
-    const projectsBrief = await fetchProjectsBriefForContact(contact);
-    const artifactsBlock = compileActiveArtifacts(14000);
     const cleanFastKey = String(state.fastKey || '').trim().replace(/^["']|["']$/g, '');
-    if (!useLocalOllama && !useAntigravityBridge && /^(ghp_|github_pat_|gho_|ghu_)/i.test(cleanFastKey)) {
-      throw new Error('Your Ask/Plan key looks like a GitHub token. Add a Groq (gsk_...) or Gemini (AIza...) key in Settings → AI.');
+    if (!useCloudGateway && !useLocalOllama && !useAntigravityBridge && /^(ghp_|github_pat_|gho_|ghu_)/i.test(cleanFastKey)) {
+      throw new Error('Your direct API key looks like a GitHub token. Switch to a GAEO Cloud AI model (no key needed) or enter a Gemini/Groq key.');
     }
-    const resolvedProvider = useAntigravityBridge
-      ? 'antigravity'
-      : (useLocalOllama
-        ? 'ollama'
-        : (cleanFastKey.startsWith('AIza')
-          ? 'gemini'
-          : (cleanFastKey.startsWith('gsk_')
-            ? 'groq'
-            : (isGeminiProvider() ? 'gemini' : 'groq'))));
+    const resolvedProvider = useCloudGateway
+      ? 'cloudflare'
+      : (useAntigravityBridge
+        ? 'antigravity'
+        : (useLocalOllama
+          ? 'ollama'
+          : (cleanFastKey.startsWith('AIza')
+            ? 'gemini'
+            : (cleanFastKey.startsWith('gsk_')
+              ? 'groq'
+              : (isGeminiProvider(chosenModelId) ? 'gemini' : 'groq')))));
 
-    const webBlock = await fetchWebContextForPrompt(trimmed, resolvedProvider, ctrl.signal);
+    const [projectsBrief, webBlock] = await Promise.all([
+      fetchProjectsBriefForContact(contact),
+      fetchWebContextForPrompt(trimmed, resolvedProvider, ctrl.signal)
+    ]);
+    const artifactsLimit = useCloudGateway ? 5500 : 14000;
+    const artifactsBlock = compileActiveArtifacts(artifactsLimit);
     const toolsEnabled = Boolean(state.token && navigator.onLine);
     const allowWriteTools = toolsEnabled && !isPlan;
 
@@ -3794,45 +3924,27 @@ async function sendPrompt(text, opts = {}) {
     return;
   }
 
-  if ((effectiveMode === 'ask' || effectiveMode === 'plan') && !opts.forceAgent) {
-    await sendDirectPrompt(trimmed, effectiveMode, attachments);
+  const activeModel = normalizeAntigravityModelId(opts.model || state.model || 'cf/gemma-4-26b');
+  const isCiModel = isCiRunnerModel(activeModel);
+
+  // Non-CI models (GAEO Cloud AI, Antigravity Bridge, Direct Gemini/Groq, Ollama) work universally across Ask, Plan, AND Agent!
+  if (!opts.forceCloudRunner && !isCiModel) {
+    await sendDirectPrompt(trimmed, effectiveMode, attachments, {
+      overrideModel: activeModel,
+      nativeAgent: isAntigravityBridgeProvider(activeModel) && effectiveMode === 'agent'
+    });
     return;
   }
 
   if (!state.token) {
-    openSettings('Enter your GitHub token to connect.');
+    openSettings('Unlock GAEO with your password or enter your GitHub token to run Cloud CI models.');
     return;
   }
 
   const contact = activeContactInfo();
 
-  // Real Antigravity CLI Agent Mode (works for GAEO AND every Floor Manager when an agy/* model is chosen!)
-  const activeAgentModel = normalizeAntigravityModelId(opts.model || state.model);
-  if (!opts.forceCloudRunner && isAntigravityBridgeProvider(activeAgentModel) && navigator.onLine) {
-    if (!state.agBridgeUrl || !state.agBridgeToken) {
-      openSettings('Enter your Antigravity Bridge URL and GAEO_BRIDGE_TOKEN in Settings → AI to run real Antigravity models.');
-      return;
-    }
-    await sendDirectPrompt(trimmed, 'agent', attachments, { overrideModel: activeAgentModel, nativeAgent: true });
-    return;
-  }
-
-  // When talking directly to GAEO (All Floors) in Agent mode, run GAEO's full autonomous
-  // multi-repo tool engine directly (instead of dumping an issue into a single repo's workflow)
-  if (!opts.forceCloudRunner && isGaeoContact() && navigator.onLine) {
-    if (hasDirectLlmConfigured()) {
-      await sendDirectPrompt(trimmed, 'agent', attachments);
-      return;
-    }
-    const directIntent = tryDetectDirectWorkspaceIntent(trimmed);
-    if (directIntent) {
-      await runInstantWorkspaceIntent(trimmed, directIntent, contact);
-      return;
-    }
-  }
-
-  // Even on a specific Project Manager, handle direct workspace add-repo intents immediately
-  if (!opts.forceCloudRunner && navigator.onLine) {
+  // Handle direct workspace add-repo intents immediately even when a CI model is chosen
+  if (!opts.forceCloudRunner && navigator.onLine && effectiveMode === 'agent') {
     const directIntent = tryDetectDirectWorkspaceIntent(trimmed);
     if (directIntent) {
       await runInstantWorkspaceIntent(trimmed, directIntent, contact);
@@ -3841,7 +3953,8 @@ async function sendPrompt(text, opts = {}) {
   }
 
   const repo = opts.repo || contact.repo || state.activeRepo;
-  const model = opts.model || state.model;
+  const model = activeModel;
+  const eff = resolveEffortForModel(model, state.thinkingEffort);
   const roleTag = opts.role || contact.roleTag;
   const issueNumber = opts.issueNumber !== undefined ? opts.issueNumber : (state.activeThread?.number ?? null);
 
@@ -3867,7 +3980,12 @@ async function sendPrompt(text, opts = {}) {
   const artifactSection = artifactsText
     ? `\n\n<context_artifacts>\n${artifactsText}\n</context_artifacts>`
     : '';
-  const payloadBody = `/oc [role:${roleTag}] [model:${model}]\n${trimmed}${artifactSection}`;
+  const ciModePrefix = effectiveMode === 'ask'
+    ? 'ASK ONLY — do NOT modify files or open PRs. Answer concisely:\n\n'
+    : (effectiveMode === 'plan'
+      ? 'PLAN ONLY — do NOT edit any files. Inspect the repo and return a step-by-step plan:\n\n'
+      : '');
+  const payloadBody = `/oc [role:${roleTag}] [model:${model}] [effort:${eff}]\n${ciModePrefix}${trimmed}${artifactSection}`;
 
   const hadActiveArtifacts = !canEmbedArtifacts && state.artifacts.some((a) => a.enabled);
   setCloudStatus(
@@ -4112,16 +4230,15 @@ function closeDrawer() {
 
 function syncMobileModelVisibility() {
   const mobile = isMobileDevice();
-  for (const sel of [els.fastProviderSelect, els.fastModelSelect]) {
+  for (const sel of [els.modelSelect, els.fastProviderSelect, els.fastModelSelect]) {
     if (!sel) continue;
     sel.querySelectorAll('[data-local-only="1"]').forEach((el) => {
       el.hidden = mobile;
       el.disabled = mobile;
     });
   }
-  if (mobile && isLocalOllamaProvider(state.fastProvider)) {
-    state.fastProvider = 'gemini-3.5-flash-lite';
-    localStorage.setItem(STORAGE_KEYS.fastProvider, state.fastProvider);
+  if (mobile && isLocalOllamaProvider(state.model)) {
+    selectUnifiedModel('cf/gemma-4-26b');
   }
 }
 
@@ -4136,9 +4253,9 @@ function openSettings(message = '') {
   els.syncRepoInput.value = state.syncRepo;
   els.vaultPassInput.value = state.vaultPass;
   if (els.aiVaultPassQuickInput) els.aiVaultPassQuickInput.value = state.vaultPass;
-  const normFast = normalizeAntigravityModelId(state.fastProvider);
-  if ([...els.fastProviderSelect.options].some((o) => o.value === normFast)) {
-    els.fastProviderSelect.value = normFast;
+  const normModel = activeComposerModelId();
+  if ([...els.fastProviderSelect.options].some((o) => o.value === normModel)) {
+    els.fastProviderSelect.value = normModel;
   }
   els.fastKeyInput.value = state.fastKey;
   if (els.agBridgeUrlInput) els.agBridgeUrlInput.value = state.agBridgeUrl;
@@ -4185,7 +4302,7 @@ async function saveSettings() {
   state.vaultPass = typedPass;
   if (els.vaultPassInput) els.vaultPassInput.value = typedPass;
   if (els.aiVaultPassQuickInput) els.aiVaultPassQuickInput.value = typedPass;
-  state.fastProvider = els.fastProviderSelect.value;
+  selectUnifiedModel(els.fastProviderSelect.value);
   state.fastKey = els.fastKeyInput.value.trim();
   state.agBridgeUrl = (els.agBridgeUrlInput?.value || '').trim().replace(/\/+$/, '');
   state.agBridgeToken = (els.agBridgeTokenInput?.value || '').trim();
@@ -4275,7 +4392,7 @@ els.vaultPassInput?.addEventListener('input', () => {
 els.unlockKeychainBtn?.addEventListener('click', async () => {
   const pass = (els.aiVaultPassQuickInput?.value || els.vaultPassInput?.value || '').trim();
   if (!pass) {
-    els.settingsStatus.textContent = 'Enter your Master Vault Password first.';
+    els.settingsStatus.textContent = 'Enter your GAEO password first.';
     els.settingsStatus.className = 'settings-status err';
     return;
   }
@@ -4283,14 +4400,37 @@ els.unlockKeychainBtn?.addEventListener('click', async () => {
   localStorage.setItem(STORAGE_KEYS.vaultPass, pass);
   els.unlockKeychainBtn.disabled = true;
   els.unlockKeychainBtn.textContent = 'Unlocking...';
-  const res = await pullSyncedAiKeychain({ passOverride: pass, force: true });
+
+  // 1. Unlock Private Cloudflare Gateway (Cloud AI session + GitHub + Bridge Token + Preview URLs)
+  const gwRes = await unlockViaGatewayPassword(pass);
+  if (gwRes.ok) {
+    state.gwSession = localStorage.getItem(STORAGE_KEYS.gwSession) || state.gwSession;
+    state.token = localStorage.getItem(STORAGE_KEYS.token) || state.token;
+    state.agBridgeToken = localStorage.getItem(STORAGE_KEYS.agBridgeToken) || state.agBridgeToken;
+    state.previewUrls = loadJson(STORAGE_KEYS.previewUrls, DEFAULT_PREVIEW_URLS);
+    if (els.tokenInput) els.tokenInput.value = state.token;
+    if (els.agBridgeTokenInput) els.agBridgeTokenInput.value = state.agBridgeToken;
+    const mergedPreviews = { ...DEFAULT_PREVIEW_URLS, ...(state.previewUrls || {}) };
+    if (els.previewUrlsInput) {
+      els.previewUrlsInput.value = Object.entries(mergedPreviews).map(([r, u]) => `${r} = ${u}`).join('\n');
+    }
+    updatePreviewButton();
+  }
+
+  // 2. Also merge optional private-repo AES-256 AI Keychain if present
+  const vaultRes = state.token ? await pullSyncedAiKeychain({ passOverride: pass, force: true }) : { ok: false };
+
   els.unlockKeychainBtn.disabled = false;
   els.unlockKeychainBtn.textContent = 'Unlock & Fill';
-  if (res.ok) {
-    els.settingsStatus.textContent = 'AI Keychain unlocked — Bridge, keys, model, and effort restored.';
+  if (gwRes.ok || vaultRes.ok) {
+    els.settingsStatus.textContent = gwRes.ok
+      ? 'GAEO Cloud AI, GitHub, Bridge Token & Preview URLs unlocked.'
+      : 'AI Keychain unlocked — Bridge, keys, model, and effort restored.';
     els.settingsStatus.className = 'settings-status ok';
+    updateModeUi();
+    updateBridgeStatusUi();
   } else {
-    els.settingsStatus.textContent = res.error;
+    els.settingsStatus.textContent = gwRes.error || vaultRes.error || 'Incorrect password.';
     els.settingsStatus.className = 'settings-status err';
   }
 });
@@ -4343,6 +4483,7 @@ els.clearCacheBtn.addEventListener('click', () => {
     .filter((k) => k.startsWith('devconsole_'))
     .forEach((k) => localStorage.removeItem(k));
   state.token = '';
+  state.gwSession = '';
   state.fastKey = '';
   state.vaultPass = '';
   state.artifacts = [];
@@ -4366,9 +4507,6 @@ function setMode(nextMode) {
   localStorage.setItem(STORAGE_KEYS.mode, nextMode);
   updateModeUi();
   updatePlaceholder();
-  if (nextMode === 'ask' && navigator.onLine && !isLocalOllamaProvider() && !hasDirectLlmConfigured()) {
-    openSettings('Connect your Antigravity Bridge or add a Groq / Gemini API key in Settings → AI.');
-  }
 }
 els.modeAskBtn.addEventListener('click', () => setMode('ask'));
 els.modePlanBtn.addEventListener('click', () => setMode('plan'));
@@ -4495,16 +4633,13 @@ els.artifactFileInput.addEventListener('change', async () => {
   saveArtifacts();
 });
 
-els.modelSelect.value = normalizeAntigravityModelId(state.model);
-els.modelSelect.addEventListener('change', () => {
-  state.model = els.modelSelect.value;
-  localStorage.setItem(STORAGE_KEYS.model, state.model);
+selectUnifiedModel(state.model);
+els.modelSelect?.addEventListener('change', () => {
+  selectUnifiedModel(els.modelSelect.value);
   updateModeUi();
 });
 els.fastModelSelect?.addEventListener('change', () => {
-  state.fastProvider = els.fastModelSelect.value;
-  localStorage.setItem(STORAGE_KEYS.fastProvider, state.fastProvider);
-  if (els.fastProviderSelect) els.fastProviderSelect.value = state.fastProvider;
+  selectUnifiedModel(els.fastModelSelect.value);
   updateModeUi();
 });
 els.effortSelect?.addEventListener('change', () => {
@@ -4920,14 +5055,33 @@ els.previewModeMobileBtn.addEventListener('click', () => {
   state.previewMode = 'mobile';
   applyPreviewScale();
 });
+els.previewRefreshBtn?.addEventListener('click', () => {
+  const repo = state.previewActiveRepo || activeContactInfo().repo || state.activeRepo;
+  const u = (els.previewUrlBarInput?.value || previewUrlForRepo(repo) || '').trim();
+  els.previewRefreshBtn.classList.remove('is-spinning');
+  void els.previewRefreshBtn.offsetWidth;
+  els.previewRefreshBtn.classList.add('is-spinning');
+  setTimeout(() => els.previewRefreshBtn?.classList.remove('is-spinning'), 560);
+  if (/^https?:\/\//i.test(u)) {
+    loadPreviewUrl(u, { forceReload: true });
+  }
+});
 els.previewGoBtn.addEventListener('click', () => {
   const u = els.previewUrlBarInput.value.trim();
   if (/^https?:\/\//i.test(u)) {
     const repo = state.previewActiveRepo || activeContactInfo().repo || state.activeRepo;
     state.previewUrls = { ...(state.previewUrls || {}), [repo]: u };
     saveJson(STORAGE_KEYS.previewUrls, state.previewUrls);
-    loadPreviewUrl(u);
+    pushSyncedWorkspaceRepos();
+    loadPreviewUrl(u, { forceReload: true });
     updatePreviewButton();
+    showGaeoToast('Preview Saved', `${projectDisplayName(repo)} URL updated.`);
+  }
+});
+els.previewUrlBarInput?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    els.previewGoBtn?.click();
   }
 });
 let previewResizeTimer = null;
@@ -5079,12 +5233,11 @@ function renderModelsGuide() {
       <div class="models-section-head">${escapeHtml(section.group)}</div>
       <div class="models-grid">
         ${section.items.map((m) => {
-    const isActive = m.kind === 'agy'
-      ? (activeFast === m.id || activeAgent === m.id)
-      : (m.kind === 'agent' ? activeAgent === m.id : activeFast === m.id);
-    const modeTag = m.kind === 'agy' ? 'Ask · Plan · Agent' : (m.kind === 'agent' ? 'Agent (CI)' : 'Ask / Plan');
-    const liveU = m.kind === 'agy' ? getLiveUsageForModel(m.id) : null;
-    const localU = m.kind !== 'agy' ? getLocalSessionQuota(m.id) : null;
+    const isActive = activeComposerModelId() === m.id;
+    const modeTag = 'Ask · Plan · Agent · Low–XHigh';
+    const isAgyCard = isAntigravityBridgeProvider(m.id);
+    const liveU = isAgyCard ? getLiveUsageForModel(m.id) : null;
+    const localU = !isAgyCard && !isCloudGatewayModel(m.id) ? getLocalSessionQuota(m.id) : null;
     const quotaHtml = liveU?.fiveHour?.remaining_pct != null
       ? `
           <div class="model-card-quota">
@@ -5152,32 +5305,8 @@ function renderModelsGuide() {
 
   els.modelsCatalogBody.querySelectorAll('.pick-guide-model-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const kind = btn.dataset.mKind;
       const id = btn.dataset.mId;
-      if (kind === 'agy') {
-        state.fastProvider = id;
-        state.model = id;
-        localStorage.setItem(STORAGE_KEYS.fastProvider, id);
-        localStorage.setItem(STORAGE_KEYS.model, id);
-        if (els.fastProviderSelect) els.fastProviderSelect.value = id;
-        if (els.fastModelSelect) els.fastModelSelect.value = id;
-        if (els.modelSelect) els.modelSelect.value = id;
-      } else if (kind === 'agent') {
-        state.model = id;
-        localStorage.setItem(STORAGE_KEYS.model, id);
-        if (els.modelSelect) els.modelSelect.value = id;
-        state.mode = 'agent';
-        localStorage.setItem(STORAGE_KEYS.mode, 'agent');
-      } else {
-        state.fastProvider = id;
-        localStorage.setItem(STORAGE_KEYS.fastProvider, id);
-        if (els.fastProviderSelect) els.fastProviderSelect.value = id;
-        if (els.fastModelSelect) els.fastModelSelect.value = id;
-        if (state.mode === 'agent') {
-          state.mode = 'ask';
-          localStorage.setItem(STORAGE_KEYS.mode, 'ask');
-        }
-      }
+      selectUnifiedModel(id);
       updateModeUi();
       updatePlaceholder();
       renderModelsGuide();
@@ -5287,10 +5416,21 @@ if ('serviceWorker' in navigator) {
 if (els.savePasscodeBtn) {
   els.savePasscodeBtn.textContent = hasAppPasscode() ? 'Update Lock' : 'Set Lock';
 }
-// Migrate GITutor preview URL to live Render deployment if still pointing to placeholder pages.dev
+// Migrate GITutor & Klaro preview URLs to live Render deployments if still pointing to placeholder pages.dev
 if (state.previewUrls && (!state.previewUrls['Ricksmer/gitutor-agent'] || /gitutor-preview\.pages\.dev/i.test(state.previewUrls['Ricksmer/gitutor-agent']))) {
   state.previewUrls['Ricksmer/gitutor-agent'] = 'https://gitutor.onrender.com';
   saveJson(STORAGE_KEYS.previewUrls, state.previewUrls);
+}
+if (state.previewUrls && (!state.previewUrls['Ricksmer/Klaro-Cabatingan-Ricksmer-G1'] || /klaro-preview\.pages\.dev/i.test(state.previewUrls['Ricksmer/Klaro-Cabatingan-Ricksmer-G1']))) {
+  state.previewUrls['Ricksmer/Klaro-Cabatingan-Ricksmer-G1'] = 'https://klaro-u2ud.onrender.com/';
+  saveJson(STORAGE_KEYS.previewUrls, state.previewUrls);
+}
+// One-time v60 default migration: if GAEO Cloud AI session is unlocked and no Antigravity Bridge URL is configured, select Gemma 4 26B (Cloud) so chat works immediately out of the box
+if (!localStorage.getItem('devconsole_migrated_cf_v60')) {
+  if (state.gwSession && isAntigravityBridgeProvider(state.model) && !state.agBridgeUrl) {
+    selectUnifiedModel('cf/gemma-4-26b');
+  }
+  localStorage.setItem('devconsole_migrated_cf_v60', '1');
 }
 
 // ---------- 5-Hour Repeating Quota Reset Alert Timer ----------

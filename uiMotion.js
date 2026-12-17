@@ -125,6 +125,21 @@ function isInteractiveTarget(target) {
   return Boolean(target.closest('button, a, input, textarea, select, label, [role="button"], [data-no-drag]'));
 }
 
+function findScrollableAncestor(target, boundary) {
+  let node = target instanceof Element ? target : null;
+  while (node && node !== boundary) {
+    const cs = getComputedStyle(node);
+    const oy = cs.overflowY;
+    if ((oy === 'auto' || oy === 'scroll' || oy === 'overlay') && node.scrollHeight > node.clientHeight + 2) {
+      return node;
+    }
+    node = node.parentElement;
+  }
+  return null;
+}
+
+const DRAG_CHROME_SELECTOR = '.sheet-grabber, .sheet-handle, .modal-header, .preview-project-tabs, .preview-url-bar, .preview-foot-hint, .settings-tabs, .ideas-filter-row, .modal-footer, .side-panel-head';
+
 // ---------- Initial Page Boot Veil & Non-Uniform Staggered Reveal ----------
 
 const STAGGER_DELAYS_MS = [0, 42, 78, 108, 134, 156, 174, 190, 204, 216];
@@ -283,7 +298,7 @@ export function closeAnimatedModal(backdrop, { immediate = false, afterClose } =
   modalRegistry.set(backdrop, state);
 }
 
-// Attach physical 1:1 drag-down-to-dismiss to any modal / bottom sheet
+// Attach physical 1:1 drag-down & scroll-away-to-dismiss to any modal / bottom sheet
 export function attachModalDragDismiss(backdrop, onDismiss, { allowBackdropClick = true } = {}) {
   if (!backdrop) return;
   const card = backdrop.querySelector('.modal-card, .node-bottom-sheet');
@@ -310,13 +325,24 @@ export function attachModalDragDismiss(backdrop, onDismiss, { allowBackdropClick
 
   const tracker = new VelocityTracker(95);
   let activePointerId = null;
+  let activeTouchId = null;
   let startX = 0;
   let startY = 0;
   let startOffset = 0;
   let currentY = 0;
   let dragging = false;
+  let isDismissing = false;
   let startedFromScrollBody = false;
   let scrollBody = null;
+
+  // Track when each scrollable child last had scrollTop > 2 so inertial scroll-to-top doesn't misfire wheel dismiss
+  let lastNonZeroScrollTs = 0;
+  card.addEventListener('scroll', (e) => {
+    const t = e.target;
+    if (t instanceof Element && t.scrollTop > 2) {
+      lastNonZeroScrollTs = performance.now();
+    }
+  }, true);
 
   function applyDragY(y) {
     currentY = y;
@@ -330,22 +356,7 @@ export function attachModalDragDismiss(backdrop, onDismiss, { allowBackdropClick
     }
   }
 
-  card.addEventListener('pointerdown', (e) => {
-    if (activePointerId !== null) return;
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    if (isInteractiveTarget(e.target)) return;
-
-    const inGrabber = Boolean(e.target.closest('.sheet-grabber, .sheet-handle, .modal-header'));
-    const bodyEl = e.target.closest('.modal-body, .sheet-body, .file-viewer-body');
-
-    // Allow dragging from grabber/header ALWAYS, or from body when scrolled to top (touch or mouse)
-    if (!inGrabber) {
-      if (!bodyEl || bodyEl.scrollTop > 2) return;
-      // Don't hijack iframe/canvas/text selection on desktop mouse inside modal body
-      if (e.pointerType === 'mouse') return;
-    }
-
-    // Interrupt any active spring seamlessly from its live presentation value
+  function interruptSpring() {
     if (state.activeSpring) {
       startOffset = state.activeSpring.getValue();
       state.activeSpring.stop();
@@ -353,14 +364,155 @@ export function attachModalDragDismiss(backdrop, onDismiss, { allowBackdropClick
     } else {
       startOffset = 0;
     }
+  }
 
+  function completeDragRelease(velY) {
+    const h = Math.max(240, card.getBoundingClientRect().height || 480);
+    const projectedY = currentY + projectMomentum(velY, 0.99);
+    const shouldDismiss = currentY > Math.min(130, h * 0.24) || velY > 480 || (currentY > 34 && projectedY > h * 0.4);
+
+    if (shouldDismiss) {
+      isDismissing = true;
+      const exitEdge = Math.min(h + 16, Math.max(460, window.innerHeight * 0.7));
+      state.activeSpring = animateSpring({
+        from: currentY,
+        to: exitEdge + 180,
+        velocity: Math.max(velY, 1800),
+        stiffness: 520,
+        damping: 34,
+        stopAtEdge: true,
+        onUpdate: (v) => {
+          applyDragY(v);
+          if (v >= exitEdge && state.activeSpring) {
+            const sp = state.activeSpring;
+            state.activeSpring = null;
+            sp.stop();
+            isDismissing = false;
+            card.removeAttribute('data-dragging');
+            backdrop.removeAttribute('data-dragging');
+            backdrop.classList.remove('is-open', 'is-closing');
+            backdrop.classList.add('hidden');
+            backdrop.style.removeProperty('opacity');
+            card.style.removeProperty('transform');
+            onDismiss();
+          }
+        },
+        onComplete: () => {
+          if (!isDismissing) return;
+          state.activeSpring = null;
+          isDismissing = false;
+          card.removeAttribute('data-dragging');
+          backdrop.removeAttribute('data-dragging');
+          backdrop.classList.remove('is-open', 'is-closing');
+          backdrop.classList.add('hidden');
+          backdrop.style.removeProperty('opacity');
+          card.style.removeProperty('transform');
+          onDismiss();
+        }
+      });
+    } else {
+      state.activeSpring = animateSpring({
+        from: currentY,
+        to: 0,
+        velocity: velY,
+        stiffness: 360,
+        damping: 29,
+        onUpdate: (v) => applyDragY(v),
+        onComplete: () => {
+          state.activeSpring = null;
+          card.removeAttribute('data-dragging');
+          backdrop.removeAttribute('data-dragging');
+          backdrop.style.removeProperty('opacity');
+          card.style.removeProperty('transform');
+        }
+      });
+    }
+  }
+
+  // --- 1. Native Touch Events (iOS Safari / Mobile: pull-down-to-close from ANYWHERE when at scrollTop === 0) ---
+  card.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1 || activeTouchId !== null) return;
+    if (isInteractiveTarget(e.target)) return;
+    const t = e.touches[0];
+    const inChrome = Boolean(e.target.closest(DRAG_CHROME_SELECTOR));
+    const scrollable = findScrollableAncestor(e.target, card);
+
+    if (!inChrome && scrollable && scrollable.scrollTop > 2) return;
+
+    interruptSpring();
+    activeTouchId = t.identifier;
+    startX = t.clientX;
+    startY = t.clientY;
+    currentY = startOffset;
+    dragging = false;
+    startedFromScrollBody = !inChrome && Boolean(scrollable);
+    scrollBody = scrollable;
+    tracker.reset();
+    tracker.add(startOffset);
+  }, { passive: true });
+
+  card.addEventListener('touchmove', (e) => {
+    if (activeTouchId === null) return;
+    const t = [...e.touches].find((x) => x.identifier === activeTouchId);
+    if (!t) return;
+    const dx = t.clientX - startX;
+    const dy = t.clientY - startY;
+
+    if (!dragging) {
+      if (Math.hypot(dx, dy) < 7) return;
+      if (Math.abs(dx) > Math.abs(dy) * 1.15) {
+        activeTouchId = null;
+        return;
+      }
+      if (startedFromScrollBody && (dy <= 0 || (scrollBody && scrollBody.scrollTop > 2))) {
+        activeTouchId = null;
+        return;
+      }
+      dragging = true;
+      card.setAttribute('data-dragging', 'true');
+      backdrop.setAttribute('data-dragging', 'true');
+    }
+
+    if (e.cancelable) e.preventDefault();
+    const rawY = startOffset + dy;
+    const h = Math.max(240, card.getBoundingClientRect().height || 480);
+    const nextY = rawY < 0 ? rubberband(rawY, h * 0.45, 0.35) : rawY;
+    tracker.add(nextY);
+    applyDragY(nextY);
+  }, { passive: false });
+
+  function finishTouch(e) {
+    if (activeTouchId === null) return;
+    const ended = [...(e.changedTouches || [])].some((x) => x.identifier === activeTouchId);
+    if (!ended) return;
+    activeTouchId = null;
+    if (!dragging) return;
+    dragging = false;
+    completeDragRelease(tracker.getVelocity());
+  }
+
+  card.addEventListener('touchend', finishTouch, { passive: true });
+  card.addEventListener('touchcancel', finishTouch, { passive: true });
+
+  // --- 2. Desktop Mouse / Pen Drag-Down-to-Dismiss ---
+  card.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') return; // Handled cleanly by native touch listeners above
+    if (activePointerId !== null) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (isInteractiveTarget(e.target)) return;
+
+    const inChrome = Boolean(e.target.closest(DRAG_CHROME_SELECTOR));
+    const scrollable = findScrollableAncestor(e.target, card);
+    if (!inChrome && scrollable) return; // Don't hijack desktop text selection inside scrollable bodies
+
+    interruptSpring();
     activePointerId = e.pointerId;
     startX = e.clientX;
     startY = e.clientY;
     currentY = startOffset;
     dragging = false;
-    startedFromScrollBody = !inGrabber && Boolean(bodyEl);
-    scrollBody = bodyEl;
+    startedFromScrollBody = false;
+    scrollBody = null;
     tracker.reset();
     tracker.add(startOffset);
   });
@@ -371,13 +523,8 @@ export function attachModalDragDismiss(backdrop, onDismiss, { allowBackdropClick
     const dy = e.clientY - startY;
 
     if (!dragging) {
-      // Hysteresis: wait ~8px and ensure downward/vertical intent
-      if (Math.hypot(dx, dy) < 8) return;
-      if (Math.abs(dx) > Math.abs(dy) * 1.1) {
-        activePointerId = null;
-        return;
-      }
-      if (startedFromScrollBody && (dy <= 0 || (scrollBody && scrollBody.scrollTop > 2))) {
+      if (Math.hypot(dx, dy) < 7) return;
+      if (Math.abs(dx) > Math.abs(dy) * 1.15) {
         activePointerId = null;
         return;
       }
@@ -400,54 +547,61 @@ export function attachModalDragDismiss(backdrop, onDismiss, { allowBackdropClick
     if (!dragging) return;
     dragging = false;
     try { card.releasePointerCapture(e.pointerId); } catch { /* noop */ }
-
-    const h = Math.max(240, card.getBoundingClientRect().height || 480);
-    const velY = tracker.getVelocity(); // px/s
-    const projectedY = currentY + projectMomentum(velY, 0.99);
-    const shouldDismiss = currentY > h * 0.28 || velY > 520 || (currentY > 36 && projectedY > h * 0.44);
-
-    if (shouldDismiss) {
-      const targetY = Math.max(h + 24, window.innerHeight * 0.85);
-      state.activeSpring = animateSpring({
-        from: currentY,
-        to: targetY,
-        velocity: Math.max(velY, 420),
-        stiffness: 310,
-        damping: 34, // critically damped clean exit, zero bounce
-        stopAtEdge: true,
-        onUpdate: (v) => applyDragY(v),
-        onComplete: () => {
-          state.activeSpring = null;
-          card.removeAttribute('data-dragging');
-          backdrop.removeAttribute('data-dragging');
-          backdrop.classList.remove('is-open', 'is-closing');
-          backdrop.classList.add('hidden');
-          backdrop.style.removeProperty('opacity');
-          card.style.removeProperty('transform');
-          onDismiss();
-        }
-      });
-    } else {
-      state.activeSpring = animateSpring({
-        from: currentY,
-        to: 0,
-        velocity: velY,
-        stiffness: 360,
-        damping: 29, // snappy tactile settle with subtle physical feel
-        onUpdate: (v) => applyDragY(v),
-        onComplete: () => {
-          state.activeSpring = null;
-          card.removeAttribute('data-dragging');
-          backdrop.removeAttribute('data-dragging');
-          backdrop.style.removeProperty('opacity');
-          card.style.removeProperty('transform');
-        }
-      });
-    }
+    completeDragRelease(tracker.getVelocity());
   }
 
   card.addEventListener('pointerup', finishDrag);
   card.addEventListener('pointercancel', finishDrag);
+
+  // --- 3. Desktop Trackpad / Mouse Wheel Scroll-Away-to-Close ---
+  let wheelPullY = 0;
+  let wheelSettleTimer = null;
+
+  card.addEventListener('wheel', (e) => {
+    if (backdrop.classList.contains('hidden') || dragging || isDismissing) return;
+    const target = e.target;
+    const inChrome = Boolean(target instanceof Element && target.closest(DRAG_CHROME_SELECTOR));
+    const scrollable = findScrollableAncestor(target, card);
+
+    // On non-scrollable panel chrome (grabber, header, preview bars, footer), scrolling down or pulling past top slides the panel down
+    // Inside a scrollable body, ONLY activate when resting at scrollTop === 0 (with 240ms guard) and pulling down past top (deltaY < 0)
+    let pullDelta = 0;
+    if (inChrome && !scrollable) {
+      pullDelta = Math.abs(e.deltaY) * 0.65;
+    } else if (scrollable && scrollable.scrollTop <= 1 && e.deltaY < 0 && performance.now() - lastNonZeroScrollTs > 240) {
+      pullDelta = Math.abs(e.deltaY) * 0.55;
+    } else if (!scrollable && e.deltaY < 0) {
+      pullDelta = Math.abs(e.deltaY) * 0.55;
+    } else {
+      return;
+    }
+
+    if (pullDelta <= 0) return;
+    if (e.cancelable) e.preventDefault();
+
+    state.activeSpring?.stop();
+    state.activeSpring = null;
+    wheelPullY = Math.min(260, wheelPullY + pullDelta);
+    card.setAttribute('data-dragging', 'true');
+    backdrop.setAttribute('data-dragging', 'true');
+    applyDragY(wheelPullY);
+
+    clearTimeout(wheelSettleTimer);
+    if (wheelPullY >= 125) {
+      const releaseY = wheelPullY;
+      wheelPullY = 0;
+      currentY = releaseY;
+      completeDragRelease(620);
+      return;
+    }
+
+    wheelSettleTimer = setTimeout(() => {
+      const releaseY = wheelPullY;
+      wheelPullY = 0;
+      currentY = releaseY;
+      completeDragRelease(0);
+    }, 180);
+  }, { passive: false });
 }
 
 // ---------- Left Sidebar Drawer Drag-Left-to-Dismiss (+ Edge Swipe Open) ----------
@@ -798,6 +952,167 @@ export function attachAdaptivePanelGesture({
 
   panel.addEventListener('pointerup', finish);
   panel.addEventListener('pointercancel', finish);
+
+  // Also support native touch pull-down-to-close on mobile bottom sheet without iOS scroll hijack
+  let panelTouchId = null;
+  let panelScrollable = null;
+  panel.addEventListener('touchstart', (e) => {
+    if (!isOpen() || !isMobile() || e.touches.length !== 1 || panelTouchId !== null) return;
+    if (isInteractiveTarget(e.target)) return;
+    const inHeader = Boolean(e.target.closest('.sheet-handle, .sheet-grabber, .side-panel-head'));
+    const scrollable = findScrollableAncestor(e.target, panel);
+    if (!inHeader && scrollable && scrollable.scrollTop > 2) return;
+    if (activeSpring) {
+      startOffset = activeSpring.getValue();
+      activeSpring.stop();
+      activeSpring = null;
+    } else {
+      startOffset = 0;
+    }
+    const t = e.touches[0];
+    panelTouchId = t.identifier;
+    panelScrollable = inHeader ? null : scrollable;
+    axis = 'y';
+    startX = t.clientX;
+    startY = t.clientY;
+    currentOffset = startOffset;
+    dragging = false;
+    tracker.reset();
+    tracker.add(startOffset);
+  }, { passive: true });
+
+  panel.addEventListener('touchmove', (e) => {
+    if (panelTouchId === null) return;
+    const t = [...e.touches].find((x) => x.identifier === panelTouchId);
+    if (!t) return;
+    const dx = t.clientX - startX;
+    const dy = t.clientY - startY;
+    if (!dragging) {
+      if (Math.hypot(dx, dy) < 7) return;
+      if (Math.abs(dx) > Math.abs(dy) * 1.15) {
+        panelTouchId = null;
+        return;
+      }
+      if (panelScrollable && (dy <= 0 || panelScrollable.scrollTop > 2)) {
+        panelTouchId = null;
+        return;
+      }
+      dragging = true;
+      panel.setAttribute('data-dragging', 'true');
+      backdrop?.setAttribute('data-dragging', 'true');
+    }
+    if (e.cancelable) e.preventDefault();
+    const dim = Math.max(240, panel.getBoundingClientRect().height || 460);
+    const raw = startOffset + dy;
+    const next = raw < 0 ? rubberband(raw, dim * 0.4, 0.34) : raw;
+    tracker.add(next);
+    applyOffset(next);
+  }, { passive: false });
+
+  function finishPanelTouch(e) {
+    if (panelTouchId === null) return;
+    const ended = [...(e.changedTouches || [])].some((x) => x.identifier === panelTouchId);
+    if (!ended) return;
+    panelTouchId = null;
+    if (!dragging) return;
+    dragging = false;
+    const rect = panel.getBoundingClientRect();
+    const dim = Math.max(240, rect.height || 460);
+    const vel = tracker.getVelocity();
+    const projected = currentOffset + projectMomentum(vel, 0.99);
+    const shouldDismiss = currentOffset > Math.min(125, dim * 0.24) || vel > 460 || (currentOffset > 30 && projected > dim * 0.4);
+    if (shouldDismiss) {
+      activeSpring = animateSpring({
+        from: currentOffset,
+        to: dim + 24,
+        velocity: Math.max(vel, 420),
+        stiffness: 320,
+        damping: 34,
+        stopAtEdge: true,
+        onUpdate: (v) => applyOffset(v),
+        onComplete: () => {
+          activeSpring = null;
+          resetInline();
+          onClose();
+        }
+      });
+    } else {
+      activeSpring = animateSpring({
+        from: currentOffset,
+        to: 0,
+        velocity: vel,
+        stiffness: 360,
+        damping: 29,
+        onUpdate: (v) => applyOffset(v),
+        onComplete: () => {
+          activeSpring = null;
+          resetInline();
+        }
+      });
+    }
+  }
+  panel.addEventListener('touchend', finishPanelTouch, { passive: true });
+  panel.addEventListener('touchcancel', finishPanelTouch, { passive: true });
+
+  // Desktop wheel scroll-away on side-panel header
+  let panelWheel = 0;
+  let panelWheelTimer = null;
+  let panelDismissing = false;
+  panel.addEventListener('wheel', (e) => {
+    if (!isOpen() || dragging || panelDismissing) return;
+    const inHeader = Boolean(e.target instanceof Element && e.target.closest('.sheet-handle, .sheet-grabber, .side-panel-head'));
+    if (!inHeader) return;
+    const mobile = isMobile();
+    axis = mobile ? 'y' : 'x';
+    const delta = mobile ? Math.abs(e.deltaY) : (Math.abs(e.deltaX) > 4 ? Math.max(0, e.deltaX) : Math.abs(e.deltaY));
+    if (delta <= 0) return;
+    if (e.cancelable) e.preventDefault();
+    panelWheel = Math.min(240, panelWheel + delta * 0.65);
+    panel.setAttribute('data-dragging', 'true');
+    applyOffset(panelWheel);
+    clearTimeout(panelWheelTimer);
+    if (panelWheel >= 120) {
+      panelDismissing = true;
+      const dim = mobile ? Math.max(240, panel.getBoundingClientRect().height) : Math.max(240, panel.getBoundingClientRect().width);
+      const fromV = panelWheel;
+      panelWheel = 0;
+      const finishPanelClose = () => {
+        if (!panelDismissing) return;
+        activeSpring?.stop();
+        activeSpring = null;
+        panelDismissing = false;
+        resetInline();
+        onClose();
+      };
+      activeSpring = animateSpring({
+        from: fromV,
+        to: dim + 140,
+        velocity: 1300,
+        stiffness: 420,
+        damping: 32,
+        stopAtEdge: true,
+        onUpdate: (v) => {
+          applyOffset(v);
+          if (v >= dim + 12) finishPanelClose();
+        },
+        onComplete: finishPanelClose
+      });
+      return;
+    }
+    panelWheelTimer = setTimeout(() => {
+      const fromV = panelWheel;
+      panelWheel = 0;
+      activeSpring = animateSpring({
+        from: fromV,
+        to: 0,
+        velocity: 0,
+        stiffness: 360,
+        damping: 29,
+        onUpdate: (v) => applyOffset(v),
+        onComplete: () => { activeSpring = null; resetInline(); }
+      });
+    }, 180);
+  }, { passive: false });
 }
 
 // ---------- Swipe-Up-to-Dismiss on Dynamic Island Toast ----------

@@ -2093,6 +2093,81 @@ select.select-input {
   transition: none !important;
 }
 
+.docs-pdf-circle-btn {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--accent-text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--neu-raised-sm);
+  flex-shrink: 0;
+}
+
+.docs-pdf-circle-btn:active {
+  transform: scale(0.95);
+  box-shadow: var(--neu-pressed);
+}
+
+.advanced-ai-details {
+  border-radius: 16px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.advanced-ai-summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 12px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  user-select: none;
+}
+
+.advanced-ai-summary::-webkit-details-marker {
+  display: none;
+}
+
+.advanced-ai-summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-right: 1.8px solid currentColor;
+  border-bottom: 1.8px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 200ms var(--ease-out);
+  margin-right: 2px;
+}
+
+.advanced-ai-details[open] .advanced-ai-summary::after {
+  transform: rotate(-135deg);
+}
+
+.advanced-ai-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--separator);
+}
+
+.modal-card[data-dragging="true"] iframe {
+  pointer-events: none !important;
+}
+
+.modal-header,
+.preview-project-tabs,
+.preview-foot-hint {
+  touch-action: pan-x;
+}
+
 .sheet-grabber {
   width: 100%;
   display: flex;
@@ -2981,6 +3056,7 @@ body.self-dev-mode .composer-wrap {
   display: block;
   border: none;
   background: #ffffff;
+  transform-origin: 0 0;
 }
 
 .preview-foot-hint {
@@ -4843,12 +4919,13 @@ body.auth-locked .gaeo-toast {
 
   .topbar .topbar-left .icon-btn,
   .topbar .topbar-more-btn,
-  .topbar .topbar-page-link {
+  .topbar .topbar-page-link,
+  .topbar .docs-pdf-circle-btn {
     width: 42px;
     height: 42px;
     min-width: 42px;
     padding: 0;
-    border-radius: var(--radius-pill);
+    border-radius: 50%;
     justify-content: center;
   }
 

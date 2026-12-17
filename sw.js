@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gaeo-v61';
+const CACHE_NAME = 'gaeo-v62';
 const OFFLINE_LIB_CACHE = 'gaeo-offline-libs-v1';
 const APP_ASSETS = [
   './',
@@ -17,7 +17,8 @@ const APP_ASSETS = [
   './fileViewer.js',
   './vaultCrypto.js',
   './manifest.json',
-  './icon.svg'
+  './icon.svg',
+  './docs/GAEO-System-Guide.pdf'
 ];
 
 self.addEventListener('install', (event) => {

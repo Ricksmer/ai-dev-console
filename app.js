@@ -1,7 +1,7 @@
-import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js?v=60';
-import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=60';
-import { saveFileBlob } from './fileStore.js?v=60';
-import { initGaeoBuddy } from './gaeoBuddy.js?v=60';
+import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js?v=62';
+import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=62';
+import { saveFileBlob } from './fileStore.js?v=62';
+import { initGaeoBuddy } from './gaeoBuddy.js?v=62';
 import {
   extractToolCalls,
   stripToolProtocol,
@@ -9,7 +9,7 @@ import {
   describeToolActivity,
   executeGaeoTool,
   tryDetectDirectWorkspaceIntent
-} from './gaeoTools.js?v=60';
+} from './gaeoTools.js?v=62';
 import {
   GAEO_GATEWAY_URL,
   unlockViaGatewayPassword,
@@ -18,7 +18,7 @@ import {
   hasAppPasscode,
   setAppPasscode,
   lockSessionNow
-} from './authGate.js?v=60';
+} from './authGate.js?v=62';
 import {
   openAnimatedModal,
   closeAnimatedModal,
@@ -28,7 +28,7 @@ import {
   initSegmentedControl,
   syncAnimatedCollapse,
   initThemeSystem
-} from './uiMotion.js?v=60';
+} from './uiMotion.js?v=62';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
@@ -224,44 +224,36 @@ const MODEL_GUIDE_CATALOG = [
     ]
   },
   {
-    group: 'Antigravity · Your Real Plan (Live PC / VM Bridge)',
+    group: 'GitHub Actions · 24/7 Cloud PR Runner',
     items: [
-      { id: 'agy/gemini-4-neon', kind: 'universal', name: 'Gemini 4 Neon', tier: 'Real AGY · Low–XHigh', tierCls: 'tier-power', desc: 'Your actual Antigravity flagship model with full Low, Medium, High, and Extra High thinking effort plus real agent execution.' },
-      { id: 'agy/gemini-4-carbon', kind: 'universal', name: 'Gemini 4 Carbon', tier: 'Real AGY · Balanced', tierCls: 'tier-power', desc: 'Your real Antigravity balanced reasoning model. Ideal daily driver to stretch your 5-hour Gemini quota further.' },
-      { id: 'agy/gemini-4-hydrogen', kind: 'universal', name: 'Gemini 4 Hydrogen', tier: 'Real AGY · Low–XHigh', tierCls: 'tier-power', desc: 'Fast, quota-efficient Gemini 4 model on your Antigravity account with Low through Extra High thinking levels.' },
-      { id: 'agy/gemini-pro-orchestrator-neon', kind: 'universal', name: 'Orchestrator (Neon)', tier: 'Real AGY · Multi-Step', tierCls: 'tier-power', desc: 'Antigravity’s native Orchestrator powered by Neon for coordinating complex multi-step engineering workflows.' },
-      { id: 'agy/claude-opus-5-5', kind: 'universal', name: 'Claude Opus 5.5', tier: 'Real AGY · Claude', tierCls: 'tier-power', desc: 'Uses your Antigravity Claude/GPT quota bucket with full Low–XHigh thinking controls.' },
-      { id: 'agy/claude-sonnet-5-5', kind: 'universal', name: 'Claude Sonnet 5.5', tier: 'Real AGY · Claude', tierCls: 'tier-power', desc: 'Fast, sharp Claude coding model on your Antigravity Claude/GPT quota bucket.' }
-    ]
-  },
-  {
-    group: 'GitHub Actions · Async Cloud PR Runner',
-    items: [
-      { id: 'opencode/nemotron-3.5-super-vl-free', kind: 'universal', name: 'Nemotron 3.5 Super (CI)', tier: 'Cloud CI', tierCls: 'tier-unlimited', desc: 'Runs inside GitHub Actions for full repo checkout, build tests, and automated Pull Requests.' },
-      { id: 'opencode/flint-40b-free', kind: 'universal', name: 'Flint 40B (CI)', tier: 'Cloud CI', tierCls: 'tier-unlimited', desc: 'Dense 40B engineering model for heavy backend logic and multi-file refactors in CI.' },
-      { id: 'opencode/mimo-v2.6-flash-free', kind: 'universal', name: 'MiMo V2.6 Flash (CI)', tier: 'Cloud CI', tierCls: 'tier-unlimited', desc: 'Fast, sharp cloud coder ideal for rapid iterations, bug fixes, and automated tests.' },
+      { id: 'opencode/nemotron-3.5-super-vl-free', kind: 'universal', name: 'Nemotron 3.5 Super (CI)', tier: '24/7 Cloud CI', tierCls: 'tier-unlimited', desc: 'Runs inside GitHub Actions Linux containers for full repo checkout, build tests, and automated Pull Requests with zero PC needed.' },
+      { id: 'opencode/flint-40b-free', kind: 'universal', name: 'Flint 40B (CI)', tier: '24/7 Cloud CI', tierCls: 'tier-unlimited', desc: 'Dense 40B engineering model for heavy backend logic and multi-file refactors in CI.' },
+      { id: 'opencode/mimo-v2.6-flash-free', kind: 'universal', name: 'MiMo V2.6 Flash (CI)', tier: '24/7 Cloud CI', tierCls: 'tier-unlimited', desc: 'Fast, sharp cloud coder ideal for rapid iterations, bug fixes, and automated tests.' },
       { id: 'google/gemini-4-neon', kind: 'universal', name: 'Gemini 4 Neon (CI)', tier: 'Repo Secret', tierCls: 'tier-power', desc: 'Runs Gemini 4 Neon inside GitHub Actions using GEMINI_API_KEY in repo secrets.' },
       { id: 'anthropic/claude-sonnet-4-6', kind: 'universal', name: 'Claude Sonnet 4.6 (CI)', tier: 'Repo Secret', tierCls: 'tier-power', desc: 'Runs Claude Sonnet inside GitHub Actions using ANTHROPIC_API_KEY secret.' }
     ]
   },
   {
-    group: 'Direct API Keys (Optional Fallback)',
+    group: 'Direct Cloud APIs (Optional Key · Zero PC Needed)',
     items: [
-      { id: 'gemini-4-neon', kind: 'universal', name: 'Gemini 4 Neon (API)', tier: 'API Key', tierCls: 'tier-power', desc: 'Direct Gemini API call using your AIza key with thinkingLevel control.' },
-      { id: 'gemini-4-carbon', kind: 'universal', name: 'Gemini 4 Carbon (API)', tier: 'API Key', tierCls: 'tier-power', desc: 'Direct Gemini API balanced model with configurable thinking effort.' },
-      { id: 'gemini-4-hydrogen', kind: 'universal', name: 'Gemini 4 Hydrogen (API)', tier: 'API Key', tierCls: 'tier-power', desc: 'Fast Gemini 4 daily driver via direct API key (1M context + vision).' },
-      { id: 'gemini-3.5-flash-lite', kind: 'universal', name: 'Gemini 3.5 Flash-Lite', tier: 'API Key · Fast', tierCls: 'tier-unlimited', desc: 'Fastest 1M-context Gemini model for instant replies with minimal quota burn.' },
-      { id: 'groq', kind: 'universal', name: 'Groq · Llama 3.3 70B', tier: 'API Key · Fast', tierCls: 'tier-unlimited', desc: 'Sub-second 70B open model on Groq LPUs.' },
-      { id: 'groq-qwen', kind: 'universal', name: 'Groq · Qwen 3 32B', tier: 'API Key · Coder', tierCls: 'tier-unlimited', desc: 'Alibaba Qwen 3 32B running on Groq for crisp coding and structured plans.' },
-      { id: 'groq-gemma', kind: 'universal', name: 'Groq · Llama 4 Scout', tier: 'API Key · Vision', tierCls: 'tier-unlimited', desc: 'Fast multimodal vision model on Groq for analyzing screenshots and images.' }
+      { id: 'gemini-4-neon', kind: 'universal', name: 'Gemini 4 Neon (API)', tier: 'Cloud API Key', tierCls: 'tier-power', desc: 'Direct Gemini API call using your AIza key with thinkingLevel control — runs 24/7 from the cloud.' },
+      { id: 'gemini-4-carbon', kind: 'universal', name: 'Gemini 4 Carbon (API)', tier: 'Cloud API Key', tierCls: 'tier-power', desc: 'Direct Gemini API balanced model with configurable thinking effort.' },
+      { id: 'gemini-4-hydrogen', kind: 'universal', name: 'Gemini 4 Hydrogen (API)', tier: 'Cloud API Key', tierCls: 'tier-power', desc: 'Fast Gemini 4 daily driver via direct API key (1M context + vision).' },
+      { id: 'gemini-3.5-flash-lite', kind: 'universal', name: 'Gemini 3.5 Flash-Lite', tier: 'Cloud API · Fast', tierCls: 'tier-unlimited', desc: 'Fastest 1M-context Gemini model for instant replies with minimal quota burn.' },
+      { id: 'groq', kind: 'universal', name: 'Groq · Llama 3.3 70B', tier: 'Cloud API · Fast', tierCls: 'tier-unlimited', desc: 'Sub-second 70B open model on Groq LPUs.' },
+      { id: 'groq-qwen', kind: 'universal', name: 'Groq · Qwen 3 32B', tier: 'Cloud API · Coder', tierCls: 'tier-unlimited', desc: 'Alibaba Qwen 3 32B running on Groq for crisp coding and structured plans.' },
+      { id: 'groq-gemma', kind: 'universal', name: 'Groq · Llama 4 Scout', tier: 'Cloud API · Vision', tierCls: 'tier-unlimited', desc: 'Fast multimodal vision model on Groq for analyzing screenshots and images.' }
     ]
   },
   {
-    group: 'Local Models on Your PC (Ollama · Desktop)',
-    localOnly: true,
+    group: 'Cloud VM Bridge · Antigravity CLI (Optional Always-On VM)',
     items: [
-      { id: 'ollama-gemma12', kind: 'universal', name: 'Gemma 4 12B (Local)', tier: 'Local · Offline', tierCls: 'tier-unlimited', desc: 'Private, offline reasoning & planning running locally on your PC via Ollama.' },
-      { id: 'ollama-qwen7', kind: 'universal', name: 'Qwen 2.5 Coder 7B (Local)', tier: 'Local · Offline', tierCls: 'tier-unlimited', desc: 'Fits in local GPU VRAM for fast, unlimited offline coding.' }
+      { id: 'agy/gemini-4-neon', kind: 'universal', name: 'Gemini 4 Neon (VM)', tier: 'Cloud VM · Low–XHigh', tierCls: 'tier-power', desc: 'Connects to an optional always-on cloud VM hosting your signed-in Antigravity CLI with full thinking controls.' },
+      { id: 'agy/gemini-4-carbon', kind: 'universal', name: 'Gemini 4 Carbon (VM)', tier: 'Cloud VM · Balanced', tierCls: 'tier-power', desc: 'Balanced Gemini 4 reasoning via optional always-on Cloud VM bridge.' },
+      { id: 'agy/gemini-4-hydrogen', kind: 'universal', name: 'Gemini 4 Hydrogen (VM)', tier: 'Cloud VM · Low–XHigh', tierCls: 'tier-power', desc: 'Fast Gemini 4 daily driver via optional always-on Cloud VM bridge.' },
+      { id: 'agy/gemini-pro-orchestrator-neon', kind: 'universal', name: 'Orchestrator (Neon)', tier: 'Cloud VM · Multi-Step', tierCls: 'tier-power', desc: 'Native Orchestrator powered by Neon via optional Cloud VM bridge.' },
+      { id: 'agy/claude-opus-5-5', kind: 'universal', name: 'Claude Opus 5.5 (VM)', tier: 'Cloud VM · Claude', tierCls: 'tier-power', desc: 'Uses your Antigravity Claude/GPT quota bucket via optional Cloud VM bridge.' },
+      { id: 'agy/claude-sonnet-5-5', kind: 'universal', name: 'Claude Sonnet 5.5 (VM)', tier: 'Cloud VM · Claude', tierCls: 'tier-power', desc: 'Fast Claude coding model via optional Cloud VM bridge.' }
     ]
   }
 ];
@@ -3459,7 +3451,7 @@ async function invokeSingleLlmTurn({
       });
     } catch (err) {
       if (err?.name === 'AbortError') throw err;
-      throw new Error(`Could not reach Antigravity Bridge at ${bridgeBase}. Start your PC bridge (antigravity-bridge/start-local-windows.ps1) or switch to a GAEO Cloud AI model.`);
+      throw new Error(`Could not reach Cloud VM Bridge at ${bridgeBase}. Switch to any GAEO Cloud AI model (always on, zero PC needed).`);
     }
     if (!res.ok) {
       const errData = await res.json().catch(() => ({}));
@@ -3677,7 +3669,7 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = [], directOpts 
   }
 
   if (useAntigravityBridge && (!state.agBridgeUrl || !state.agBridgeToken)) {
-    openSettings('Enter your Antigravity Bridge URL in Settings → AI, or pick a GAEO Cloud AI model (always on, no bridge needed).');
+    openSettings('No Cloud VM Bridge URL configured — pick any GAEO Cloud AI model (24/7 serverless, zero PC needed) or enter a Cloud VM URL in Settings → AI.');
     document.querySelector('[data-settings-tab="ai"]')?.click();
     return;
   }
@@ -5046,7 +5038,7 @@ els.openPreviewBtn.addEventListener('click', () => {
   const url = latestPreviewUrlInChat() || previewUrlForRepo(contact.repo);
   openPreviewModal(url, `${projectDisplayName(contact.repo)} · Preview`);
 });
-els.closePreviewBtn.addEventListener('click', closePreviewModal);
+els.closePreviewBtn?.addEventListener('click', closePreviewModal);
 els.previewModeDesktopBtn.addEventListener('click', () => {
   state.previewMode = 'desktop';
   applyPreviewScale();
@@ -5203,12 +5195,14 @@ function renderModelsGuide() {
       </div>
     `
     : `
-      <div class="models-live-banner muted-banner">
+      <div class="models-live-banner ${state.gwSession ? '' : 'muted-banner'}">
         <div class="models-live-head">
-          <span class="models-live-title">Antigravity Live Quota</span>
-          <button type="button" id="modelsOpenBridgeBtn" class="pill-btn small">${state.agBridgeUrl ? 'Sync Now' : 'Connect Bridge'}</button>
+          <span class="models-live-title">GAEO Cloud AI · 24/7 Serverless</span>
+          <button type="button" id="modelsOpenBridgeBtn" class="pill-btn small">${state.gwSession ? 'Active' : 'Unlock'}</button>
         </div>
-        <div class="models-live-sub">Connect your local PC or GCP Antigravity Bridge in Settings → AI to run actual Antigravity models &amp; view real 5-hour / weekly quota.</div>
+        <div class="models-live-sub">${state.gwSession
+          ? 'Connected to your private Cloudflare Edge Gateway — all 6 Cloud AI models &amp; GitHub Actions CI run 24/7 with zero PC needed.'
+          : 'Enter your GAEO password in Settings → AI to activate 24/7 Cloud AI with zero PC needed.'}</div>
       </div>
     `;
 
@@ -5288,11 +5282,11 @@ function renderModelsGuide() {
     syncAntigravityBridge({ force: true, quiet: false });
   });
   els.modelsCatalogBody.querySelector('#modelsOpenBridgeBtn')?.addEventListener('click', () => {
-    if (state.agBridgeUrl && state.agBridgeToken) {
-      syncAntigravityBridge({ force: true, quiet: false });
+    if (state.gwSession) {
+      showGaeoToast('GAEO Cloud AI Active', '24/7 Cloudflare Edge Gateway connected — zero PC needed.');
     } else {
       closeModelsModal();
-      openSettings('Paste your Antigravity Bridge URL and GAEO_BRIDGE_TOKEN to sync live quota.');
+      openSettings('Enter your GAEO password in Settings → AI (Unlock & Fill) to activate 24/7 Cloud AI.');
       document.querySelector('[data-settings-tab="ai"]')?.click();
     }
   });
@@ -5425,12 +5419,12 @@ if (state.previewUrls && (!state.previewUrls['Ricksmer/Klaro-Cabatingan-Ricksmer
   state.previewUrls['Ricksmer/Klaro-Cabatingan-Ricksmer-G1'] = 'https://klaro-u2ud.onrender.com/';
   saveJson(STORAGE_KEYS.previewUrls, state.previewUrls);
 }
-// One-time v60 default migration: if GAEO Cloud AI session is unlocked and no Antigravity Bridge URL is configured, select Gemma 4 26B (Cloud) so chat works immediately out of the box
-if (!localStorage.getItem('devconsole_migrated_cf_v60')) {
-  if (state.gwSession && isAntigravityBridgeProvider(state.model) && !state.agBridgeUrl) {
+// One-time v62 cloud-first migration: switch off local Ollama or unconfigured VM bridge to 24/7 GAEO Cloud AI
+if (!localStorage.getItem('devconsole_migrated_cf_v62')) {
+  if (isLocalOllamaProvider(state.model) || (isAntigravityBridgeProvider(state.model) && !state.agBridgeUrl)) {
     selectUnifiedModel('cf/gemma-4-26b');
   }
-  localStorage.setItem('devconsole_migrated_cf_v60', '1');
+  localStorage.setItem('devconsole_migrated_cf_v62', '1');
 }
 
 // ---------- 5-Hour Repeating Quota Reset Alert Timer ----------

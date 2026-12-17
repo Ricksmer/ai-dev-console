@@ -24,7 +24,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
-  <link rel="stylesheet" href="styles.css?v=58" />
+  <link rel="stylesheet" href="styles.css?v=59" />
 </head>
 
 <body class="auth-locked">
@@ -149,6 +149,29 @@
         <span>New Chat</span>
       </button>
 
+      <div class="sidebar-workspace-nav" aria-label="Workspace pages">
+        <a href="./artifacts.html?v=59" class="sidebar-nav-tile" title="Open Artifacts Graph &amp; Files">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+            <polyline points="2 17 12 22 22 17"></polyline>
+            <polyline points="2 12 12 17 22 12"></polyline>
+          </svg>
+          <span>Artifacts</span>
+          <span id="sidebarArtifactsDot" class="sidebar-nav-badge hidden">0</span>
+        </a>
+        <button id="openIdeasBtn" type="button" class="sidebar-nav-tile" title="Browse recommended features to add to GAEO">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 18h6"></path>
+            <path d="M10 22h4"></path>
+            <path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"></path>
+          </svg>
+          <span>Ideas</span>
+          <span class="sidebar-nav-badge">12</span>
+        </button>
+      </div>
+
       <div class="sidebar-section-head">
         <button id="toggleChatsBtn" type="button" class="section-collapse-btn" aria-expanded="true" title="Collapse or expand Chats">
           <svg class="section-chevron open" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
@@ -211,28 +234,11 @@
           </div>
         </div>
         <div class="topbar-actions-wrap">
-          <button id="topbarMoreBtn" type="button" class="icon-btn topbar-more-btn" title="Tools &amp; Actions" aria-label="Open tools menu" aria-expanded="false">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="5" r="1.5"></circle>
-              <circle cx="12" cy="12" r="1.5"></circle>
-              <circle cx="12" cy="19" r="1.5"></circle>
-            </svg>
-          </button>
-          <div id="topbarActions" class="topbar-actions">
-          <button id="openPreviewBtn" type="button" class="pill-btn topbar-icon-pill" title="Open Desktop Preview"
-            aria-label="Open Desktop Preview">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
-              <line x1="8" y1="21" x2="16" y2="21"></line>
-              <line x1="12" y1="17" x2="12" y2="21"></line>
-            </svg>
-            <span class="hide-sm">Preview</span>
-          </button>
-          <a id="openArtifactsBtn" href="./artifacts.html?v=58" class="pill-btn topbar-icon-pill"
+          <!-- Page Navigation (Always Direct — Never Mixed Into Chat/App Menu) -->
+          <a id="openArtifactsBtn" href="./artifacts.html?v=59" class="pill-btn topbar-icon-pill topbar-page-link"
             title="Open Artifacts Graph &amp; Folders" aria-label="Open Artifacts">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
-              stroke-linecap="round" stroke-linejoin="round">
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
               <polyline points="2 17 12 22 22 17"></polyline>
               <polyline points="2 12 12 17 22 12"></polyline>
@@ -240,69 +246,105 @@
             <span id="artifactsBadgeText" class="hide-sm">Artifacts</span>
             <span id="artifactsCountDot" class="icon-count-dot hidden">0</span>
           </a>
-          <button id="scheduleToggleBtn" class="pill-btn topbar-icon-pill hidden"
-            title="Queue thread for daily 8 AM run" aria-label="Toggle 8 AM schedule">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10"></circle>
-              <polyline points="12 6 12 12 16 14"></polyline>
+
+          <button id="topbarMoreBtn" type="button" class="icon-btn topbar-more-btn" title="Chat &amp; App Menu" aria-label="Open menu" aria-expanded="false">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="5" r="1.5"></circle>
+              <circle cx="12" cy="12" r="1.5"></circle>
+              <circle cx="12" cy="19" r="1.5"></circle>
             </svg>
-            <span id="scheduleToggleText" class="hide-sm">8 AM</span>
           </button>
-          <button id="copyChatBtn" class="icon-btn hidden" title="Copy entire chat" aria-label="Copy entire chat">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
-              stroke-linecap="round" stroke-linejoin="round">
-              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-            </svg>
-            <span class="topbar-menu-label">Copy Chat</span>
-          </button>
-          <button id="notifyBtn" class="icon-btn notify-btn" title="Enable background finish notifications" aria-label="Toggle notifications">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
-              stroke-linecap="round" stroke-linejoin="round">
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-              <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-            </svg>
-            <span class="topbar-menu-label">Notifications</span>
-            <span id="notifyDot" class="notify-dot hidden"></span>
-          </button>
-          <button id="themeToggleBtn" type="button" class="icon-btn" data-theme-toggle title="Switch to Light Mode" aria-label="Switch to Light Mode" aria-pressed="false">
-            <span class="theme-icon-moon" aria-hidden="true">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="5"></circle>
-                <line x1="12" y1="1" x2="12" y2="3"></line>
-                <line x1="12" y1="21" x2="12" y2="23"></line>
-                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-                <line x1="1" y1="12" x2="3" y2="12"></line>
-                <line x1="21" y1="12" x2="23" y2="12"></line>
-                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-              </svg>
-            </span>
-            <span class="theme-icon-sun" aria-hidden="true">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-              </svg>
-            </span>
-            <span class="topbar-menu-label" data-theme-label>Light Mode</span>
-          </button>
-          <button id="lockAppBtn" class="icon-btn" title="Lock GAEO" aria-label="Lock GAEO">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
-              stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-            </svg>
-            <span class="topbar-menu-label">Lock App</span>
-          </button>
-          <button id="refreshChatBtn" class="icon-btn" title="Refresh" aria-label="Refresh messages">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
-              stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="23 4 23 10 17 10"></polyline>
-              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
-            </svg>
-            <span class="topbar-menu-label">Refresh</span>
-          </button>
+
+          <!-- Segregated by Function: Chat Actions | Preferences | Security -->
+          <div id="topbarActions" class="topbar-actions" role="menu" aria-label="Chat and app controls">
+            <div class="topbar-menu-group" data-menu-group="chat">
+              <div class="topbar-menu-group-label" aria-hidden="true">Chat</div>
+              <button id="openPreviewBtn" type="button" class="pill-btn topbar-icon-pill" title="Open Live Preview"
+                aria-label="Open Live Preview">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                  <line x1="8" y1="21" x2="16" y2="21"></line>
+                  <line x1="12" y1="17" x2="12" y2="21"></line>
+                </svg>
+                <span class="hide-sm">Preview</span>
+              </button>
+              <button id="scheduleToggleBtn" class="pill-btn topbar-icon-pill hidden"
+                title="Queue thread for daily 8 AM run" aria-label="Toggle 8 AM schedule">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+                <span id="scheduleToggleText" class="hide-sm">8 AM</span>
+              </button>
+              <button id="copyChatBtn" class="icon-btn hidden" title="Copy entire chat" aria-label="Copy entire chat">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+                <span class="topbar-menu-label">Copy Chat</span>
+              </button>
+              <button id="refreshChatBtn" class="icon-btn" title="Refresh" aria-label="Refresh messages">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="23 4 23 10 17 10"></polyline>
+                  <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                </svg>
+                <span class="topbar-menu-label">Refresh</span>
+              </button>
+            </div>
+
+            <div class="topbar-menu-sep" aria-hidden="true"></div>
+
+            <div class="topbar-menu-group" data-menu-group="preferences">
+              <div class="topbar-menu-group-label" aria-hidden="true">Preferences</div>
+              <button id="notifyBtn" class="icon-btn notify-btn" title="Enable background finish notifications" aria-label="Toggle notifications">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                </svg>
+                <span class="topbar-menu-label">Notifications</span>
+                <span id="notifyDot" class="notify-dot hidden"></span>
+              </button>
+              <button id="themeToggleBtn" type="button" class="icon-btn" data-theme-toggle title="Switch to Light Mode" aria-label="Switch to Light Mode" aria-pressed="false">
+                <span class="theme-icon-moon" aria-hidden="true">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="5"></circle>
+                    <line x1="12" y1="1" x2="12" y2="3"></line>
+                    <line x1="12" y1="21" x2="12" y2="23"></line>
+                    <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                    <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                    <line x1="1" y1="12" x2="3" y2="12"></line>
+                    <line x1="21" y1="12" x2="23" y2="12"></line>
+                    <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                    <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                  </svg>
+                </span>
+                <span class="theme-icon-sun" aria-hidden="true">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                  </svg>
+                </span>
+                <span class="topbar-menu-label" data-theme-label>Light Mode</span>
+              </button>
+            </div>
+
+            <div class="topbar-menu-sep" aria-hidden="true"></div>
+
+            <div class="topbar-menu-group" data-menu-group="security">
+              <div class="topbar-menu-group-label" aria-hidden="true">Security</div>
+              <button id="lockAppBtn" class="icon-btn lock-menu-btn" title="Lock GAEO" aria-label="Lock GAEO">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+                <span class="topbar-menu-label">Lock App</span>
+              </button>
+            </div>
           </div>
         </div>
       </header>
@@ -854,6 +896,20 @@
 
         <!-- Tab 2: AI Engine -->
         <div class="settings-panel" data-settings-panel="ai">
+          <div class="settings-group keychain-card">
+            <div class="settings-label-row">
+              <label class="field-label" for="aiVaultPassQuickInput">One-Password AI Keychain</label>
+              <span id="keychainStatusChip" class="settings-chip">AES-256</span>
+            </div>
+            <input id="aiVaultPassQuickInput" type="password" class="text-input mono" placeholder="Master vault password (saves &amp; unlocks all keys)"
+              autocomplete="off" />
+            <div class="settings-inline-row" style="margin-top:8px;">
+              <button id="unlockKeychainBtn" type="button" class="secondary-btn compact" style="flex:1;">Unlock &amp; Fill</button>
+              <button id="saveKeychainBtn" type="button" class="secondary-btn compact" style="flex:1;">Save to Vault</button>
+            </div>
+            <div class="settings-owner-sub">Encrypts your Bridge password, URL, fallback keys, and model settings inside your private sync repo so you never re-enter keys on new devices.</div>
+          </div>
+
           <div class="settings-group">
             <label class="field-label" for="fastProviderSelect">Ask / Plan Engine</label>
             <select id="fastProviderSelect" class="select-input">
@@ -906,7 +962,7 @@
             </div>
             <input id="agBridgeUrlInput" type="url" class="text-input mono" placeholder="https://xxxx.trycloudflare.com or http://127.0.0.1:8787"
               autocomplete="off" />
-            <input id="agBridgeTokenInput" type="password" class="text-input mono" placeholder="GAEO_BRIDGE_TOKEN"
+            <input id="agBridgeTokenInput" type="password" class="text-input mono" placeholder="Bridge Password or Token"
               autocomplete="off" style="margin-top:6px;" />
             <div class="settings-inline-row" style="margin-top:8px;">
               <button id="testBridgeBtn" type="button" class="secondary-btn compact" style="flex:1;">Test &amp; Sync Quota</button>
@@ -1164,9 +1220,36 @@
     </div>
   </div>
 
+  <!-- Recommended Features / Ideas Modal -->
+  <div id="ideasModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ideasHeading">
+    <div class="modal-card modal-wide modal-models">
+      <div class="modal-header">
+        <div>
+          <h2 id="ideasHeading">Recommended Features</h2>
+          <div class="modal-sub">12 high-impact upgrades tailored for GAEO — tap Plan to build any idea</div>
+        </div>
+        <button id="closeIdeasBtn" type="button" class="icon-btn" aria-label="Close recommended features">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="ideas-filter-row" id="ideasFilterRow" role="tablist" aria-label="Filter feature ideas">
+        <button type="button" class="pill-btn small active" data-idea-cat="all" role="tab" aria-selected="true">All (12)</button>
+        <button type="button" class="pill-btn small" data-idea-cat="AI" role="tab" aria-selected="false">AI</button>
+        <button type="button" class="pill-btn small" data-idea-cat="Dev" role="tab" aria-selected="false">Dev</button>
+        <button type="button" class="pill-btn small" data-idea-cat="Mobile" role="tab" aria-selected="false">Mobile</button>
+        <button type="button" class="pill-btn small" data-idea-cat="Sync" role="tab" aria-selected="false">Sync</button>
+      </div>
+      <div id="ideasCatalogBody" class="modal-body models-catalog-body ideas-catalog-body"></div>
+    </div>
+  </div>
+
   <div id="gaeoToast" class="gaeo-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="app.js?v=58"></script>
+  <script type="module" src="app.js?v=59"></script>
   <script>
     setTimeout(function () {
       if (document.body.classList.contains('auth-locked') && !document.getElementById('ownerAuthGate')) {

@@ -5,16 +5,16 @@ import {
   decryptBinaryBytes,
   bytesToBase64,
   base64ToBytes
-} from './vaultCrypto.js?v=58';
+} from './vaultCrypto.js?v=59';
 import {
   ALLOWED_ARTIFACT_EXTS,
   fileExt,
   isAllowedArtifactFile,
   buildArtifactFromFile
-} from './mediaHelper.js?v=58';
-import { saveFileBlob, getFileBlob, deleteFileBlob, clearFileBlobs } from './fileStore.js?v=58';
-import { renderActualFile } from './fileViewer.js?v=58';
-import { enforceOwnerGate } from './authGate.js?v=58';
+} from './mediaHelper.js?v=59';
+import { saveFileBlob, getFileBlob, deleteFileBlob, clearFileBlobs } from './fileStore.js?v=59';
+import { renderActualFile } from './fileViewer.js?v=59';
+import { enforceOwnerGate } from './authGate.js?v=59';
 import {
   openAnimatedModal,
   closeAnimatedModal,
@@ -22,7 +22,7 @@ import {
   attachAdaptivePanelGesture,
   initSegmentedControl,
   initThemeSystem
-} from './uiMotion.js?v=58';
+} from './uiMotion.js?v=59';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',

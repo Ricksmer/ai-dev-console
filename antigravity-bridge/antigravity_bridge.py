@@ -38,6 +38,7 @@ except ImportError:
     HAS_AGY_SDK = False
 
 BRIDGE_TOKEN = os.environ.get("GAEO_BRIDGE_TOKEN", "").strip()
+BRIDGE_PASSWORD = os.environ.get("GAEO_BRIDGE_PASSWORD", "").strip()
 DEFAULT_AGY_MODEL = os.environ.get("ANTIGRAVITY_MODEL", "gemini-4-neon").strip() or "gemini-4-neon"
 DEFAULT_AGY_EFFORT = os.environ.get("ANTIGRAVITY_EFFORT", "medium").strip().lower() or "medium"
 AGY_AUTO_APPROVE = os.environ.get("AGY_AUTO_APPROVE", "0").strip() == "1"
@@ -133,16 +134,18 @@ class ChatRequest(BaseModel):
 
 
 def verify_auth(authorization: Optional[str]):
-    if not BRIDGE_TOKEN:
+    if not BRIDGE_TOKEN and not BRIDGE_PASSWORD:
         raise HTTPException(
             status_code=500,
-            detail="GAEO_BRIDGE_TOKEN is not configured on the bridge server.",
+            detail="Set GAEO_BRIDGE_PASSWORD (or GAEO_BRIDGE_TOKEN) on the bridge server.",
         )
     if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Missing Bearer token.")
+        raise HTTPException(status_code=401, detail="Missing Bearer password or token.")
     provided = authorization.removeprefix("Bearer ").strip()
-    if not secrets.compare_digest(provided, BRIDGE_TOKEN):
-        raise HTTPException(status_code=403, detail="Invalid bridge token.")
+    ok_tok = bool(BRIDGE_TOKEN) and secrets.compare_digest(provided, BRIDGE_TOKEN)
+    ok_pwd = bool(BRIDGE_PASSWORD) and secrets.compare_digest(provided, BRIDGE_PASSWORD)
+    if not (ok_tok or ok_pwd):
+        raise HTTPException(status_code=403, detail="Invalid bridge password or token.")
 
 
 def find_agy_binary() -> Optional[str]:

@@ -963,8 +963,8 @@ export function syncAnimatedCollapse(el, collapsed, { immediate = false } = {}) 
 
 const THEME_STORAGE_KEY = 'gaeo_theme';
 const THEME_META_COLOR = {
-  dark: '#080c14',
-  light: '#e7eef8'
+  dark: '#080b10',
+  light: '#edf1f6'
 };
 
 export function getTheme() {

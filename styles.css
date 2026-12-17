@@ -3947,6 +3947,7 @@ body.auth-locked .gaeo-toast {
   position: relative;
   display: inline-flex;
   align-items: center;
+  gap: 8px;
   flex-shrink: 0;
 }
 
@@ -3956,6 +3957,169 @@ body.auth-locked .gaeo-toast {
 
 .topbar-menu-label {
   display: none;
+}
+
+.topbar-menu-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.topbar-menu-group-label {
+  display: none;
+}
+
+.topbar-menu-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--separator);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+
+/* Sidebar Workspace Navigation Tiles (Artifacts & Feature Ideas) */
+.sidebar-workspace-nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sidebar-nav-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 8px 11px;
+  border-radius: 13px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--neu-raised-sm);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  font-family: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background var(--dur-ui) var(--ease-out),
+    border-color var(--dur-ui) var(--ease-out),
+    transform var(--dur-press) var(--ease-out);
+}
+
+.sidebar-nav-tile svg {
+  color: var(--accent-text);
+  flex-shrink: 0;
+}
+
+.sidebar-nav-tile:active {
+  transform: scale(0.97);
+  box-shadow: var(--neu-pressed);
+}
+
+.sidebar-nav-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-well);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* One-Password Encrypted AI Keychain Card */
+.keychain-card {
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--accent-border);
+  box-shadow: var(--neu-raised-sm);
+}
+
+/* Recommended Features / Ideas Modal */
+.ideas-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 20px 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-shrink: 0;
+}
+
+.ideas-filter-row::-webkit-scrollbar {
+  display: none;
+}
+
+.ideas-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(252px, 1fr));
+  gap: 11px;
+}
+
+.idea-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 14px 15px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--neu-raised-sm);
+  transition: border-color var(--dur-ui) var(--ease-out), transform var(--dur-press) var(--ease-out);
+}
+
+.idea-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.idea-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  color: var(--text);
+}
+
+.idea-cat-pill {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 680;
+  letter-spacing: 0.02em;
+}
+
+.idea-desc {
+  margin: 0;
+  font-size: 12.2px;
+  line-height: 1.42;
+  color: var(--text-secondary);
+}
+
+.idea-foot {
+  margin-top: auto;
+  padding-top: 4px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.idea-plan-btn {
+  font-size: 11.5px;
+  padding: 5px 12px;
 }
 
 .show-more-chats-btn {
@@ -4340,7 +4504,9 @@ body.auth-locked .gaeo-toast {
     color: var(--accent-text);
   }
 
-  .model-guide-card:hover {
+  .model-guide-card:hover,
+  .idea-card:hover,
+  .sidebar-nav-tile:hover {
     border-color: var(--border-strong);
   }
 }
@@ -4423,7 +4589,7 @@ body.auth-locked .gaeo-toast {
     top: calc(100% + 10px);
     right: 0;
     z-index: 95;
-    min-width: 226px;
+    min-width: 232px;
     padding: 8px;
     border-radius: 20px;
     background: var(--glass-popover);
@@ -4433,7 +4599,7 @@ body.auth-locked .gaeo-toast {
     box-shadow: var(--shadow-float);
     flex-direction: column;
     align-items: stretch;
-    gap: 3px;
+    gap: 2px;
     transform-origin: top right;
     opacity: 0;
     transform: scale(0.94) translate3d(0, -6px, 0);
@@ -4456,25 +4622,53 @@ body.auth-locked .gaeo-toast {
       visibility 0s linear 0s;
   }
 
-  .topbar-actions>button,
-  .topbar-actions>a {
+  .topbar-actions .topbar-menu-group {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+  }
+
+  .topbar-actions .topbar-menu-group-label {
+    display: block;
+    padding: 5px 12px 2px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .topbar-actions .topbar-menu-sep {
+    width: auto;
+    height: 1px;
+    margin: 5px 8px;
+    background: var(--separator);
+  }
+
+  .topbar-actions button,
+  .topbar-actions a {
     width: 100%;
-    min-height: 44px;
-    height: 44px;
+    min-height: 42px;
+    height: 42px;
     justify-content: flex-start;
-    padding: 0 13px;
+    padding: 0 12px;
     gap: 11px;
-    border-radius: 13px;
+    border-radius: 12px;
     border: 1px solid transparent;
     background: transparent;
     box-shadow: none;
     color: var(--text);
-    font-size: 14px;
+    font-size: 13.8px;
     font-weight: 550;
   }
 
-  .topbar-actions>button:active,
-  .topbar-actions>a:active {
+  .topbar-actions .lock-menu-btn svg {
+    color: var(--danger);
+  }
+
+  .topbar-actions button:active,
+  .topbar-actions a:active {
     background: var(--surface-well);
     box-shadow: var(--neu-inset-sm);
     transform: scale(0.985);
@@ -4506,7 +4700,8 @@ body.auth-locked .gaeo-toast {
   }
 
   .topbar .topbar-left .icon-btn,
-  .topbar .topbar-more-btn {
+  .topbar .topbar-more-btn,
+  .topbar .topbar-page-link {
     width: 42px;
     height: 42px;
     min-width: 42px;
@@ -4520,16 +4715,24 @@ body.auth-locked .gaeo-toast {
     display: inline !important;
   }
 
-  .topbar-actions>button,
-  .topbar-actions>a {
+  .topbar-actions button,
+  .topbar-actions a {
     width: 100%;
     min-width: 0;
-    min-height: 44px;
-    height: 44px;
-    padding: 0 13px;
-    border-radius: 13px;
+    min-height: 42px;
+    height: 42px;
+    padding: 0 12px;
+    border-radius: 12px;
     justify-content: flex-start;
     white-space: nowrap;
+  }
+
+  .ideas-filter-row {
+    padding: 12px var(--pad-right) 2px var(--pad-left);
+  }
+
+  .ideas-grid {
+    grid-template-columns: 1fr;
   }
 
   .messages-pane {

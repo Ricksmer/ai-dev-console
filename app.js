@@ -1,7 +1,7 @@
-import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js?v=58';
-import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=58';
-import { saveFileBlob } from './fileStore.js?v=58';
-import { initGaeoBuddy } from './gaeoBuddy.js?v=58';
+import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js?v=59';
+import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=59';
+import { saveFileBlob } from './fileStore.js?v=59';
+import { initGaeoBuddy } from './gaeoBuddy.js?v=59';
 import {
   extractToolCalls,
   stripToolProtocol,
@@ -9,14 +9,14 @@ import {
   describeToolActivity,
   executeGaeoTool,
   tryDetectDirectWorkspaceIntent
-} from './gaeoTools.js?v=58';
+} from './gaeoTools.js?v=59';
 import {
   enforceOwnerGate,
   verifyOwnerGitHubToken,
   hasAppPasscode,
   setAppPasscode,
   lockSessionNow
-} from './authGate.js?v=58';
+} from './authGate.js?v=59';
 import {
   openAnimatedModal,
   closeAnimatedModal,
@@ -26,7 +26,7 @@ import {
   initSegmentedControl,
   syncAnimatedCollapse,
   initThemeSystem
-} from './uiMotion.js?v=58';
+} from './uiMotion.js?v=59';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
@@ -381,6 +381,12 @@ const els = {
   openArtifactsBtn: document.getElementById('openArtifactsBtn'),
   artifactsBadgeText: document.getElementById('artifactsBadgeText'),
   artifactsCountDot: document.getElementById('artifactsCountDot'),
+  sidebarArtifactsDot: document.getElementById('sidebarArtifactsDot'),
+  openIdeasBtn: document.getElementById('openIdeasBtn'),
+  ideasModal: document.getElementById('ideasModal'),
+  closeIdeasBtn: document.getElementById('closeIdeasBtn'),
+  ideasFilterRow: document.getElementById('ideasFilterRow'),
+  ideasCatalogBody: document.getElementById('ideasCatalogBody'),
   scheduleToggleBtn: document.getElementById('scheduleToggleBtn'),
   scheduleToggleText: document.getElementById('scheduleToggleText'),
   copyChatBtn: document.getElementById('copyChatBtn'),
@@ -443,6 +449,10 @@ const els = {
   previewUrlsInput: document.getElementById('previewUrlsInput'),
   syncRepoInput: document.getElementById('syncRepoInput'),
   vaultPassInput: document.getElementById('vaultPassInput'),
+  aiVaultPassQuickInput: document.getElementById('aiVaultPassQuickInput'),
+  keychainStatusChip: document.getElementById('keychainStatusChip'),
+  unlockKeychainBtn: document.getElementById('unlockKeychainBtn'),
+  saveKeychainBtn: document.getElementById('saveKeychainBtn'),
   fastProviderSelect: document.getElementById('fastProviderSelect'),
   fastKeyInput: document.getElementById('fastKeyInput'),
   settingsEffortChip: document.getElementById('settingsEffortChip'),
@@ -950,6 +960,127 @@ async function pushSyncedWorkspaceRepos() {
   } catch { /* best-effort background sync */ }
 }
 
+async function pushSyncedAiKeychain(passOverride = null) {
+  const pass = String(passOverride ?? state.vaultPass ?? '').trim();
+  if (!navigator.onLine || !state.token || !state.syncRepo) {
+    return { ok: false, error: 'Connect GitHub and a private sync repo first.' };
+  }
+  if (pass.length < 4) {
+    return { ok: false, error: 'Enter a Master Vault Password (at least 4 characters).' };
+  }
+  try {
+    const syncIsPrivate = await isRepoPrivate(state.syncRepo);
+    if (!syncIsPrivate) {
+      return { ok: false, error: `Sync repo (${state.syncRepo}) must be private to store encrypted keys.` };
+    }
+    const filePath = '.gaeo-vault/_ai_keychain.json';
+    let sha = null;
+    try {
+      const existing = await ghFetch(`/repos/${state.syncRepo}/contents/${filePath}`);
+      if (existing?.sha) sha = existing.sha;
+    } catch { /* creating new */ }
+
+    const rawObj = {
+      agBridgeUrl: state.agBridgeUrl || '',
+      agBridgeToken: state.agBridgeToken || '',
+      fastKey: state.fastKey || '',
+      fastProvider: state.fastProvider || 'agy/gemini-4-neon',
+      model: state.model || 'agy/gemini-4-neon',
+      thinkingEffort: state.thinkingEffort || 'medium',
+      updatedAt: Date.now()
+    };
+    const envelope = await encryptVaultPayload(rawObj, pass);
+    const jsonBytes = new TextEncoder().encode(JSON.stringify(envelope));
+    let bin = '';
+    for (let i = 0; i < jsonBytes.length; i++) bin += String.fromCharCode(jsonBytes[i]);
+    const body = {
+      message: 'chore(gaeo): sync encrypted AI keychain',
+      content: btoa(bin)
+    };
+    if (sha) body.sha = sha;
+    await ghFetch(`/repos/${state.syncRepo}/contents/${filePath}`, {
+      method: 'PUT',
+      body: JSON.stringify(body)
+    });
+    localStorage.setItem('devconsole_keychain_ts', String(rawObj.updatedAt));
+    if (els.keychainStatusChip) {
+      els.keychainStatusChip.textContent = 'Synced';
+      els.keychainStatusChip.classList.add('active-chip');
+    }
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err?.message || 'Could not save encrypted AI keychain.' };
+  }
+}
+
+async function pullSyncedAiKeychain({ passOverride = null, force = false } = {}) {
+  const pass = String(passOverride ?? state.vaultPass ?? '').trim();
+  if (!navigator.onLine || !state.token || !state.syncRepo || !pass) {
+    return { ok: false, error: 'Enter your Master Vault Password and GitHub token.' };
+  }
+  try {
+    const syncIsPrivate = await isRepoPrivate(state.syncRepo);
+    if (!syncIsPrivate) return { ok: false, error: 'Sync repo must be private.' };
+    const res = await ghFetch(`/repos/${state.syncRepo}/contents/.gaeo-vault/_ai_keychain.json`);
+    if (!res?.content) return { ok: false, error: 'No saved AI keychain found yet.' };
+    const bin = atob(res.content.replace(/\n/g, ''));
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    const envelope = JSON.parse(new TextDecoder().decode(bytes));
+    const remote = await decryptVaultPayload(envelope, pass);
+    if (!remote || typeof remote !== 'object') return { ok: false, error: 'Wrong vault password.' };
+
+    const localTs = Number(localStorage.getItem('devconsole_keychain_ts') || 0);
+    const remoteTs = Number(remote.updatedAt || 0);
+    const needsFill = force || remoteTs > localTs || (!state.agBridgeUrl && !state.fastKey);
+    if (needsFill) {
+      if (remote.agBridgeUrl) {
+        state.agBridgeUrl = String(remote.agBridgeUrl).trim().replace(/\/+$/, '');
+        localStorage.setItem(STORAGE_KEYS.agBridgeUrl, state.agBridgeUrl);
+      }
+      if (remote.agBridgeToken) {
+        state.agBridgeToken = String(remote.agBridgeToken).trim();
+        localStorage.setItem(STORAGE_KEYS.agBridgeToken, state.agBridgeToken);
+      }
+      if (remote.fastKey) {
+        state.fastKey = String(remote.fastKey).trim();
+        localStorage.setItem(STORAGE_KEYS.fastKey, state.fastKey);
+      }
+      if (remote.fastProvider) {
+        state.fastProvider = normalizeAntigravityModelId(remote.fastProvider);
+        localStorage.setItem(STORAGE_KEYS.fastProvider, state.fastProvider);
+      }
+      if (remote.model) {
+        state.model = normalizeAntigravityModelId(remote.model);
+        localStorage.setItem(STORAGE_KEYS.model, state.model);
+      }
+      if (remote.thinkingEffort) {
+        state.thinkingEffort = remote.thinkingEffort;
+        localStorage.setItem(STORAGE_KEYS.thinkingEffort, state.thinkingEffort);
+      }
+      if (remoteTs) localStorage.setItem('devconsole_keychain_ts', String(remoteTs));
+
+      if (els.agBridgeUrlInput) els.agBridgeUrlInput.value = state.agBridgeUrl;
+      if (els.agBridgeTokenInput) els.agBridgeTokenInput.value = state.agBridgeToken;
+      if (els.fastKeyInput) els.fastKeyInput.value = state.fastKey;
+      if (els.fastProviderSelect && [...els.fastProviderSelect.options].some((o) => o.value === state.fastProvider)) {
+        els.fastProviderSelect.value = state.fastProvider;
+      }
+      updateModeUi();
+      updateBridgeStatusUi();
+      if (state.agBridgeUrl && state.agBridgeToken) {
+        syncAntigravityBridge({ force: true, quiet: true });
+      }
+    }
+    if (els.keychainStatusChip) {
+      els.keychainStatusChip.textContent = 'Unlocked';
+      els.keychainStatusChip.classList.add('active-chip');
+    }
+    return { ok: true, applied: needsFill };
+  } catch (err) {
+    return { ok: false, error: /decrypt|password|operation/i.test(String(err?.message || '')) ? 'Wrong vault password or corrupted keychain.' : (err?.message || 'No saved AI keychain found.') };
+  }
+}
+
 async function installWorkflowOnRepo(fullName, ownerLogin) {
   try {
     const existing = await ghFetch(`/repos/${fullName}/contents/.github/workflows/opencode.yml`);
@@ -1033,7 +1164,10 @@ async function dispatchCloudAgentTask(fullName, task, modelOverride = null) {
 
 async function pullSyncedArtifacts() {
   if (!navigator.onLine || !state.token || !state.syncRepo) return;
-  await pullSyncedWorkspaceRepos();
+  await Promise.all([
+    pullSyncedWorkspaceRepos(),
+    state.vaultPass ? pullSyncedAiKeychain({ force: false }) : Promise.resolve()
+  ]);
   // Pull active repo first, then all other configured repos so mobile always has every workspace's artifacts ready
   const ordered = [state.activeRepo, ...state.repos.filter((r) => r !== state.activeRepo)];
   for (const repo of ordered) {
@@ -1069,6 +1203,10 @@ function updateArtifactsBadge() {
   els.artifactsCountDot.textContent = String(activeCount);
   els.artifactsCountDot.classList.toggle('hidden', activeCount === 0);
   els.openArtifactsBtn.classList.toggle('active', activeCount > 0);
+  if (els.sidebarArtifactsDot) {
+    els.sidebarArtifactsDot.textContent = String(activeCount);
+    els.sidebarArtifactsDot.classList.toggle('hidden', activeCount === 0);
+  }
 }
 
 function compileArtifactsForRepo(repo, maxChars = 8000) {
@@ -3997,6 +4135,7 @@ function openSettings(message = '') {
     .join('\n');
   els.syncRepoInput.value = state.syncRepo;
   els.vaultPassInput.value = state.vaultPass;
+  if (els.aiVaultPassQuickInput) els.aiVaultPassQuickInput.value = state.vaultPass;
   const normFast = normalizeAntigravityModelId(state.fastProvider);
   if ([...els.fastProviderSelect.options].some((o) => o.value === normFast)) {
     els.fastProviderSelect.value = normFast;
@@ -4009,6 +4148,11 @@ function openSettings(message = '') {
   els.settingsStatus.textContent = message;
   els.settingsStatus.className = 'settings-status';
   openAnimatedModal(els.settingsModal, { onClose: closeSettings });
+  requestAnimationFrame(() => {
+    document.querySelector('.settings-tabs')?._syncSegmented?.(false);
+    els.settingsEffortSwitch?._syncSegmented?.(false);
+    document.getElementById('themeSwitch')?._syncSegmented?.(false);
+  });
 }
 function closeSettings() {
   closeAnimatedModal(els.settingsModal);
@@ -4037,7 +4181,10 @@ async function saveSettings() {
   state.previewUrls = parsedPreviews;
   const syncRepo = els.syncRepoInput.value.trim();
   if (/^[^/\s]+\/[^/\s]+$/.test(syncRepo)) state.syncRepo = syncRepo;
-  state.vaultPass = els.vaultPassInput.value;
+  const typedPass = (els.aiVaultPassQuickInput?.value || els.vaultPassInput.value || '').trim();
+  state.vaultPass = typedPass;
+  if (els.vaultPassInput) els.vaultPassInput.value = typedPass;
+  if (els.aiVaultPassQuickInput) els.aiVaultPassQuickInput.value = typedPass;
   state.fastProvider = els.fastProviderSelect.value;
   state.fastKey = els.fastKeyInput.value.trim();
   state.agBridgeUrl = (els.agBridgeUrlInput?.value || '').trim().replace(/\/+$/, '');
@@ -4065,6 +4212,9 @@ async function saveSettings() {
     syncAntigravityBridge({ force: true, quiet: true });
   } else {
     updateBridgeStatusUi();
+  }
+  if (state.vaultPass && state.token && (state.agBridgeUrl || state.fastKey)) {
+    pushSyncedAiKeychain(state.vaultPass);
   }
 
   if (token && navigator.onLine) {
@@ -4110,7 +4260,69 @@ document.querySelectorAll('[data-settings-tab]').forEach((tab) => {
     document.querySelectorAll('[data-settings-panel]').forEach((p) => {
       p.classList.toggle('active', p.dataset.settingsPanel === key);
     });
+    requestAnimationFrame(() => {
+      els.settingsEffortSwitch?._syncSegmented?.(false);
+      document.getElementById('themeSwitch')?._syncSegmented?.(false);
+    });
   });
+});
+els.aiVaultPassQuickInput?.addEventListener('input', () => {
+  if (els.vaultPassInput) els.vaultPassInput.value = els.aiVaultPassQuickInput.value;
+});
+els.vaultPassInput?.addEventListener('input', () => {
+  if (els.aiVaultPassQuickInput) els.aiVaultPassQuickInput.value = els.vaultPassInput.value;
+});
+els.unlockKeychainBtn?.addEventListener('click', async () => {
+  const pass = (els.aiVaultPassQuickInput?.value || els.vaultPassInput?.value || '').trim();
+  if (!pass) {
+    els.settingsStatus.textContent = 'Enter your Master Vault Password first.';
+    els.settingsStatus.className = 'settings-status err';
+    return;
+  }
+  state.vaultPass = pass;
+  localStorage.setItem(STORAGE_KEYS.vaultPass, pass);
+  els.unlockKeychainBtn.disabled = true;
+  els.unlockKeychainBtn.textContent = 'Unlocking...';
+  const res = await pullSyncedAiKeychain({ passOverride: pass, force: true });
+  els.unlockKeychainBtn.disabled = false;
+  els.unlockKeychainBtn.textContent = 'Unlock & Fill';
+  if (res.ok) {
+    els.settingsStatus.textContent = 'AI Keychain unlocked — Bridge, keys, model, and effort restored.';
+    els.settingsStatus.className = 'settings-status ok';
+  } else {
+    els.settingsStatus.textContent = res.error;
+    els.settingsStatus.className = 'settings-status err';
+  }
+});
+els.saveKeychainBtn?.addEventListener('click', async () => {
+  const pass = (els.aiVaultPassQuickInput?.value || els.vaultPassInput?.value || '').trim();
+  if (pass.length < 4) {
+    els.settingsStatus.textContent = 'Choose a Master Vault Password (4+ characters) to encrypt your keys.';
+    els.settingsStatus.className = 'settings-status err';
+    return;
+  }
+  state.vaultPass = pass;
+  state.agBridgeUrl = (els.agBridgeUrlInput?.value || '').trim().replace(/\/+$/, '');
+  state.agBridgeToken = (els.agBridgeTokenInput?.value || '').trim();
+  state.fastKey = (els.fastKeyInput?.value || '').trim();
+  state.fastProvider = els.fastProviderSelect?.value || state.fastProvider;
+  localStorage.setItem(STORAGE_KEYS.vaultPass, pass);
+  localStorage.setItem(STORAGE_KEYS.agBridgeUrl, state.agBridgeUrl);
+  localStorage.setItem(STORAGE_KEYS.agBridgeToken, state.agBridgeToken);
+  localStorage.setItem(STORAGE_KEYS.fastKey, state.fastKey);
+  localStorage.setItem(STORAGE_KEYS.fastProvider, state.fastProvider);
+  els.saveKeychainBtn.disabled = true;
+  els.saveKeychainBtn.textContent = 'Encrypting...';
+  const res = await pushSyncedAiKeychain(pass);
+  els.saveKeychainBtn.disabled = false;
+  els.saveKeychainBtn.textContent = 'Save to Vault';
+  if (res.ok) {
+    els.settingsStatus.textContent = 'Encrypted AI Keychain saved to your private sync repo.';
+    els.settingsStatus.className = 'settings-status ok';
+  } else {
+    els.settingsStatus.textContent = res.error;
+    els.settingsStatus.className = 'settings-status err';
+  }
 });
 els.lockAppBtn?.addEventListener('click', lockSessionNow);
 els.savePasscodeBtn?.addEventListener('click', async () => {
@@ -4718,7 +4930,85 @@ els.previewGoBtn.addEventListener('click', () => {
     updatePreviewButton();
   }
 });
-window.addEventListener('resize', applyPreviewScale);
+let previewResizeTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(previewResizeTimer);
+  previewResizeTimer = setTimeout(applyPreviewScale, 120);
+});
+
+// ---------- Recommended Features / Ideas Catalog (12 Concise Upgrades) ----------
+
+const RECOMMENDED_FEATURES = [
+  { id: 'voice-prompt', cat: 'AI', title: 'Voice Prompt & Hands-Free Mode', desc: 'Dictate prompts on iPhone 15 with instant speech-to-text and auto-send.', prompt: 'Design and plan a Voice Prompt & Hands-Free dictation button in the GAEO composer using Web Speech API with mobile-safe permissions.' },
+  { id: 'pr-diff-viewer', cat: 'Dev', title: 'In-App PR & Code Diff Reviewer', desc: 'Inspect side-by-side file diffs and approve or merge PRs without leaving GAEO.', prompt: 'Plan an in-app Pull Request diff reviewer modal for GAEO using GitHub Pull Requests API with syntax-highlighted hunks and 1-tap merge.' },
+  { id: 'live-log-stream', cat: 'Dev', title: 'Live Build & Action Log Stream', desc: 'Tail GitHub Actions workflow runs and Antigravity command output in real time.', prompt: 'Plan a live build and workflow log viewer sheet in GAEO that streams active GitHub Actions step status and errors.' },
+  { id: 'prompt-templates', cat: 'AI', title: 'Saved Prompt Templates', desc: 'Pin reusable 1-tap prompts for code audits, UI polish, and release checklists.', prompt: 'Plan a Saved Prompt Templates picker accessible from the composer with create, edit, and 1-tap insert support.' },
+  { id: 'split-preview', cat: 'Mobile', title: 'Split-Screen Chat + Live Preview', desc: 'Pin Live Preview side-by-side next to chat on desktop and landscape screens.', prompt: 'Plan a resizable split-screen Desktop layout that docks Live Preview beside the GAEO chat stream.' },
+  { id: 'quota-guard', cat: 'AI', title: 'Smart Quota Guard & Auto-Downgrade', desc: 'Warn below 15% 5h quota and optionally step effort down from High to Medium.', prompt: 'Plan a Smart Quota Guard that alerts when live Antigravity 5h quota drops below 15% and offers 1-tap effort downgrade.' },
+  { id: 'branch-switcher', cat: 'Dev', title: 'Quick Branch Switcher & Cleanup', desc: 'Switch active repo branches, check ahead/behind commits, and prune merged branches.', prompt: 'Plan a quick Git Branch Switcher sheet for Floor Managers to inspect and switch active branches via GitHub API.' },
+  { id: 'multi-model-ab', cat: 'AI', title: 'Side-by-Side Model Compare', desc: 'Run Neon and Claude on the same prompt and keep the stronger reply.', prompt: 'Plan a side-by-side model comparison mode in GAEO that sends a prompt to two selected models and lets the user keep one.' },
+  { id: 'repo-tree-browser', cat: 'Dev', title: 'Repo File Tree & Quick Search', desc: 'Browse repository folders and open syntax-highlighted files right inside GAEO.', prompt: 'Plan a fast repository file tree drawer and fuzzy file search modal using the GitHub Git Trees API.' },
+  { id: 'screenshot-markup', cat: 'Mobile', title: 'Screenshot Crop & Markup', desc: 'Highlight bugs with quick arrows or circles before attaching photos to chat.', prompt: 'Plan a lightweight canvas screenshot annotation sheet before uploading image attachments to GAEO chat.' },
+  { id: 'daily-digest', cat: 'Sync', title: 'Morning Standup Digest', desc: 'Automated daily summary of open PRs, overnight commits, and failing checks.', prompt: 'Plan an automated Morning Standup Digest card summarizing open PRs, recent commits, and CI status across all configured repos.' },
+  { id: 'passkey-unlock', cat: 'Sync', title: 'Face ID / Passkey Vault Unlock', desc: 'Unlock GAEO and your encrypted AI Keychain with iOS Face ID or Touch ID.', prompt: 'Plan WebAuthn / Passkey (Face ID & Touch ID) unlock integration for GAEO authGate and encrypted AI Keychain.' }
+];
+
+let activeIdeasCategory = 'all';
+
+function renderRecommendedFeatures(cat = activeIdeasCategory) {
+  if (!els.ideasCatalogBody) return;
+  activeIdeasCategory = cat;
+  els.ideasFilterRow?.querySelectorAll('[data-idea-cat]').forEach((btn) => {
+    const act = btn.dataset.ideaCat === cat;
+    btn.classList.toggle('active', act);
+    btn.setAttribute('aria-selected', String(act));
+  });
+  const list = cat === 'all' ? RECOMMENDED_FEATURES : RECOMMENDED_FEATURES.filter((x) => x.cat === cat);
+  els.ideasCatalogBody.innerHTML = `
+    <div class="ideas-grid">
+      ${list.map((item, idx) => `
+        <article class="idea-card">
+          <div class="idea-card-top">
+            <h3 class="idea-title">${escapeHtml(item.title)}</h3>
+            <span class="idea-cat-pill">${escapeHtml(item.cat)}</span>
+          </div>
+          <p class="idea-desc">${escapeHtml(item.desc)}</p>
+          <div class="idea-foot">
+            <button type="button" class="secondary-btn compact idea-plan-btn" data-idea-id="${escapeHtml(item.id)}">Plan with GAEO</button>
+          </div>
+        </article>
+      `).join('')}
+    </div>
+  `;
+  els.ideasCatalogBody.querySelectorAll('.idea-plan-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idea = RECOMMENDED_FEATURES.find((x) => x.id === btn.dataset.ideaId);
+      if (!idea) return;
+      closeIdeasModal();
+      setMode('plan');
+      els.promptInput.value = idea.prompt;
+      els.promptInput.style.height = 'auto';
+      els.promptInput.style.height = Math.min(els.promptInput.scrollHeight, 140) + 'px';
+      els.promptInput.focus();
+      showGaeoToast('Ready to Plan', `${idea.title} loaded into Plan mode.`);
+    });
+  });
+}
+
+function openIdeasModal() {
+  renderRecommendedFeatures(activeIdeasCategory);
+  openAnimatedModal(els.ideasModal, { onClose: closeIdeasModal });
+}
+
+function closeIdeasModal() {
+  closeAnimatedModal(els.ideasModal);
+}
+
+els.openIdeasBtn?.addEventListener('click', () => { closeDrawer(); openIdeasModal(); });
+els.closeIdeasBtn?.addEventListener('click', closeIdeasModal);
+els.ideasFilterRow?.querySelectorAll('[data-idea-cat]').forEach((btn) => {
+  btn.addEventListener('click', () => renderRecommendedFeatures(btn.dataset.ideaCat));
+});
 
 // ---------- Models Guide & Picker + GitHub Email Notification Mute ----------
 
@@ -4949,6 +5239,7 @@ attachLeftDrawerGesture({
 });
 attachModalDragDismiss(els.settingsModal, closeSettings);
 attachModalDragDismiss(els.modelsModal, closeModelsModal);
+attachModalDragDismiss(els.ideasModal, closeIdeasModal);
 attachModalDragDismiss(els.newRepoModal, closeNewRepoModal);
 attachModalDragDismiss(els.artifactsModal, closeArtifactsModal);
 attachModalDragDismiss(els.previewModal, closePreviewModal);

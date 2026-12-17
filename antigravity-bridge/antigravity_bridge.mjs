@@ -22,6 +22,7 @@ import { spawn, execFileSync } from 'node:child_process';
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '127.0.0.1';
 const BRIDGE_TOKEN = String(process.env.GAEO_BRIDGE_TOKEN || '').trim();
+const BRIDGE_PASSWORD = String(process.env.GAEO_BRIDGE_PASSWORD || '').trim();
 const DEFAULT_AGY_MODEL = String(process.env.ANTIGRAVITY_MODEL || 'gemini-4-neon').trim() || 'gemini-4-neon';
 const DEFAULT_AGY_EFFORT = String(process.env.ANTIGRAVITY_EFFORT || 'medium').trim().toLowerCase() || 'medium';
 const AGY_AUTO_APPROVE = String(process.env.AGY_AUTO_APPROVE || '0').trim() === '1';
@@ -373,15 +374,22 @@ function resolveSafeCwd(requestedDir) {
   return resolved;
 }
 
+function safeSecretMatch(provided, expected) {
+  if (!expected) return false;
+  const a = Buffer.from(String(provided || ''));
+  const b = Buffer.from(String(expected));
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 function verifyAuth(req) {
-  if (!BRIDGE_TOKEN) return { ok: false, status: 500, detail: 'GAEO_BRIDGE_TOKEN is not configured on the bridge server.' };
+  if (!BRIDGE_TOKEN && !BRIDGE_PASSWORD) {
+    return { ok: false, status: 500, detail: 'Set GAEO_BRIDGE_PASSWORD (or GAEO_BRIDGE_TOKEN) on the bridge server.' };
+  }
   const auth = String(req.headers.authorization || '');
-  if (!auth.startsWith('Bearer ')) return { ok: false, status: 401, detail: 'Missing Bearer token.' };
+  if (!auth.startsWith('Bearer ')) return { ok: false, status: 401, detail: 'Missing Bearer password or token.' };
   const provided = auth.slice(7).trim();
-  const a = Buffer.from(provided);
-  const b = Buffer.from(BRIDGE_TOKEN);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-    return { ok: false, status: 403, detail: 'Invalid bridge token.' };
+  if (!safeSecretMatch(provided, BRIDGE_TOKEN) && !safeSecretMatch(provided, BRIDGE_PASSWORD)) {
+    return { ok: false, status: 403, detail: 'Invalid bridge password or token.' };
   }
   return { ok: true };
 }
@@ -591,8 +599,8 @@ if (isMain) {
   server.listen(PORT, HOST, () => {
     console.log(`[GAEO Antigravity Bridge v2.0] Listening on http://${HOST}:${PORT}`);
     console.log(`[GAEO Antigravity Bridge v2.0] Antigravity CLI: ${agy ? `${agy} (v${getAgyVersion(agy)})` : 'NOT FOUND'}`);
-    if (!BRIDGE_TOKEN) {
-      console.warn('[GAEO Antigravity Bridge v2.0] WARNING: GAEO_BRIDGE_TOKEN is empty — requests will be rejected.');
+    if (!BRIDGE_TOKEN && !BRIDGE_PASSWORD) {
+      console.warn('[GAEO Antigravity Bridge v2.0] WARNING: Set GAEO_BRIDGE_PASSWORD or GAEO_BRIDGE_TOKEN — requests will be rejected.');
     }
   });
 }

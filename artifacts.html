@@ -24,8 +24,8 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
-  <link rel="stylesheet" href="styles.css?v=58" />
-  <link rel="stylesheet" href="artifacts.css?v=58" />
+  <link rel="stylesheet" href="styles.css?v=59" />
+  <link rel="stylesheet" href="artifacts.css?v=59" />
 </head>
 
 <body class="auth-locked">
@@ -139,63 +139,76 @@
               <circle cx="12" cy="19" r="1.5"></circle>
             </svg>
           </button>
-          <div id="artActionsMenu" class="art-actions-menu">
-            <button id="cacheOfflineBtn" type="button" class="pill-btn art-icon-pill"
-              title="Download &amp; load all artifact files for 100% offline viewing" aria-label="Load all offline">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="7 10 12 15 17 10"></polyline>
-                <line x1="12" y1="15" x2="12" y2="3"></line>
-              </svg>
-              <span id="cacheOfflineLabel" class="art-action-label">Offline</span>
-            </button>
-
-            <button id="syncVaultBtn" type="button" class="pill-btn art-icon-pill"
-              title="Sync artifacts between Desktop and Phone via GitHub" aria-label="Sync">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21.5 2v6h-6"></path>
-                <path d="M2.5 22v-6h6"></path>
-                <path d="M2 11.5a10 10 0 0 1 18.8-4.3L21.5 8"></path>
-                <path d="M22 12.5a10 10 0 0 1-18.8 4.2L2.5 16"></path>
-              </svg>
-              <span id="syncVaultLabel" class="art-action-label">Sync</span>
-            </button>
-
-            <button id="autoOrgBtn" type="button" class="pill-btn art-icon-pill"
-              title="Auto-organize files into named folders &amp; branches (with preview before confirming)"
-              aria-label="Auto-Organize">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round">
-                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
-                <path d="M12 11v6"></path>
-                <path d="M9 14h6"></path>
-              </svg>
-              <span id="autoOrgLabel" class="art-action-label">Organize</span>
-            </button>
-
-            <button id="artThemeToggleBtn" type="button" class="pill-btn art-icon-pill" data-theme-toggle title="Switch to Light Mode" aria-label="Switch to Light Mode" aria-pressed="false">
-              <span class="theme-icon-moon" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="12" r="5"></circle>
-                  <line x1="12" y1="1" x2="12" y2="3"></line>
-                  <line x1="12" y1="21" x2="12" y2="23"></line>
-                  <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-                  <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-                  <line x1="1" y1="12" x2="3" y2="12"></line>
-                  <line x1="21" y1="12" x2="23" y2="12"></line>
-                  <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-                  <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          <div id="artActionsMenu" class="art-actions-menu" role="menu" aria-label="Artifact actions">
+            <div class="topbar-menu-group">
+              <div class="topbar-menu-group-label" aria-hidden="true">Sync &amp; Storage</div>
+              <button id="cacheOfflineBtn" type="button" class="pill-btn art-icon-pill"
+                title="Download &amp; load all artifact files for 100% offline viewing" aria-label="Load all offline">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
                 </svg>
-              </span>
-              <span class="theme-icon-sun" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                <span id="cacheOfflineLabel" class="art-action-label">Offline</span>
+              </button>
+
+              <button id="syncVaultBtn" type="button" class="pill-btn art-icon-pill"
+                title="Sync artifacts between Desktop and Phone via GitHub" aria-label="Sync">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21.5 2v6h-6"></path>
+                  <path d="M2.5 22v-6h6"></path>
+                  <path d="M2 11.5a10 10 0 0 1 18.8-4.3L21.5 8"></path>
+                  <path d="M22 12.5a10 10 0 0 1-18.8 4.2L2.5 16"></path>
                 </svg>
-              </span>
-              <span class="art-action-label" data-theme-label>Light Mode</span>
-            </button>
+                <span id="syncVaultLabel" class="art-action-label">Sync</span>
+              </button>
+            </div>
+
+            <div class="topbar-menu-sep" aria-hidden="true"></div>
+
+            <div class="topbar-menu-group">
+              <div class="topbar-menu-group-label" aria-hidden="true">Workspace</div>
+              <button id="autoOrgBtn" type="button" class="pill-btn art-icon-pill"
+                title="Auto-organize files into named folders &amp; branches (with preview before confirming)"
+                aria-label="Auto-Organize">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                  <path d="M12 11v6"></path>
+                  <path d="M9 14h6"></path>
+                </svg>
+                <span id="autoOrgLabel" class="art-action-label">Organize</span>
+              </button>
+            </div>
+
+            <div class="topbar-menu-sep" aria-hidden="true"></div>
+
+            <div class="topbar-menu-group">
+              <div class="topbar-menu-group-label" aria-hidden="true">Appearance</div>
+              <button id="artThemeToggleBtn" type="button" class="pill-btn art-icon-pill" data-theme-toggle title="Switch to Light Mode" aria-label="Switch to Light Mode" aria-pressed="false">
+                <span class="theme-icon-moon" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="5"></circle>
+                    <line x1="12" y1="1" x2="12" y2="3"></line>
+                    <line x1="12" y1="21" x2="12" y2="23"></line>
+                    <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                    <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                    <line x1="1" y1="12" x2="3" y2="12"></line>
+                    <line x1="21" y1="12" x2="23" y2="12"></line>
+                    <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                    <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                  </svg>
+                </span>
+                <span class="theme-icon-sun" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                  </svg>
+                </span>
+                <span class="art-action-label" data-theme-label>Light Mode</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -670,7 +683,7 @@
     </div>
   </div>
 
-  <script type="module" src="artifacts.js?v=58"></script>
+  <script type="module" src="artifacts.js?v=59"></script>
   <script>
     // Failsafe: if a stale cached module ever fails to boot, auto-clear SW cache and reload once
     setTimeout(function () {

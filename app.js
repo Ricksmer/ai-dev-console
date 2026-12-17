@@ -1,7 +1,7 @@
-import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js?v=64';
-import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=64';
-import { saveFileBlob } from './fileStore.js?v=64';
-import { initGaeoBuddy } from './gaeoBuddy.js?v=64';
+import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js?v=65';
+import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=65';
+import { saveFileBlob } from './fileStore.js?v=65';
+import { initGaeoBuddy } from './gaeoBuddy.js?v=65';
 import {
   extractToolCalls,
   stripToolProtocol,
@@ -9,7 +9,7 @@ import {
   describeToolActivity,
   executeGaeoTool,
   tryDetectDirectWorkspaceIntent
-} from './gaeoTools.js?v=64';
+} from './gaeoTools.js?v=65';
 import {
   GAEO_GATEWAY_URL,
   unlockViaGatewayPassword,
@@ -18,7 +18,7 @@ import {
   hasAppPasscode,
   setAppPasscode,
   lockSessionNow
-} from './authGate.js?v=64';
+} from './authGate.js?v=65';
 import {
   openAnimatedModal,
   closeAnimatedModal,
@@ -28,7 +28,7 @@ import {
   initSegmentedControl,
   syncAnimatedCollapse,
   initThemeSystem
-} from './uiMotion.js?v=64';
+} from './uiMotion.js?v=65';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
@@ -214,7 +214,11 @@ function normalizeAntigravityModelId(id) {
 
 const MODEL_GUIDE_CATALOG = [
   {
-    group: 'GAEO Cloud AI · Always On (Password Unlocked · Zero Keys)',
+    id: 'cloud-ai',
+    title: 'GAEO Cloud AI',
+    sub: 'Cloudflare Edge · Always on, password unlocked, zero keys',
+    badge: '24/7 Edge',
+    accent: 'sec-cloud',
     items: [
       { id: 'cf/gemma-4-26b', kind: 'universal', name: 'Gemma 4 26B', tier: 'Cloud · Always On', tierCls: 'tier-unlimited', desc: 'Google Gemma 4 26B running 24/7 through your private GAEO gateway. Great all-around speed and quality in Ask, Plan, and Agent.' },
       { id: 'cf/qwen-3.8-27b', kind: 'universal', name: 'Qwen 3.8 27B', tier: 'Cloud · Fast Reasoning', tierCls: 'tier-unlimited', desc: 'Sub-second Qwen 3.8 27B reasoning & coding engine on your private Cloudflare gateway with full Low–XHigh thinking depth.' },
@@ -225,7 +229,11 @@ const MODEL_GUIDE_CATALOG = [
     ]
   },
   {
-    group: 'GitHub Actions · 24/7 Cloud PR Runner',
+    id: 'github-ci',
+    title: 'GitHub Actions CI',
+    sub: 'Ephemeral Linux runners · Full repo builds & automated PRs',
+    badge: '24/7 Runners',
+    accent: 'sec-ci',
     items: [
       { id: 'opencode/nemotron-3.5-super-vl-free', kind: 'universal', name: 'Nemotron 3.5 Super (CI)', tier: '24/7 Cloud CI', tierCls: 'tier-unlimited', desc: 'Runs inside GitHub Actions Linux containers for full repo checkout, build tests, and automated Pull Requests with zero PC needed.' },
       { id: 'opencode/flint-40b-free', kind: 'universal', name: 'Flint 40B (CI)', tier: '24/7 Cloud CI', tierCls: 'tier-unlimited', desc: 'Dense 40B engineering model for heavy backend logic and multi-file refactors in CI.' },
@@ -235,7 +243,11 @@ const MODEL_GUIDE_CATALOG = [
     ]
   },
   {
-    group: 'Direct Cloud APIs (Optional Key · Zero PC Needed)',
+    id: 'direct-api',
+    title: 'Direct Cloud APIs',
+    sub: 'Google & Groq servers · Optional BYOK API key',
+    badge: 'API Key',
+    accent: 'sec-api',
     items: [
       { id: 'gemini-4-neon', kind: 'universal', name: 'Gemini 4 Neon (API)', tier: 'Cloud API Key', tierCls: 'tier-power', desc: 'Direct Gemini API call using your AIza key with thinkingLevel control — runs 24/7 from the cloud.' },
       { id: 'gemini-4-carbon', kind: 'universal', name: 'Gemini 4 Carbon (API)', tier: 'Cloud API Key', tierCls: 'tier-power', desc: 'Direct Gemini API balanced model with configurable thinking effort.' },
@@ -247,7 +259,11 @@ const MODEL_GUIDE_CATALOG = [
     ]
   },
   {
-    group: 'Cloud VM Bridge · Antigravity CLI (Optional Always-On VM)',
+    id: 'vm-bridge',
+    title: 'Cloud VM Bridge',
+    sub: 'Antigravity CLI · Optional always-on cloud VM',
+    badge: 'Optional VM',
+    accent: 'sec-vm',
     items: [
       { id: 'agy/gemini-4-neon', kind: 'universal', name: 'Gemini 4 Neon (VM)', tier: 'Cloud VM · Low–XHigh', tierCls: 'tier-power', desc: 'Connects to an optional always-on cloud VM hosting your signed-in Antigravity CLI with full thinking controls.' },
       { id: 'agy/gemini-4-carbon', kind: 'universal', name: 'Gemini 4 Carbon (VM)', tier: 'Cloud VM · Balanced', tierCls: 'tier-power', desc: 'Balanced Gemini 4 reasoning via optional always-on Cloud VM bridge.' },
@@ -3019,6 +3035,25 @@ function saveAttachmentsToArtifacts(attachments) {
 // ---------- Live Antigravity Plan Quota Sync & API Session Tracker ----------
 
 const MODEL_DAILY_TOKEN_BUDGET = {
+  // GAEO Cloud AI (Cloudflare Edge · daily neuron-equivalent token budgets)
+  'cf/gemma-4-26b': 300000,
+  'cf/qwen-3.8-27b': 300000,
+  'cf/gpt-oss-120b': 150000,
+  'cf/qwen-2.5-coder-32b': 250000,
+  'cf/llama-3.3-70b': 200000,
+  'cf/llama-4-scout': 400000,
+  // GitHub Actions CI Runners
+  'opencode/nemotron-3.5-super-vl-free': 500000,
+  'opencode/flint-40b-free': 400000,
+  'opencode/mimo-v2.6-flash-free': 500000,
+  'google/gemini-4-neon': 100000,
+  'google/gemini-4-carbon': 250000,
+  'google/gemini-4-argon': 250000,
+  'google/gemini-4-hydrogen': 500000,
+  'anthropic/claude-sonnet-4-6': 200000,
+  'anthropic/claude-opus-4-6': 100000,
+  'openai/gpt-5.3-codex': 200000,
+  // Direct Cloud APIs
   'gemini-3.5-flash-lite': 1000000,
   'gemini-4-hydrogen': 500000,
   'gemini-4-carbon': 250000,
@@ -3027,14 +3062,21 @@ const MODEL_DAILY_TOKEN_BUDGET = {
   'groq': 100000,
   'groq-qwen': 100000,
   'groq-gemma': 100000,
-  'google/gemini-4-neon': 100000,
-  'google/gemini-4-carbon': 250000,
-  'google/gemini-4-argon': 250000,
-  'google/gemini-4-hydrogen': 500000,
-  'anthropic/claude-sonnet-4-6': 200000,
-  'anthropic/claude-opus-4-6': 100000,
-  'openai/gpt-5.3-codex': 200000
+  // Cloud VM Bridge (fallback daily estimate when live Antigravity quota isn't synced)
+  'agy/gemini-4-neon': 100000,
+  'agy/gemini-4-carbon': 250000,
+  'agy/gemini-4-hydrogen': 500000,
+  'agy/gemini-pro-orchestrator-neon': 100000,
+  'agy/claude-opus-5-5': 100000,
+  'agy/claude-sonnet-5-5': 200000
 };
+
+function formatCompactTokens(n) {
+  const val = Math.max(0, Math.round(Number(n) || 0));
+  if (val >= 1000000) return `${(val / 1000000).toFixed(val % 1000000 === 0 ? 0 : 1)}M`;
+  if (val >= 1000) return `${(val / 1000).toFixed(val >= 100000 || val % 1000 === 0 ? 0 : 1)}k`;
+  return String(val);
+}
 
 function todayQuotaKey() {
   return new Date().toISOString().slice(0, 10);
@@ -3081,13 +3123,14 @@ function recordTokenUsage(modelId, tokensUsed, exactRemaining = null, exactLimit
 
 function getLocalSessionQuota(modelId) {
   const key = normalizeQuotaModelId(modelId);
-  if (!Object.prototype.hasOwnProperty.call(MODEL_DAILY_TOKEN_BUDGET, key)) return null;
+  const defaultLimit = MODEL_DAILY_TOKEN_BUDGET[key] || 200000;
   const store = loadQuotaStore();
   const rec = store.models[key];
-  const limit = rec?.limit || MODEL_DAILY_TOKEN_BUDGET[key];
+  const limit = rec?.limit || defaultLimit;
   const used = rec?.used || 0;
-  const pct = Math.max(0, Math.min(100, Math.round(((limit - used) / limit) * 100)));
-  return { used, limit, pct };
+  const remaining = Math.max(0, limit - used);
+  const pct = Math.max(0, Math.min(100, Math.round((remaining / limit) * 100)));
+  return { used, limit, remaining, pct };
 }
 
 function formatResetCountdown(isoStr) {
@@ -3325,8 +3368,14 @@ function updateQuotaBarUi() {
     return;
   }
   if (els.quotaBarLabel) {
-    const usedK = local.used > 0 ? ` (${(local.used / 1000).toFixed(1)}k tok used)` : ' (API key · not linked to AGY plan)';
-    els.quotaBarLabel.textContent = `${niceName}${effTag} · Session est.${usedK}`;
+    const leftStr = `${formatCompactTokens(local.remaining)} tok left`;
+    if (isCloudGatewayModel(modelId)) {
+      els.quotaBarLabel.textContent = `${niceName}${effTag} · ${leftStr}`;
+    } else if (isCiRunnerModel(modelId)) {
+      els.quotaBarLabel.textContent = `${niceName}${effTag} · CI · ${leftStr}`;
+    } else {
+      els.quotaBarLabel.textContent = `${niceName}${effTag} · ${leftStr}`;
+    }
   }
   if (els.quotaBarPct) {
     els.quotaBarPct.textContent = local.used > 0 ? `~${local.pct}%` : 'Est.';
@@ -3535,7 +3584,7 @@ async function callGeminiWithFallback(apiKey, body, preferredModel = 'gemini-3.5
     if (err?.name === 'AbortError') throw err;
   }
 
-  throw new Error(`Gemini API ${lastErr?.status || 503}${lastErr?.detail ? `: ${lastErr.detail}` : ' (temporarily overloaded — try Gemini 3.5 Flash-Lite or Groq in Models Guide)'}`);
+  throw new Error(`Gemini API ${lastErr?.status || 503}${lastErr?.detail ? `: ${lastErr.detail}` : ' (temporarily overloaded — try Gemini 3.5 Flash-Lite or Groq in Models)'}`);
 }
 
 async function invokeSingleLlmTurn({
@@ -3600,6 +3649,9 @@ async function invokeSingleLlmTurn({
     replyText = data.text || 'No response.';
     const niceCf = MODEL_LABELS[cfModel] || cfModel;
     modelTag = `${niceCf} · ${effortShortLabel(eff)}`;
+    const approxIn = messagesPayload.reduce((acc, m) => acc + String(m.content || '').length, String(systemPrompt || '').length);
+    const cfUsedTok = Number(data?.usage?.total_tokens) || Math.max(120, Math.ceil((approxIn + replyText.length) / 4));
+    recordTokenUsage(cfModel, cfUsedTok);
   } else if (resolvedProvider === 'antigravity') {
     const bridgeBase = String(state.agBridgeUrl || '').trim().replace(/\/+$/, '');
     const bridgeTok = String(state.agBridgeToken || '').trim();
@@ -4256,6 +4308,7 @@ async function sendPrompt(text, opts = {}) {
     if (targetIssue && state.activeThread?.number === targetIssue.number) {
       startPollingForReply(targetIssue, sentCommentId, model);
     }
+    recordTokenUsage(model, Math.max(1200, Math.ceil(payloadBody.length / 3)));
   } catch (err) {
     hideCloudStatus();
     alert(`Could not send message: ${err.message}`);
@@ -5485,40 +5538,43 @@ function renderModelsGuide() {
   `;
 
   els.modelsCatalogBody.innerHTML = liveBannerHtml + effortControlHtml + visibleSections.map((section) => `
-    <div>
-      <div class="models-section-head">${escapeHtml(section.group)}</div>
+    <section class="models-section-group ${escapeHtml(section.accent || '')}" data-model-section="${escapeHtml(section.id || '')}">
+      <div class="models-section-header">
+        <div class="models-section-title-wrap">
+          <div class="models-section-title-row">
+            <span class="models-sec-dot" aria-hidden="true"></span>
+            <h3 class="models-section-title">${escapeHtml(section.title || section.group)}</h3>
+            <span class="models-section-count">${section.items.length}</span>
+          </div>
+          ${section.sub ? `<div class="models-section-sub">${escapeHtml(section.sub)}</div>` : ''}
+        </div>
+        ${section.badge ? `<span class="models-section-badge">${escapeHtml(section.badge)}</span>` : ''}
+      </div>
       <div class="models-grid">
         ${section.items.map((m) => {
     const isActive = activeComposerModelId() === m.id;
     const modeTag = 'Ask · Plan · Agent · Low–XHigh';
     const isAgyCard = isAntigravityBridgeProvider(m.id);
     const liveU = isAgyCard ? getLiveUsageForModel(m.id) : null;
-    const localU = !isAgyCard && !isCloudGatewayModel(m.id) ? getLocalSessionQuota(m.id) : null;
-    const quotaHtml = liveU?.fiveHour?.remaining_pct != null
-      ? `
-          <div class="model-card-quota">
-            <div class="model-card-quota-row">
-              <span>5h remaining${liveU.weekly?.remaining_pct != null ? ` · Wk ${liveU.weekly.remaining_pct}%` : ''}</span>
-              <span class="quota-bar-pct ${liveU.fiveHour.remaining_pct <= 15 ? 'low' : (liveU.fiveHour.remaining_pct <= 35 ? 'warn' : '')}">${liveU.fiveHour.remaining_pct}%</span>
-            </div>
-            <div class="quota-bar-track">
-              <div class="quota-bar-fill ${liveU.fiveHour.remaining_pct <= 15 ? 'low' : (liveU.fiveHour.remaining_pct <= 35 ? 'warn' : '')}" style="width: ${liveU.fiveHour.remaining_pct}%;"></div>
-            </div>
-          </div>
-        `
-      : (localU && localU.used > 0
-        ? `
-          <div class="model-card-quota">
-            <div class="model-card-quota-row">
-              <span>Session est. (${(localU.used / 1000).toFixed(1)}k tok)</span>
-              <span class="quota-bar-pct">~${localU.pct}%</span>
-            </div>
-            <div class="quota-bar-track">
-              <div class="quota-bar-fill ${localU.pct <= 15 ? 'low' : (localU.pct <= 35 ? 'warn' : '')}" style="width: ${localU.pct}%;"></div>
-            </div>
-          </div>
-        `
-        : '');
+    const localU = getLocalSessionQuota(m.id);
+    let pct = localU.pct;
+    let leftLabel = `${formatCompactTokens(localU.remaining)} left`;
+    let quotaTitle = `${localU.remaining.toLocaleString()} of ${localU.limit.toLocaleString()} daily est. tokens remaining`;
+    if (liveU?.fiveHour?.remaining_pct != null) {
+      pct = liveU.fiveHour.remaining_pct;
+      leftLabel = liveU.weekly?.remaining_pct != null ? `5h · Wk ${liveU.weekly.remaining_pct}%` : '5h left';
+      quotaTitle = `Live 5-hour quota: ${pct}% remaining`;
+    }
+    const barCls = pct <= 15 ? 'low' : (pct <= 35 ? 'warn' : '');
+    const quotaHtml = `
+      <div class="model-card-quota-mini" title="${escapeHtml(quotaTitle)}">
+        <span class="mini-quota-label">${escapeHtml(leftLabel)}</span>
+        <div class="mini-quota-track" aria-hidden="true">
+          <div class="mini-quota-fill ${barCls}" style="width: ${pct}%;"></div>
+        </div>
+        <span class="mini-quota-pct ${barCls}">${pct}%</span>
+      </div>
+    `;
     return `
             <div class="model-guide-card ${isActive ? 'active-model' : ''}">
               <div class="model-card-top">
@@ -5537,7 +5593,7 @@ function renderModelsGuide() {
           `;
   }).join('')}
       </div>
-    </div>
+    </section>
   `).join('');
 
   els.modelsCatalogBody.querySelector('#modelsRefreshUsageBtn')?.addEventListener('click', () => {

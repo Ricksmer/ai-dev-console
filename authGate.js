@@ -3,7 +3,7 @@
 // 2. Supports an optional salted PBKDF2-SHA256 local App Passcode + instant Lock button
 // 3. Keeps the entire UI hidden until verified so unauthorized visitors see nothing
 
-import { dismissBootVeil } from './uiMotion.js?v=64';
+import { dismissBootVeil } from './uiMotion.js?v=65';
 
 export const GAEO_GATEWAY_URL = 'https://gaeo-gateway.ricksmer-gaeo.workers.dev';
 const OWNER_LOGIN = 'ricksmer';

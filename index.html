@@ -24,7 +24,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
-  <link rel="stylesheet" href="styles.css?v=64" />
+  <link rel="stylesheet" href="styles.css?v=65" />
 </head>
 
 <body class="auth-locked">
@@ -160,7 +160,7 @@
       </button>
 
       <div class="sidebar-workspace-nav" aria-label="Workspace pages">
-        <a href="./artifacts.html?v=64" class="sidebar-nav-tile" title="Open Artifacts Graph &amp; Files">
+        <a href="./artifacts.html?v=65" class="sidebar-nav-tile" title="Open Artifacts Graph &amp; Files">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
@@ -250,7 +250,7 @@
         </div>
         <div class="topbar-actions-wrap">
           <!-- Round Circular System Guide PDF Button (Icon-Only) -->
-          <a id="openDocsPdfBtn" href="./docs/GAEO-System-Guide.pdf?v=64" target="_blank" rel="noopener"
+          <a id="openDocsPdfBtn" href="./docs/GAEO-System-Guide.pdf?v=65" target="_blank" rel="noopener"
             class="icon-btn docs-pdf-circle-btn" title="GAEO System Guide (PDF)"
             aria-label="Open GAEO System Guide PDF">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
@@ -263,7 +263,7 @@
           </a>
 
           <!-- Page Navigation (Always Direct — Never Mixed Into Chat/App Menu) -->
-          <a id="openArtifactsBtn" href="./artifacts.html?v=64" class="pill-btn topbar-icon-pill topbar-page-link"
+          <a id="openArtifactsBtn" href="./artifacts.html?v=65" class="pill-btn topbar-icon-pill topbar-page-link"
             title="Open Artifacts Graph &amp; Folders" aria-label="Open Artifacts">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -734,8 +734,8 @@
                 </path>
               </svg>
             </button>
-            <button id="openModelsBtn" type="button" class="icon-btn models-guide-btn" title="Models Guide &amp; Picker"
-              aria-label="Open Models Guide">
+            <button id="openModelsBtn" type="button" class="icon-btn models-guide-btn" title="Models"
+              aria-label="Open Models">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                 stroke-linecap="round" stroke-linejoin="round">
                 <rect x="4" y="4" width="16" height="16" rx="2"></rect>
@@ -1238,15 +1238,15 @@
     </div>
   </div>
 
-  <!-- Models Guide & Picker Modal -->
+  <!-- Models Modal -->
   <div id="modelsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modelsHeading">
     <div class="modal-card modal-wide modal-models">
       <div class="modal-header">
         <div>
-          <h2 id="modelsHeading">Models Guide</h2>
-          <div class="modal-sub">Choose a live Antigravity, Gemini, or Cloud model</div>
+          <h2 id="modelsHeading">Models</h2>
+          <div class="modal-sub">Pick a model, effort, and check tokens left</div>
         </div>
-        <button id="closeModelsBtn" type="button" class="icon-btn" aria-label="Close models guide">
+        <button id="closeModelsBtn" type="button" class="icon-btn" aria-label="Close models">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
             stroke-linecap="round" stroke-linejoin="round">
             <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -1358,7 +1358,7 @@
 
   <div id="gaeoToast" class="gaeo-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="app.js?v=64"></script>
+  <script type="module" src="app.js?v=65"></script>
   <script>
     setTimeout(function () {
       if (document.body.classList.contains('auth-locked') && !document.getElementById('ownerAuthGate')) {

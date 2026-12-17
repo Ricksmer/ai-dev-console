@@ -1,42 +1,53 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# One-command setup for Google Cloud Always Free e2-micro (Ubuntu 22.04/24.04)
+# One-command 24/7 setup for Google Cloud Always Free e2-micro (or any Ubuntu/Debian VM)
+# Runs zero-dependency Node.js antigravity_bridge.mjs + official `agy` CLI + 24/7 cloudflared HTTPS tunnel.
+
 APP_DIR="$HOME/gaeo-antigravity-bridge"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$APP_DIR"
-cp -f "$(dirname "$0")/antigravity_bridge.py" "$APP_DIR/"
-cp -f "$(dirname "$0")/antigravity_bridge.mjs" "$APP_DIR/"
-cp -f "$(dirname "$0")/requirements.txt" "$APP_DIR/"
+cp -f "$SCRIPT_DIR/antigravity_bridge.mjs" "$APP_DIR/"
 
-echo "[1/5] Installing Python venv & curl..."
+echo "[1/6] Installing Node.js 20 LTS & utilities..."
 sudo apt-get update -y
-sudo apt-get install -y python3-venv python3-pip curl
+sudo apt-get install -y curl ca-certificates gnupg git
+if ! command -v node >/dev/null 2>&1 || [ "$(node -v | sed 's/^v//' | cut -d. -f1)" -lt 18 ]; then
+  curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+  sudo apt-get install -y nodejs
+fi
 
-echo "[2/5] Creating virtual environment & installing official google-antigravity SDK..."
-python3 -m venv "$APP_DIR/.venv"
-"$APP_DIR/.venv/bin/pip" install --upgrade pip
-"$APP_DIR/.venv/bin/pip" install -r "$APP_DIR/requirements.txt"
+echo "[2/6] Installing official Antigravity CLI (agy)..."
+export PATH="$HOME/.local/bin:$HOME/.gemini/bin:$PATH"
+if ! command -v agy >/dev/null 2>&1; then
+  curl -fsSL https://antigravity.google/cli/install.sh | bash
+fi
+AGY_BIN="$(command -v agy || echo "$HOME/.local/bin/agy")"
 
-echo "[3/5] Generating private GAEO_BRIDGE_TOKEN..."
+echo "[3/6] Configuring private GAEO_BRIDGE_TOKEN..."
 TOKEN_FILE="$APP_DIR/.bridge_token"
-if [ ! -f "$TOKEN_FILE" ]; then
-  python3 -c "import secrets; print(secrets.token_urlsafe(32))" > "$TOKEN_FILE"
+if [ -n "${GAEO_BRIDGE_TOKEN:-}" ]; then
+  printf '%s' "$GAEO_BRIDGE_TOKEN" > "$TOKEN_FILE"
+  chmod 600 "$TOKEN_FILE"
+elif [ ! -f "$TOKEN_FILE" ]; then
+  node -e "process.stdout.write(require('crypto').randomBytes(24).toString('base64url'))" > "$TOKEN_FILE"
   chmod 600 "$TOKEN_FILE"
 fi
 BRIDGE_TOKEN="$(cat "$TOKEN_FILE")"
 
-echo "[4/5] Installing Cloudflare Tunnel (cloudflared) for free HTTPS..."
+echo "[4/6] Installing Cloudflare Tunnel (cloudflared)..."
 if ! command -v cloudflared >/dev/null 2>&1; then
-  curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb -o /tmp/cloudflared.deb
+  ARCH="$(dpkg --print-architecture)"
+  curl -fsSL "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-${ARCH}.deb" -o /tmp/cloudflared.deb
   sudo dpkg -i /tmp/cloudflared.deb
   rm -f /tmp/cloudflared.deb
 fi
 
-echo "[5/5] Creating 24/7 systemd service (gaeo-antigravity)..."
-SERVICE_FILE="/etc/systemd/system/gaeo-antigravity.service"
-sudo tee "$SERVICE_FILE" >/dev/null <<EOF
+echo "[5/6] Creating 24/7 systemd service (gaeo-antigravity)..."
+NODE_BIN="$(command -v node)"
+sudo tee /etc/systemd/system/gaeo-antigravity.service >/dev/null <<EOF
 [Unit]
-Description=GAEO Antigravity Pro Bridge
+Description=GAEO Real Antigravity Bridge (Node.js + agy CLI)
 After=network-online.target
 Wants=network-online.target
 
@@ -44,9 +55,38 @@ Wants=network-online.target
 Type=simple
 User=$USER
 WorkingDirectory=$APP_DIR
+Environment="HOME=$HOME"
+Environment="PATH=$HOME/.local/bin:$HOME/.gemini/bin:/usr/local/bin:/usr/bin:/bin"
+Environment="AGY_BIN=$AGY_BIN"
 Environment="GAEO_BRIDGE_TOKEN=$BRIDGE_TOKEN"
 Environment="PORT=8787"
-ExecStart=$APP_DIR/.venv/bin/uvicorn antigravity_bridge:app --host 127.0.0.1 --port 8787
+Environment="HOST=127.0.0.1"
+ExecStart=$NODE_BIN $APP_DIR/antigravity_bridge.mjs
+Restart=always
+RestartSec=4
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+echo "[6/6] Creating 24/7 HTTPS Tunnel service (gaeo-bridge-tunnel)..."
+CF_BIN="$(command -v cloudflared)"
+if [ -n "${CF_TUNNEL_TOKEN:-}" ]; then
+  TUNNEL_EXEC="$CF_BIN tunnel --no-autoupdate run --token $CF_TUNNEL_TOKEN"
+else
+  TUNNEL_EXEC="$CF_BIN tunnel --no-autoupdate --url http://127.0.0.1:8787"
+fi
+
+sudo tee /etc/systemd/system/gaeo-bridge-tunnel.service >/dev/null <<EOF
+[Unit]
+Description=GAEO Antigravity Bridge HTTPS Tunnel (cloudflared)
+After=network-online.target gaeo-antigravity.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=$USER
+ExecStart=$TUNNEL_EXEC
 Restart=always
 RestartSec=5
 
@@ -56,18 +96,33 @@ EOF
 
 sudo systemctl daemon-reload
 sudo systemctl enable --now gaeo-antigravity.service
+sudo systemctl enable --now gaeo-bridge-tunnel.service
+
+sleep 4
+TUNNEL_URL=""
+if [ -z "${CF_TUNNEL_TOKEN:-}" ]; then
+  TUNNEL_URL="$(journalctl -u gaeo-bridge-tunnel.service -n 50 --no-pager 2>/dev/null | grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' | tail -n 1 || true)"
+fi
 
 echo ""
 echo "============================================================"
-echo " GAEO Antigravity Bridge is running on http://127.0.0.1:8787"
+echo " GAEO Antigravity Bridge is LIVE 24/7!"
 echo "============================================================"
-echo " Your private Bridge Token (paste in GAEO Settings -> AI):"
+echo " Local health: http://127.0.0.1:8787/health"
+if [ -n "$TUNNEL_URL" ]; then
+  echo " Public HTTPS URL (paste in GAEO -> Settings -> AI):"
+  echo "   $TUNNEL_URL"
+else
+  echo " Check your HTTPS URL anytime with:"
+  echo "   journalctl -u gaeo-bridge-tunnel.service -n 50 --no-pager | grep trycloudflare"
+fi
+echo ""
+echo " Private Bridge Token:"
 echo "   $BRIDGE_TOKEN"
 echo ""
-echo " Next steps:"
-echo "   1) Sign into Antigravity once on this VM (run: agy)"
-echo "   2) Start a free HTTPS tunnel:"
-echo "        cloudflared tunnel --url http://127.0.0.1:8787"
-echo "      (Or create a named Cloudflare Tunnel for a permanent URL)"
-echo "   3) Paste the https://... URL + Bridge Token in GAEO Settings -> AI."
+echo " FINAL ONE-TIME STEP â€” Sign into Antigravity on this VM:"
+echo "   export PATH=\"\$HOME/.local/bin:\$PATH\""
+echo "   agy"
+echo "   (Complete the Google login URL in your browser, then press Ctrl+D twice)"
+echo "   Then verify: curl -s http://127.0.0.1:8787/health"
 echo "============================================================"

@@ -39,21 +39,19 @@ Then open **GAEO → Settings → AI**:
 Run the bridge 24/7 on a **\$0/month Google Cloud Always Free VM** so your iPhone 15 can reach Antigravity even when your laptop is off.
 
 1. In Google Cloud Console → Compute Engine → VM instances:
-   - **Region:** `us-central1`, `us-west1`, or `us-east1`
-   - **Machine type:** `e2-micro`, **Boot disk:** Ubuntu 24.04 LTS, **Standard persistent disk**, **30 GB**
-2. SSH into the VM and run:
+   - **Region:** `us-central1`, `us-west1`, or `us-east1` (required for Always Free)
+   - **Machine type:** `e2-micro`
+   - **Boot disk:** Ubuntu 24.04 LTS, **Standard persistent disk**, **30 GB**
+2. Click **SSH** on the VM and run:
    ```bash
    git clone https://github.com/Ricksmer/ai-dev-console.git
    cd ai-dev-console/antigravity-bridge
    chmod +x setup-gcp.sh
    ./setup-gcp.sh
    ```
-3. Sign into Antigravity once on the VM (`agy login`) so the bridge uses your actual Antigravity plan & quota.
-4. Start a free HTTPS tunnel:
-   ```bash
-   cloudflared tunnel --url http://127.0.0.1:8787
-   ```
-5. Paste the HTTPS URL and printed `GAEO_BRIDGE_TOKEN` into **GAEO → Settings → AI**.
+   *(Installs Node.js 20, `agy` CLI, `cloudflared`, and starts both `gaeo-antigravity.service` and `gaeo-bridge-tunnel.service` 24/7 via `systemd` — then prints your live `https://...trycloudflare.com` URL and `GAEO_BRIDGE_TOKEN`.)*
+3. Sign into Antigravity once on the VM (`export PATH="$HOME/.local/bin:$PATH" && agy`), complete Google sign-in, then press `Ctrl+D` twice.
+4. Paste the printed HTTPS URL and Bridge Token into **GAEO → Settings → AI** and tap **Test & Sync** (or **Save**).
 
 ---
 

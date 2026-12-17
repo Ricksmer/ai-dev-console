@@ -5,7 +5,7 @@
 // - XLSX/XLS/CSV/TSV: Multi-sheet spreadsheet viewer via SheetJS
 // - Images, SVGs, Videos, Text: Direct native full-resolution view (no metadata summary)
 
-import { fileExt } from './mediaHelper.js?v=62';
+import { fileExt } from './mediaHelper.js?v=63';
 
 const CDN = {
   pdfjs: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',
@@ -727,7 +727,7 @@ export async function renderActualFile({ item, blob, objectUrl, container, regis
 
   // Images & SVGs — show ONLY the actual image
   if (item.mediaType === 'image' || item.mediaType === 'svg' ||
-      ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'bmp', 'avif', 'heic'].includes(ext)) {
+    ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'bmp', 'avif', 'heic'].includes(ext)) {
     const src = objectUrl || item.mediaDataUrl;
     if (src) {
       container.innerHTML = `<img class="viewer-image" src="${escapeHtml(src)}" alt="${escapeHtml(item.name)}" ${ext === 'svg' ? 'style="padding:16px;"' : ''} />`;

@@ -1,7 +1,7 @@
-import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js?v=62';
-import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=62';
-import { saveFileBlob } from './fileStore.js?v=62';
-import { initGaeoBuddy } from './gaeoBuddy.js?v=62';
+import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js?v=63';
+import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=63';
+import { saveFileBlob } from './fileStore.js?v=63';
+import { initGaeoBuddy } from './gaeoBuddy.js?v=63';
 import {
   extractToolCalls,
   stripToolProtocol,
@@ -9,7 +9,7 @@ import {
   describeToolActivity,
   executeGaeoTool,
   tryDetectDirectWorkspaceIntent
-} from './gaeoTools.js?v=62';
+} from './gaeoTools.js?v=63';
 import {
   GAEO_GATEWAY_URL,
   unlockViaGatewayPassword,
@@ -18,7 +18,7 @@ import {
   hasAppPasscode,
   setAppPasscode,
   lockSessionNow
-} from './authGate.js?v=62';
+} from './authGate.js?v=63';
 import {
   openAnimatedModal,
   closeAnimatedModal,
@@ -28,7 +28,7 @@ import {
   initSegmentedControl,
   syncAnimatedCollapse,
   initThemeSystem
-} from './uiMotion.js?v=62';
+} from './uiMotion.js?v=63';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
@@ -50,6 +50,7 @@ const STORAGE_KEYS = {
   agyConvPrefix: 'devconsole_agy_conv_',
   artifactsPrefix: 'devconsole_artifacts_',
   fastChatPrefix: 'devconsole_fastchat_',
+  draftPrefix: 'devconsole_draft_',
   cachePrefix: 'devconsole_cache_',
   outbox: 'devconsole_outbox'
 };
@@ -643,6 +644,82 @@ function fastChatStorageKey() {
   }
   const c = activeContactInfo();
   return STORAGE_KEYS.fastChatPrefix + c.id;
+}
+
+function draftStorageKey() {
+  if (state.activeThread) {
+    return STORAGE_KEYS.draftPrefix + `${state.activeRepo}_issue_${state.activeThread.number}`;
+  }
+  const c = activeContactInfo();
+  return STORAGE_KEYS.draftPrefix + c.id;
+}
+
+function resizePromptInput() {
+  if (!els.promptInput) return;
+  els.promptInput.style.height = 'auto';
+  if (els.promptInput.value) {
+    els.promptInput.style.height = Math.min(els.promptInput.scrollHeight, 140) + 'px';
+  }
+}
+
+function savePromptDraft(val = els.promptInput?.value, key = draftStorageKey()) {
+  if (typeof val !== 'string') return;
+  try {
+    if (val.length > 0) {
+      localStorage.setItem(key, val);
+    } else {
+      localStorage.removeItem(key);
+    }
+  } catch { /* ignore storage quota errors */ }
+}
+
+function clearPromptDraft(key = draftStorageKey(), { clearInput = true } = {}) {
+  try {
+    localStorage.removeItem(key);
+  } catch { /* ignore */ }
+  if (clearInput && els.promptInput) {
+    els.promptInput.value = '';
+    resizePromptInput();
+  }
+}
+
+function restorePromptDraft() {
+  if (!els.promptInput) return;
+  let saved = '';
+  try {
+    saved = localStorage.getItem(draftStorageKey()) || '';
+  } catch { /* ignore */ }
+  els.promptInput.value = saved;
+  resizePromptInput();
+  if (saved) requestAnimationFrame(resizePromptInput);
+}
+
+let gatewayAutoUnlockPromise = null;
+async function ensureGatewaySessionAuto() {
+  if (String(state.gwSession || '').trim()) return true;
+  const pass = String(state.vaultPass || '').trim();
+  if (!pass || !navigator.onLine) return false;
+  if (gatewayAutoUnlockPromise) return gatewayAutoUnlockPromise;
+  gatewayAutoUnlockPromise = (async () => {
+    try {
+      const gwRes = await unlockViaGatewayPassword(pass);
+      if (gwRes.ok) {
+        state.gwSession = localStorage.getItem(STORAGE_KEYS.gwSession) || state.gwSession;
+        state.token = localStorage.getItem(STORAGE_KEYS.token) || state.token;
+        state.agBridgeToken = localStorage.getItem(STORAGE_KEYS.agBridgeToken) || state.agBridgeToken;
+        state.previewUrls = loadJson(STORAGE_KEYS.previewUrls, DEFAULT_PREVIEW_URLS);
+        updatePreviewButton();
+        updateBridgeStatusUi();
+        return Boolean(String(state.gwSession || '').trim());
+      }
+      return false;
+    } catch {
+      return false;
+    } finally {
+      gatewayAutoUnlockPromise = null;
+    }
+  })();
+  return gatewayAutoUnlockPromise;
 }
 
 function extractRoleFromText(text) {
@@ -1609,6 +1686,7 @@ function getOrderedLeaders() {
 }
 
 function switchDirectContact(next) {
+  savePromptDraft();
   state.activeContact = next;
   localStorage.setItem(STORAGE_KEYS.activeContact, next);
   if (next.startsWith('manager:')) {
@@ -1623,7 +1701,7 @@ function switchDirectContact(next) {
   updatePreviewButton();
   loadArtifacts();
   pullSyncedArtifacts();
-  startNewChat();
+  startNewChat({ skipSaveDraft: true });
   loadThreads();
 }
 
@@ -1885,6 +1963,7 @@ async function loadThreads() {
 }
 
 async function selectThread(issue) {
+  savePromptDraft();
   const targetRepo = issue._repo || state.activeRepo;
   if (targetRepo && targetRepo !== state.activeRepo) {
     state.activeRepo = targetRepo;
@@ -1896,6 +1975,7 @@ async function selectThread(issue) {
   state.fastMessages = loadJson(fastChatStorageKey(), []);
   updateModeUi();
   updatePlaceholder();
+  restorePromptDraft();
   await loadMessages(issue);
 }
 
@@ -1916,7 +1996,8 @@ function agyConvStorageKey() {
   return `${STORAGE_KEYS.agyConvPrefix}${contact.id}_${threadPart}`;
 }
 
-function startNewChat() {
+function startNewChat({ skipSaveDraft = false } = {}) {
+  if (!skipSaveDraft) savePromptDraft();
   state.activeThread = null;
   state.messages = [];
   state.fastMessages = [];
@@ -1924,6 +2005,7 @@ function startNewChat() {
   try { localStorage.removeItem(agyConvStorageKey()); } catch { /* ignore */ }
   updateModeUi();
   updatePlaceholder();
+  restorePromptDraft();
   closeDrawer();
   els.promptInput.focus();
 }
@@ -2006,8 +2088,8 @@ function copyEntireChat() {
 function editLatestUserPrompt(msgId, cleanText) {
   if (state.isGenerating) stopOngoingPrompt();
   els.promptInput.value = cleanText || '';
-  els.promptInput.style.height = 'auto';
-  els.promptInput.style.height = Math.min(els.promptInput.scrollHeight, 140) + 'px';
+  resizePromptInput();
+  savePromptDraft();
 
   // If this message came from fastMessages (Ask/Plan), trim it and any trailing assistant reply so re-sending replaces it cleanly
   const fIdx = state.fastMessages.findIndex((x) => String(x.id) === String(msgId));
@@ -3596,12 +3678,12 @@ async function runInstantWorkspaceIntent(trimmed, directIntent, contact) {
     const replyId = 'fa-' + Date.now();
     const bodyLines = result.ok
       ? [
-          `**Done:** ${result.summary}.`,
-          result.data?.workflow_status === 'installed'
-            ? 'Installed `.github/workflows/opencode.yml` so Agent mode works immediately.'
-            : (result.data?.workflow_warning ? `Note: ${result.data.workflow_warning}` : ''),
-          result.url ? `GitHub: ${result.url}` : ''
-        ].filter(Boolean).join('\n\n')
+        `**Done:** ${result.summary}.`,
+        result.data?.workflow_status === 'installed'
+          ? 'Installed `.github/workflows/opencode.yml` so Agent mode works immediately.'
+          : (result.data?.workflow_warning ? `Note: ${result.data.workflow_warning}` : ''),
+        result.url ? `GitHub: ${result.url}` : ''
+      ].filter(Boolean).join('\n\n')
       : `I tried to run **${directIntent.tool}**, but GitHub returned an error:\n\n> ${result.error}`;
 
     state.fastMessages.push({
@@ -3626,16 +3708,17 @@ async function runInstantWorkspaceIntent(trimmed, directIntent, contact) {
 
 async function sendDirectPrompt(trimmed, modeKind, attachments = [], directOpts = {}) {
   const contact = activeContactInfo();
-  const chosenModelId = normalizeAntigravityModelId(directOpts.overrideModel || state.model || 'cf/gemma-4-26b');
-  const useCloudGateway = isCloudGatewayModel(chosenModelId);
-  const useLocalOllama = isLocalOllamaProvider(chosenModelId) && !isMobileDevice();
-  const useAntigravityBridge = isAntigravityBridgeProvider(chosenModelId);
+  let chosenModelId = normalizeAntigravityModelId(directOpts.overrideModel || state.model || 'cf/gemma-4-26b');
+  let useCloudGateway = isCloudGatewayModel(chosenModelId);
+  let useLocalOllama = isLocalOllamaProvider(chosenModelId) && !isMobileDevice();
+  let useAntigravityBridge = isAntigravityBridgeProvider(chosenModelId);
   const isPlan = modeKind === 'plan';
   const isAutonomousAgent = modeKind === 'agent';
-  const nativeAgent = Boolean(directOpts.nativeAgent || (useAntigravityBridge && isAutonomousAgent));
+  let nativeAgent = Boolean(directOpts.nativeAgent || (useAntigravityBridge && isAutonomousAgent));
 
   // Offline Ask & Plan: run locally over cached artifacts & chats (unlimited, no key required)
   if (!useLocalOllama && !navigator.onLine) {
+    directOpts.onAccepted?.();
     const userMsg = {
       id: 'f-' + Date.now(),
       role: 'user',
@@ -3662,23 +3745,49 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = [], directOpts 
     return;
   }
 
+  // Silently activate/refresh GAEO Cloud session if password is already saved on this device
+  if (!String(state.gwSession || '').trim() && state.vaultPass) {
+    await ensureGatewaySessionAuto();
+  }
+
+  // If the user has an old unconfigured direct model selected (e.g. legacy Gemini/Groq without a key, or unconfigured VM bridge),
+  // seamlessly fall back to 24/7 GAEO Cloud AI whenever the gateway session is active instead of bouncing them into Settings!
+  const missingBridgeCfg = useAntigravityBridge && (!state.agBridgeUrl || !state.agBridgeToken);
+  const missingDirectKey = !useCloudGateway && !useLocalOllama && !useAntigravityBridge && !state.fastKey;
+  if ((missingBridgeCfg || missingDirectKey) && String(state.gwSession || '').trim()) {
+    chosenModelId = 'cf/gemma-4-26b';
+    useCloudGateway = true;
+    useLocalOllama = false;
+    useAntigravityBridge = false;
+    nativeAgent = false;
+    selectUnifiedModel(chosenModelId);
+    updateModeUi();
+    showGaeoToast('Switched to GAEO Cloud AI', 'Using Gemma 4 26B (24/7 serverless) so your message sends right away.');
+  }
+
   if (useCloudGateway && !String(state.gwSession || '').trim()) {
-    openSettings('Enter your GAEO password in Settings → AI (Unlock & Fill) to activate GAEO Cloud AI.');
+    openSettings('Enter your GAEO password below and tap Unlock & Fill to activate 24/7 Cloud AI — your message is safely saved.');
     document.querySelector('[data-settings-tab="ai"]')?.click();
+    setTimeout(() => els.aiVaultPassQuickInput?.focus(), 140);
     return;
   }
 
   if (useAntigravityBridge && (!state.agBridgeUrl || !state.agBridgeToken)) {
-    openSettings('No Cloud VM Bridge URL configured — pick any GAEO Cloud AI model (24/7 serverless, zero PC needed) or enter a Cloud VM URL in Settings → AI.');
+    openSettings('Unlock GAEO Cloud AI with your password below (zero PC needed), or configure a Cloud VM URL. Your message is safely saved.');
     document.querySelector('[data-settings-tab="ai"]')?.click();
+    setTimeout(() => els.aiVaultPassQuickInput?.focus(), 140);
     return;
   }
 
   if (!useCloudGateway && !useLocalOllama && !useAntigravityBridge && !state.fastKey) {
-    openSettings('Add a Gemini or Groq API key in Settings → AI, or pick a GAEO Cloud AI model (works immediately with no key).');
+    openSettings('Unlock GAEO Cloud AI with your password below (no API key needed), or enter a Gemini/Groq key. Your message is safely saved.');
     document.querySelector('[data-settings-tab="ai"]')?.click();
+    setTimeout(() => els.aiVaultPassQuickInput?.focus(), 140);
     return;
   }
+
+  // Prompt passed all pre-flight checks — now clear the composer draft cleanly
+  directOpts.onAccepted?.();
 
   const storedAttachments = attachments.map((a) => ({
     name: a.name,
@@ -3743,11 +3852,11 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = [], directOpts 
 
     const toolsPrompt = toolsEnabled
       ? buildToolsSystemPrompt({
-          allowWrite: allowWriteTools,
-          activeRepo: contact.repo || state.activeRepo,
-          workspaceRepos: state.repos,
-          ownerHint: (state.activeRepo || DEFAULT_REPOS[0] || 'Ricksmer/repo').split('/')[0]
-        })
+        allowWrite: allowWriteTools,
+        activeRepo: contact.repo || state.activeRepo,
+        workspaceRepos: state.repos,
+        ownerHint: (state.activeRepo || DEFAULT_REPOS[0] || 'Ricksmer/repo').split('/')[0]
+      })
       : '';
 
     const systemPrompt = [
@@ -3884,6 +3993,11 @@ async function sendPrompt(text, opts = {}) {
     trimmed = `Review the attached ${attachments.length === 1 ? attachments[0].name : `${attachments.length} files`}.`;
   }
 
+  const draftKeyAtSubmit = draftStorageKey();
+  const consumeComposerDraft = () => {
+    if (opts.fromComposer) clearPromptDraft(draftKeyAtSubmit);
+  };
+
   const effectiveMode = opts.forceAgent ? 'agent' : (opts.overrideMode || state.mode);
 
   // If a response is currently generating, queue follow-up prompts instead of blocking!
@@ -3893,6 +4007,7 @@ async function sendPrompt(text, opts = {}) {
       state.pendingAttachments = [];
       renderPendingAttachments();
     }
+    consumeComposerDraft();
     enqueuePrompt(trimmed, effectiveMode, attachments);
     return;
   }
@@ -3907,6 +4022,7 @@ async function sendPrompt(text, opts = {}) {
   // Quick slash command: /newrepo <name> [optional task]
   const newRepoCmd = trimmed.match(/^\/newrepo\s+([a-zA-Z0-9._-]+)(?:\s+([\s\S]+))?$/i);
   if (newRepoCmd) {
+    consumeComposerDraft();
     openNewRepoModal({
       name: newRepoCmd[1],
       description: '',
@@ -3923,13 +4039,14 @@ async function sendPrompt(text, opts = {}) {
   if (!opts.forceCloudRunner && !isCiModel) {
     await sendDirectPrompt(trimmed, effectiveMode, attachments, {
       overrideModel: activeModel,
-      nativeAgent: isAntigravityBridgeProvider(activeModel) && effectiveMode === 'agent'
+      nativeAgent: isAntigravityBridgeProvider(activeModel) && effectiveMode === 'agent',
+      onAccepted: consumeComposerDraft
     });
     return;
   }
 
   if (!state.token) {
-    openSettings('Unlock GAEO with your password or enter your GitHub token to run Cloud CI models.');
+    openSettings('Unlock GAEO with your password or enter your GitHub token to run Cloud CI models — your message is safely saved.');
     return;
   }
 
@@ -3939,6 +4056,7 @@ async function sendPrompt(text, opts = {}) {
   if (!opts.forceCloudRunner && navigator.onLine && effectiveMode === 'agent') {
     const directIntent = tryDetectDirectWorkspaceIntent(trimmed);
     if (directIntent) {
+      consumeComposerDraft();
       await runInstantWorkspaceIntent(trimmed, directIntent, contact);
       return;
     }
@@ -3951,6 +4069,7 @@ async function sendPrompt(text, opts = {}) {
   const issueNumber = opts.issueNumber !== undefined ? opts.issueNumber : (state.activeThread?.number ?? null);
 
   if (!navigator.onLine) {
+    consumeComposerDraft();
     state.outbox.push({
       id: 'q-' + Date.now(),
       repo,
@@ -4014,6 +4133,7 @@ async function sendPrompt(text, opts = {}) {
       updateScheduleButton();
       state.messages = [{ id: `issue-${created.number}`, role: 'user', body: payloadBody, created_at: created.created_at }];
       renderMessages();
+      consumeComposerDraft();
     } else {
       const comment = await ghFetch(`/repos/${repo}/issues/${issueNumber}/comments`, {
         method: 'POST',
@@ -4024,6 +4144,7 @@ async function sendPrompt(text, opts = {}) {
         state.messages.push({ id: comment.id, role: 'user', body: payloadBody, created_at: comment.created_at });
         renderMessages();
       }
+      consumeComposerDraft();
     }
 
     if (targetIssue && state.activeThread?.number === targetIssue.number) {
@@ -4311,6 +4432,23 @@ async function saveSettings() {
   localStorage.setItem(STORAGE_KEYS.fastKey, state.fastKey);
   localStorage.setItem(STORAGE_KEYS.agBridgeUrl, state.agBridgeUrl);
   localStorage.setItem(STORAGE_KEYS.agBridgeToken, state.agBridgeToken);
+
+  // If the user typed their GAEO password and tapped Save directly (without tapping Unlock & Fill), activate Cloud AI too!
+  if (typedPass && !String(state.gwSession || '').trim() && navigator.onLine) {
+    const gwRes = await unlockViaGatewayPassword(typedPass);
+    if (gwRes.ok) {
+      state.gwSession = localStorage.getItem(STORAGE_KEYS.gwSession) || state.gwSession;
+      state.token = localStorage.getItem(STORAGE_KEYS.token) || state.token;
+      state.agBridgeToken = localStorage.getItem(STORAGE_KEYS.agBridgeToken) || state.agBridgeToken;
+      state.previewUrls = loadJson(STORAGE_KEYS.previewUrls, DEFAULT_PREVIEW_URLS);
+      if (els.tokenInput && state.token) els.tokenInput.value = state.token;
+      if (els.agBridgeTokenInput && state.agBridgeToken) els.agBridgeTokenInput.value = state.agBridgeToken;
+      if (!isCloudGatewayModel(state.model) && !isCiRunnerModel(state.model) && !hasDirectLlmConfigured(state.model)) {
+        selectUnifiedModel('cf/gemma-4-26b');
+      }
+    }
+  }
+
   state.repoVisibility = {};
   renderRepoSelect();
   updatePreviewButton();
@@ -4326,10 +4464,11 @@ async function saveSettings() {
     pushSyncedAiKeychain(state.vaultPass);
   }
 
-  if (token && navigator.onLine) {
+  const finalToken = state.token || token;
+  if (finalToken && navigator.onLine) {
     els.settingsStatus.textContent = 'Verifying @Ricksmer...';
     els.settingsStatus.className = 'settings-status';
-    const check = await verifyOwnerGitHubToken(token);
+    const check = await verifyOwnerGitHubToken(finalToken);
     if (!check.ok) {
       els.settingsStatus.textContent = check.error;
       els.settingsStatus.className = 'settings-status err';
@@ -4406,6 +4545,9 @@ els.unlockKeychainBtn?.addEventListener('click', async () => {
     if (els.previewUrlsInput) {
       els.previewUrlsInput.value = Object.entries(mergedPreviews).map(([r, u]) => `${r} = ${u}`).join('\n');
     }
+    if (!isCloudGatewayModel(state.model) && !isCiRunnerModel(state.model) && !hasDirectLlmConfigured(state.model)) {
+      selectUnifiedModel('cf/gemma-4-26b');
+    }
     updatePreviewButton();
   }
 
@@ -4421,6 +4563,13 @@ els.unlockKeychainBtn?.addEventListener('click', async () => {
     els.settingsStatus.className = 'settings-status ok';
     updateModeUi();
     updateBridgeStatusUi();
+    if (gwRes.ok && els.promptInput?.value?.trim()) {
+      setTimeout(() => {
+        closeSettings();
+        els.promptInput.focus();
+        showGaeoToast('GAEO Cloud AI Ready', 'Your saved message is still in the field — tap Send.');
+      }, 600);
+    }
   } else {
     els.settingsStatus.textContent = gwRes.error || vaultRes.error || 'Incorrect password.';
     els.settingsStatus.className = 'settings-status err';
@@ -4486,6 +4635,10 @@ els.clearCacheBtn.addEventListener('click', () => {
   els.tokenInput.value = '';
   els.fastKeyInput.value = '';
   els.vaultPassInput.value = '';
+  if (els.promptInput) {
+    els.promptInput.value = '';
+    resizePromptInput();
+  }
   updateArtifactsBadge();
   renderThreads();
   renderMessages();
@@ -4676,9 +4829,14 @@ els.testBridgeBtn?.addEventListener('click', async () => {
 });
 
 els.promptInput.addEventListener('input', () => {
-  els.promptInput.style.height = 'auto';
-  els.promptInput.style.height = Math.min(els.promptInput.scrollHeight, 140) + 'px';
+  resizePromptInput();
+  savePromptDraft();
 });
+els.promptInput.addEventListener('change', () => {
+  savePromptDraft();
+});
+window.addEventListener('pagehide', () => savePromptDraft());
+window.addEventListener('beforeunload', () => savePromptDraft());
 
 els.promptInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey && !isMobileDevice()) {
@@ -4704,9 +4862,7 @@ els.composerForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const text = els.promptInput.value;
   if (!text.trim() && !state.pendingAttachments.length) return;
-  els.promptInput.value = '';
-  els.promptInput.style.height = 'auto';
-  await sendPrompt(text);
+  await sendPrompt(text, { fromComposer: true });
 });
 
 document.querySelectorAll('.quick-card').forEach((card) => {
@@ -5133,8 +5289,8 @@ function renderRecommendedFeatures(cat = activeIdeasCategory) {
       closeIdeasModal();
       setMode('plan');
       els.promptInput.value = idea.prompt;
-      els.promptInput.style.height = 'auto';
-      els.promptInput.style.height = Math.min(els.promptInput.scrollHeight, 140) + 'px';
+      resizePromptInput();
+      savePromptDraft();
       els.promptInput.focus();
       showGaeoToast('Ready to Plan', `${idea.title} loaded into Plan mode.`);
     });
@@ -5426,6 +5582,13 @@ if (!localStorage.getItem('devconsole_migrated_cf_v62')) {
   }
   localStorage.setItem('devconsole_migrated_cf_v62', '1');
 }
+// One-time v63 migration: also switch legacy direct Gemini/Groq selections (with no API key) to 24/7 GAEO Cloud AI
+if (!localStorage.getItem('devconsole_migrated_cf_v63')) {
+  if (!isCloudGatewayModel(state.model) && !isCiRunnerModel(state.model) && !hasDirectLlmConfigured(state.model)) {
+    selectUnifiedModel('cf/gemma-4-26b');
+  }
+  localStorage.setItem('devconsole_migrated_cf_v63', '1');
+}
 
 // ---------- 5-Hour Repeating Quota Reset Alert Timer ----------
 
@@ -5523,7 +5686,11 @@ els.stopResetTimerBtn?.addEventListener('click', () => {
 
 setInterval(tickResetTimer, 15000);
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) tickResetTimer();
+  if (document.hidden) {
+    savePromptDraft();
+  } else {
+    tickResetTimer();
+  }
 });
 
 initThemeSystem();
@@ -5540,8 +5707,14 @@ loadArtifacts();
 pullSyncedArtifacts();
 updateModeUi();
 updatePlaceholder();
+restorePromptDraft();
 updateNetworkUi();
 loadThreads();
+if (!state.gwSession && state.vaultPass && navigator.onLine) {
+  ensureGatewaySessionAuto().then((ok) => {
+    if (ok) updateModeUi();
+  });
+}
 if (state.agBridgeUrl && state.agBridgeToken && navigator.onLine) {
   syncAntigravityBridge({ force: false, quiet: true });
 }

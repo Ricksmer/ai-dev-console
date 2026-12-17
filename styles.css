@@ -2734,14 +2734,95 @@ body.self-dev-mode .composer-wrap {
 }
 
 .models-section-group {
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 14px;
+  padding: 15px 14px 14px;
   border-radius: 18px;
   background: var(--surface-well);
   border: 1px solid var(--border);
   box-shadow: var(--neu-inset-sm);
+}
+
+.models-section-group::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--sec-accent, var(--accent)) 0%, transparent 82%);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+/* Distinct Atmospheric Color Splashes per Section (Dark Mode) */
+.models-section-group.sec-cloud {
+  --sec-accent: #b8ff3b;
+  background:
+    radial-gradient(ellipse 72% 48% at 0% 0%, rgba(184, 255, 59, 0.16), transparent 64%),
+    linear-gradient(160deg, rgba(184, 255, 59, 0.08) 0%, rgba(15, 25, 20, 0.72) 45%, var(--surface-well) 100%);
+  border-color: rgba(184, 255, 59, 0.26);
+}
+
+.models-section-group.sec-ci {
+  --sec-accent: #38bdf8;
+  background:
+    radial-gradient(ellipse 72% 48% at 0% 0%, rgba(56, 189, 248, 0.18), transparent 64%),
+    linear-gradient(160deg, rgba(56, 189, 248, 0.09) 0%, rgba(13, 24, 36, 0.74) 45%, var(--surface-well) 100%);
+  border-color: rgba(56, 189, 248, 0.26);
+}
+
+.models-section-group.sec-api {
+  --sec-accent: #f59e0b;
+  background:
+    radial-gradient(ellipse 72% 48% at 0% 0%, rgba(245, 158, 11, 0.17), transparent 64%),
+    linear-gradient(160deg, rgba(245, 158, 11, 0.08) 0%, rgba(30, 22, 14, 0.74) 45%, var(--surface-well) 100%);
+  border-color: rgba(245, 158, 11, 0.26);
+}
+
+.models-section-group.sec-vm {
+  --sec-accent: #a78bfa;
+  background:
+    radial-gradient(ellipse 72% 48% at 0% 0%, rgba(167, 139, 250, 0.19), transparent 64%),
+    linear-gradient(160deg, rgba(167, 139, 250, 0.09) 0%, rgba(23, 18, 36, 0.74) 45%, var(--surface-well) 100%);
+  border-color: rgba(167, 139, 250, 0.28);
+}
+
+/* Distinct Atmospheric Color Splashes per Section (Light Mode) */
+[data-theme="light"] .models-section-group.sec-cloud {
+  --sec-accent: #65a30d;
+  background:
+    radial-gradient(ellipse 72% 48% at 0% 0%, rgba(132, 204, 22, 0.22), transparent 65%),
+    linear-gradient(160deg, rgba(132, 204, 22, 0.11) 0%, rgba(243, 250, 236, 0.94) 52%, var(--surface-well) 100%);
+  border-color: rgba(101, 163, 13, 0.28);
+}
+
+[data-theme="light"] .models-section-group.sec-ci {
+  --sec-accent: #0284c7;
+  background:
+    radial-gradient(ellipse 72% 48% at 0% 0%, rgba(14, 165, 233, 0.20), transparent 65%),
+    linear-gradient(160deg, rgba(14, 165, 233, 0.10) 0%, rgba(236, 247, 255, 0.94) 52%, var(--surface-well) 100%);
+  border-color: rgba(2, 132, 199, 0.28);
+}
+
+[data-theme="light"] .models-section-group.sec-api {
+  --sec-accent: #d97706;
+  background:
+    radial-gradient(ellipse 72% 48% at 0% 0%, rgba(245, 158, 11, 0.20), transparent 65%),
+    linear-gradient(160deg, rgba(245, 158, 11, 0.10) 0%, rgba(255, 248, 235, 0.94) 52%, var(--surface-well) 100%);
+  border-color: rgba(217, 119, 6, 0.28);
+}
+
+[data-theme="light"] .models-section-group.sec-vm {
+  --sec-accent: #7c3aed;
+  background:
+    radial-gradient(ellipse 72% 48% at 0% 0%, rgba(139, 92, 246, 0.20), transparent 65%),
+    linear-gradient(160deg, rgba(139, 92, 246, 0.10) 0%, rgba(245, 240, 255, 0.94) 52%, var(--surface-well) 100%);
+  border-color: rgba(124, 58, 237, 0.28);
 }
 
 .models-section-header {
@@ -2750,7 +2831,7 @@ body.self-dev-mode .composer-wrap {
   justify-content: space-between;
   gap: 10px;
   padding-bottom: 10px;
-  border-bottom: 1px solid var(--separator);
+  border-bottom: 1px solid color-mix(in srgb, var(--sec-accent, var(--border)) 22%, var(--separator));
 }
 
 .models-section-title-wrap {
@@ -2767,23 +2848,11 @@ body.self-dev-mode .composer-wrap {
 }
 
 .models-sec-dot {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 999px;
-  background: var(--accent);
+  background: var(--sec-accent, var(--accent));
   flex-shrink: 0;
-}
-
-.models-section-group.sec-ci .models-sec-dot {
-  background: #38bdf8;
-}
-
-.models-section-group.sec-api .models-sec-dot {
-  background: var(--amber);
-}
-
-.models-section-group.sec-vm .models-sec-dot {
-  background: #a78bfa;
 }
 
 .models-section-title {
@@ -2801,9 +2870,9 @@ body.self-dev-mode .composer-wrap {
   font-variant-numeric: tabular-nums;
   padding: 1px 6px;
   border-radius: 999px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--muted);
+  background: color-mix(in srgb, var(--sec-accent, var(--accent)) 14%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--sec-accent, var(--accent)) 32%, var(--border));
+  color: var(--sec-accent, var(--text-secondary));
 }
 
 .models-section-sub {
@@ -2814,21 +2883,103 @@ body.self-dev-mode .composer-wrap {
 
 .models-section-badge {
   font-size: 10px;
-  font-weight: 680;
+  font-weight: 700;
   letter-spacing: 0.02em;
-  padding: 3px 8px;
+  padding: 3px 9px;
   border-radius: var(--radius-pill);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
+  background: color-mix(in srgb, var(--sec-accent, var(--accent)) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sec-accent, var(--accent)) 36%, transparent);
+  color: var(--sec-accent, var(--text-secondary));
   white-space: nowrap;
   flex-shrink: 0;
 }
 
-.models-section-group.sec-cloud .models-section-badge {
-  background: var(--accent-bg);
-  border-color: var(--accent-border);
-  color: var(--accent-text);
+.models-sec-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.models-sec-action-btn {
+  font-size: 10.5px;
+  font-weight: 680;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+
+.models-sec-action-btn:active {
+  transform: scale(0.96);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .models-sec-action-btn:hover {
+    border-color: var(--sec-accent, var(--accent-border));
+    color: var(--sec-accent, var(--accent-text));
+  }
+}
+
+/* Top-Right Active (Green) vs Off (Grey/Pale) Section Status Ball */
+.models-status-ball {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  border: 1.5px solid transparent;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.models-status-ball.is-online {
+  background: #22c55e;
+  border-color: rgba(187, 247, 208, 0.72);
+}
+
+.models-status-ball.is-offline {
+  background: rgba(186, 198, 214, 0.34);
+  border-color: rgba(226, 232, 240, 0.42);
+}
+
+[data-theme="light"] .models-status-ball.is-online {
+  background: #16a34a;
+  border-color: rgba(22, 163, 74, 0.28);
+}
+
+[data-theme="light"] .models-status-ball.is-offline {
+  background: rgba(148, 163, 184, 0.42);
+  border-color: rgba(100, 116, 139, 0.36);
+}
+
+/* Subtle powered-down styling for inactive/disconnected sections & cards */
+.models-section-group.is-inactive {
+  border-color: var(--border);
+}
+
+.models-section-group.is-inactive::before {
+  opacity: 0.32;
+}
+
+.model-guide-card.is-offline-card {
+  opacity: 0.86;
+}
+
+.model-card-quota-mini.is-disconnected .mini-quota-label {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.mini-quota-fill.is-off {
+  background: transparent;
+}
+
+.mini-quota-pct.is-off {
+  color: var(--muted);
+  opacity: 0.75;
 }
 
 .models-section-head {
@@ -4550,6 +4701,7 @@ body.auth-locked .gaeo-toast {
 /* Models Guide Live Antigravity Quota & Thinking Effort Bar */
 .models-live-banner,
 .models-effort-bar {
+  flex-shrink: 0;
   padding: 14px 16px;
   border-radius: 16px;
   background: var(--surface);

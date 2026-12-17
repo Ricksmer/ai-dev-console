@@ -1,7 +1,7 @@
-import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js?v=65';
-import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=65';
-import { saveFileBlob } from './fileStore.js?v=65';
-import { initGaeoBuddy } from './gaeoBuddy.js?v=65';
+import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js?v=66';
+import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=66';
+import { saveFileBlob } from './fileStore.js?v=66';
+import { initGaeoBuddy } from './gaeoBuddy.js?v=66';
 import {
   extractToolCalls,
   stripToolProtocol,
@@ -9,7 +9,7 @@ import {
   describeToolActivity,
   executeGaeoTool,
   tryDetectDirectWorkspaceIntent
-} from './gaeoTools.js?v=65';
+} from './gaeoTools.js?v=66';
 import {
   GAEO_GATEWAY_URL,
   unlockViaGatewayPassword,
@@ -18,7 +18,7 @@ import {
   hasAppPasscode,
   setAppPasscode,
   lockSessionNow
-} from './authGate.js?v=65';
+} from './authGate.js?v=66';
 import {
   openAnimatedModal,
   closeAnimatedModal,
@@ -28,7 +28,7 @@ import {
   initSegmentedControl,
   syncAnimatedCollapse,
   initThemeSystem
-} from './uiMotion.js?v=65';
+} from './uiMotion.js?v=66';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
@@ -5473,6 +5473,107 @@ els.ideasFilterRow?.querySelectorAll('[data-idea-cat]').forEach((btn) => {
 
 // ---------- Models Guide & Picker + GitHub Email Notification Mute ----------
 
+function getDirectKeyKind() {
+  const k = String(state.fastKey || '').trim().replace(/^["']|["']$/g, '');
+  if (!k || /^(ghp_|github_pat_|gho_|ghu_)/i.test(k)) return 'none';
+  if (/^gsk_/i.test(k)) return 'groq';
+  if (/^AIza/i.test(k)) return 'gemini';
+  return 'gemini';
+}
+
+function isModelConnected(modelId) {
+  const m = normalizeAntigravityModelId(modelId);
+  if (isCloudGatewayModel(m)) {
+    return Boolean(String(state.gwSession || '').trim());
+  }
+  if (isCiRunnerModel(m)) {
+    return Boolean(String(state.token || '').trim());
+  }
+  if (isAntigravityBridgeProvider(m)) {
+    return Boolean(state.agBridgeUrl && state.agBridgeToken && (state.liveUsage?.ok || state.bridgeInfo?.ok));
+  }
+  if (isLocalOllamaProvider(m)) {
+    return !isMobileDevice();
+  }
+  const keyKind = getDirectKeyKind();
+  if (isGroqProvider(m)) return keyKind === 'groq';
+  if (isGeminiProvider(m)) return keyKind === 'gemini';
+  return keyKind !== 'none';
+}
+
+function getModelSectionStatus(sectionId) {
+  if (sectionId === 'cloud-ai') {
+    const online = Boolean(String(state.gwSession || '').trim());
+    return {
+      online,
+      actionLabel: online ? '' : 'Unlock',
+      actionKind: 'cloud-ai',
+      offLabel: 'Unlock needed'
+    };
+  }
+  if (sectionId === 'github-ci') {
+    const online = Boolean(String(state.token || '').trim());
+    return {
+      online,
+      actionLabel: online ? '' : 'Connect',
+      actionKind: 'github-ci',
+      offLabel: 'GitHub token needed'
+    };
+  }
+  if (sectionId === 'direct-api') {
+    const keyKind = getDirectKeyKind();
+    const online = keyKind !== 'none';
+    return {
+      online,
+      actionLabel: online ? 'Keys' : 'Connect',
+      actionKind: 'direct-api',
+      offLabel: 'API key needed'
+    };
+  }
+  if (sectionId === 'vm-bridge') {
+    const hasCfg = Boolean(state.agBridgeUrl && state.agBridgeToken);
+    const online = hasCfg && Boolean(state.liveUsage?.ok || state.bridgeInfo?.ok);
+    return {
+      online,
+      hasCfg,
+      actionLabel: hasCfg ? 'Reconnect' : 'Connect',
+      actionKind: 'vm-bridge',
+      offLabel: hasCfg ? 'Offline · Reconnect' : 'Bridge not connected'
+    };
+  }
+  return { online: false, actionLabel: 'Connect', actionKind: 'cloud-ai', offLabel: 'Not connected' };
+}
+
+function openSettingsForSection(sectionId, customMessage = '') {
+  closeModelsModal();
+  if (sectionId === 'github-ci') {
+    openSettings(customMessage || 'Enter your GitHub token (or unlock with your GAEO password) to run GitHub Actions CI models.');
+    document.querySelector('[data-settings-tab="github"]')?.click();
+    setTimeout(() => els.tokenInput?.focus(), 160);
+    return;
+  }
+  const msg = customMessage || (
+    sectionId === 'vm-bridge'
+      ? 'Enter your Antigravity Bridge URL and Token below, then tap Test & Sync or Save.'
+      : (sectionId === 'direct-api'
+        ? 'Enter a Gemini (AIza...) or Groq (gsk_...) API key below to activate direct cloud models.'
+        : 'Enter your GAEO password below and tap Unlock & Fill to activate 24/7 Cloud AI.')
+  );
+  openSettings(msg);
+  document.querySelector('[data-settings-tab="ai"]')?.click();
+  if (sectionId === 'direct-api' || sectionId === 'vm-bridge') {
+    const adv = document.querySelector('.advanced-ai-details');
+    if (adv) adv.open = true;
+    setTimeout(() => {
+      const targetEl = sectionId === 'vm-bridge' ? els.agBridgeUrlInput : els.fastKeyInput;
+      targetEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      targetEl?.focus();
+    }, 180);
+  } else {
+    setTimeout(() => els.aiVaultPassQuickInput?.focus(), 160);
+  }
+}
+
 function renderModelsGuide() {
   if (!els.modelsCatalogBody) return;
   const activeAgent = normalizeAntigravityModelId(state.model);
@@ -5537,46 +5638,74 @@ function renderModelsGuide() {
     </div>
   `;
 
-  els.modelsCatalogBody.innerHTML = liveBannerHtml + effortControlHtml + visibleSections.map((section) => `
-    <section class="models-section-group ${escapeHtml(section.accent || '')}" data-model-section="${escapeHtml(section.id || '')}">
+  els.modelsCatalogBody.innerHTML = liveBannerHtml + effortControlHtml + visibleSections.map((section) => {
+    const secStatus = getModelSectionStatus(section.id);
+    const statusDotTitle = secStatus.online ? `${section.title}: Connected` : `${section.title}: Not connected`;
+    return `
+    <section class="models-section-group ${escapeHtml(section.accent || '')} ${secStatus.online ? 'is-online' : 'is-inactive'}" data-model-section="${escapeHtml(section.id || '')}" data-section-online="${secStatus.online ? 'true' : 'false'}">
       <div class="models-section-header">
         <div class="models-section-title-wrap">
           <div class="models-section-title-row">
-            <span class="models-sec-dot" aria-hidden="true"></span>
             <h3 class="models-section-title">${escapeHtml(section.title || section.group)}</h3>
             <span class="models-section-count">${section.items.length}</span>
           </div>
           ${section.sub ? `<div class="models-section-sub">${escapeHtml(section.sub)}</div>` : ''}
         </div>
-        ${section.badge ? `<span class="models-section-badge">${escapeHtml(section.badge)}</span>` : ''}
+        <div class="models-sec-right">
+          ${secStatus.actionLabel ? `<button type="button" class="models-sec-action-btn" data-sec-connect="${escapeHtml(section.id)}">${escapeHtml(secStatus.actionLabel)}</button>` : ''}
+          ${section.badge ? `<span class="models-section-badge">${escapeHtml(section.badge)}</span>` : ''}
+          <span class="models-status-ball ${secStatus.online ? 'is-online' : 'is-offline'}" title="${escapeHtml(statusDotTitle)}" aria-label="${escapeHtml(statusDotTitle)}"></span>
+        </div>
       </div>
       <div class="models-grid">
         ${section.items.map((m) => {
     const isActive = activeComposerModelId() === m.id;
+    const connected = isModelConnected(m.id);
     const modeTag = 'Ask · Plan · Agent · Low–XHigh';
     const isAgyCard = isAntigravityBridgeProvider(m.id);
-    const liveU = isAgyCard ? getLiveUsageForModel(m.id) : null;
-    const localU = getLocalSessionQuota(m.id);
-    let pct = localU.pct;
-    let leftLabel = `${formatCompactTokens(localU.remaining)} left`;
-    let quotaTitle = `${localU.remaining.toLocaleString()} of ${localU.limit.toLocaleString()} daily est. tokens remaining`;
-    if (liveU?.fiveHour?.remaining_pct != null) {
-      pct = liveU.fiveHour.remaining_pct;
-      leftLabel = liveU.weekly?.remaining_pct != null ? `5h · Wk ${liveU.weekly.remaining_pct}%` : '5h left';
-      quotaTitle = `Live 5-hour quota: ${pct}% remaining`;
-    }
-    const barCls = pct <= 15 ? 'low' : (pct <= 35 ? 'warn' : '');
-    const quotaHtml = `
-      <div class="model-card-quota-mini" title="${escapeHtml(quotaTitle)}">
-        <span class="mini-quota-label">${escapeHtml(leftLabel)}</span>
-        <div class="mini-quota-track" aria-hidden="true">
-          <div class="mini-quota-fill ${barCls}" style="width: ${pct}%;"></div>
+    const liveU = isAgyCard && connected ? getLiveUsageForModel(m.id) : null;
+    let quotaHtml = '';
+    if (connected) {
+      const localU = getLocalSessionQuota(m.id);
+      let pct = localU.pct;
+      let leftLabel = `${formatCompactTokens(localU.remaining)} left`;
+      let quotaTitle = `${localU.remaining.toLocaleString()} of ${localU.limit.toLocaleString()} daily est. tokens remaining`;
+      if (liveU?.fiveHour?.remaining_pct != null) {
+        pct = liveU.fiveHour.remaining_pct;
+        leftLabel = liveU.weekly?.remaining_pct != null ? `5h · Wk ${liveU.weekly.remaining_pct}%` : '5h left';
+        quotaTitle = `Live 5-hour quota: ${pct}% remaining`;
+      }
+      const barCls = pct <= 15 ? 'low' : (pct <= 35 ? 'warn' : '');
+      quotaHtml = `
+        <div class="model-card-quota-mini" title="${escapeHtml(quotaTitle)}">
+          <span class="mini-quota-label">${escapeHtml(leftLabel)}</span>
+          <div class="mini-quota-track" aria-hidden="true">
+            <div class="mini-quota-fill ${barCls}" style="width: ${pct}%;"></div>
+          </div>
+          <span class="mini-quota-pct ${barCls}">${pct}%</span>
         </div>
-        <span class="mini-quota-pct ${barCls}">${pct}%</span>
-      </div>
-    `;
+      `;
+    } else {
+      const needHint = isGroqProvider(m.id)
+        ? 'Groq key needed'
+        : (isGeminiProvider(m.id)
+          ? 'Gemini key needed'
+          : secStatus.offLabel);
+      quotaHtml = `
+        <div class="model-card-quota-mini is-disconnected" title="${escapeHtml(needHint)}">
+          <span class="mini-quota-label">${escapeHtml(needHint)}</span>
+          <div class="mini-quota-track" aria-hidden="true">
+            <div class="mini-quota-fill is-off" style="width: 0%;"></div>
+          </div>
+          <span class="mini-quota-pct is-off">—</span>
+        </div>
+      `;
+    }
+    const cardBtnHtml = connected
+      ? `<button type="button" class="${isActive ? 'secondary-btn' : 'primary-btn'} compact pick-guide-model-btn" data-m-kind="${m.kind}" data-m-id="${escapeHtml(m.id)}">${isActive ? 'Selected' : 'Use'}</button>`
+      : `<button type="button" class="secondary-btn compact connect-guide-model-btn" data-connect-sec="${escapeHtml(section.id)}" data-connect-model="${escapeHtml(m.id)}">${section.id === 'direct-api' ? 'Add Key' : (section.id === 'cloud-ai' ? 'Unlock' : 'Connect')}</button>`;
     return `
-            <div class="model-guide-card ${isActive ? 'active-model' : ''}">
+            <div class="model-guide-card ${isActive ? 'active-model' : ''} ${connected ? '' : 'is-offline-card'}">
               <div class="model-card-top">
                 <span class="model-card-name">${escapeHtml(m.name)}</span>
                 <span class="model-tier-pill ${m.tierCls}">${escapeHtml(m.tier)}</span>
@@ -5585,16 +5714,15 @@ function renderModelsGuide() {
               ${quotaHtml}
               <div class="model-card-foot">
                 <span class="model-card-mode">${modeTag}</span>
-                <button type="button" class="${isActive ? 'secondary-btn' : 'primary-btn'} compact pick-guide-model-btn" data-m-kind="${m.kind}" data-m-id="${escapeHtml(m.id)}">
-                  ${isActive ? 'Selected' : 'Use'}
-                </button>
+                ${cardBtnHtml}
               </div>
             </div>
           `;
   }).join('')}
       </div>
     </section>
-  `).join('');
+  `;
+  }).join('');
 
   els.modelsCatalogBody.querySelector('#modelsRefreshUsageBtn')?.addEventListener('click', () => {
     syncAntigravityBridge({ force: true, quiet: false });
@@ -5603,10 +5731,41 @@ function renderModelsGuide() {
     if (state.gwSession) {
       showGaeoToast('GAEO Cloud AI Active', '24/7 Cloudflare Edge Gateway connected — zero PC needed.');
     } else {
-      closeModelsModal();
-      openSettings('Enter your GAEO password in Settings → AI (Unlock & Fill) to activate 24/7 Cloud AI.');
-      document.querySelector('[data-settings-tab="ai"]')?.click();
+      openSettingsForSection('cloud-ai');
     }
+  });
+  els.modelsCatalogBody.querySelectorAll('[data-sec-connect]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const secId = btn.dataset.secConnect;
+      if (secId === 'vm-bridge' && state.agBridgeUrl && state.agBridgeToken) {
+        btn.disabled = true;
+        btn.textContent = 'Syncing...';
+        const res = await syncAntigravityBridge({ force: true, quiet: false });
+        if (!res?.ok) {
+          openSettingsForSection('vm-bridge', res?.error || 'Bridge unreachable — verify your Cloud VM URL and Token below.');
+        }
+        return;
+      }
+      openSettingsForSection(secId);
+    });
+  });
+  els.modelsCatalogBody.querySelectorAll('.connect-guide-model-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const secId = btn.dataset.connectSec;
+      const mId = btn.dataset.connectModel;
+      if (secId === 'vm-bridge' && state.agBridgeUrl && state.agBridgeToken) {
+        btn.disabled = true;
+        btn.textContent = 'Syncing...';
+        const res = await syncAntigravityBridge({ force: true, quiet: false });
+        if (res?.ok) return;
+        openSettingsForSection('vm-bridge', res?.error || 'Bridge unreachable — check your Bridge URL & Token below.');
+        return;
+      }
+      const msg = isGroqProvider(mId)
+        ? 'Paste your Groq API key (gsk_...) below to activate Groq models.'
+        : (isGeminiProvider(mId) ? 'Paste your Gemini API key (AIza...) below to activate Gemini API models.' : '');
+      openSettingsForSection(secId, msg);
+    });
   });
   els.modelsCatalogBody.querySelectorAll('[data-guide-effort]').forEach((btn) => {
     btn.addEventListener('click', () => {

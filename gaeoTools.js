@@ -1,6 +1,8 @@
 import { bytesToBase64, base64ToBytes } from './vaultCrypto.js?v=41';
 
 const READ_ONLY_TOOLS = new Set([
+  'web_search',
+  'scrape_url',
   'list_my_repos',
   'get_repo_info',
   'list_branches',
@@ -85,6 +87,8 @@ export function buildToolsSystemPrompt({ allowWrite = true, activeRepo = '', wor
   const repoListStr = workspaceRepos.length ? workspaceRepos.join(', ') : '(none yet)';
 
   const readToolsDoc = [
+    '- web_search: {"query":"search query","limit":6} -> Search the live web (general web + Google News + Wikipedia) and return real titles, URLs, and snippets. Use for current events, documentation, pricing, troubleshooting, or general factual lookups.',
+    '- scrape_url: {"url":"https://...","max_chars":8000} -> Fetch and scrape readable text, title, description, and links from any public web page or documentation URL.',
     '- list_my_repos: {"query":"optional search filter","limit":30} -> List all GitHub repos accessible by your token (public & private) and show which are already in GAEO workspace.',
     '- get_repo_info: {"repo":"owner/repo or short-name"} -> Get metadata (default branch, visibility, description, open issues/PRs).',
     '- list_branches: {"repo":"owner/repo"} -> List branches and HEAD commit SHAs.',
@@ -141,6 +145,8 @@ export function describeToolActivity(call) {
   const a = call?.args || {};
   const target = a.repo || a.name || '';
   switch (t) {
+    case 'web_search': return `Searching the web for "${String(a.query || '').slice(0, 60)}"...`;
+    case 'scrape_url': return `Scraping ${String(a.url || 'web page').slice(0, 60)}...`;
     case 'list_my_repos': return a.query ? `Searching your GitHub repos for "${a.query}"...` : 'Listing your GitHub repositories...';
     case 'add_project_repo': return `Adding ${target || 'repository'} to GAEO projects...`;
     case 'remove_project_repo': return `Removing ${target || 'project'} from sidebar...`;
@@ -176,6 +182,8 @@ export async function executeGaeoTool(call, ctx) {
     ghFetch,
     state,
     allowWrite = true,
+    webSearch,
+    scrapeUrl,
     addRepoToWorkspace,
     removeRepoFromWorkspace,
     switchWorkspaceContact,
@@ -191,6 +199,45 @@ export async function executeGaeoTool(call, ctx) {
       summary: `Blocked ${tool} in read-only Plan mode`,
       error: 'Write tools are disabled in Plan mode. Switch to Ask or Agent mode to execute changes.'
     };
+  }
+
+  // Live Web Search & Web Scraping tools (do not require a GitHub token)
+  if (tool === 'web_search') {
+    const query = String(args.query || args.q || '').trim();
+    if (!query) return { ok: false, tool, summary: 'web_search failed: missing query', error: 'Provide a non-empty search query.' };
+    if (!webSearch) return { ok: false, tool, summary: 'web_search unavailable', error: 'Live web search is disabled or offline.' };
+    try {
+      const res = await webSearch(query, Math.max(1, Math.min(10, Number(args.limit) || 6)));
+      const count = Array.isArray(res?.results) ? res.results.length : 0;
+      return {
+        ok: true,
+        tool,
+        summary: `Searched web for "${query}" (${count} result${count === 1 ? '' : 's'})`,
+        data: res
+      };
+    } catch (err) {
+      return { ok: false, tool, summary: `web_search failed: ${err.message}`, error: err.message };
+    }
+  }
+
+  if (tool === 'scrape_url') {
+    const targetUrl = String(args.url || '').trim();
+    if (!/^https?:\/\//i.test(targetUrl)) {
+      return { ok: false, tool, summary: 'scrape_url failed: invalid URL', error: 'Provide a valid public http(s) URL.' };
+    }
+    if (!scrapeUrl) return { ok: false, tool, summary: 'scrape_url unavailable', error: 'Live web scraping is disabled or offline.' };
+    try {
+      const res = await scrapeUrl(targetUrl, Math.max(800, Math.min(14000, Number(args.max_chars) || 8000)));
+      return {
+        ok: true,
+        tool,
+        url: res?.url || targetUrl,
+        summary: `Scraped ${res?.title || targetUrl}`,
+        data: res
+      };
+    } catch (err) {
+      return { ok: false, tool, summary: `scrape_url failed: ${err.message}`, error: err.message };
+    }
   }
 
   if (!state.token) {

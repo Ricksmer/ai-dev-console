@@ -2982,6 +2982,85 @@ body.self-dev-mode .composer-wrap {
   opacity: 0.75;
 }
 
+/* Segregated Model Sub-Groups Inside Each Section */
+.models-subgroups-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.models-subgroup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.models-subgroup + .models-subgroup {
+  padding-top: 12px;
+  border-top: 1px dashed color-mix(in srgb, var(--sec-accent, var(--border)) 26%, var(--separator));
+}
+
+.models-subgroup-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.models-subgroup-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.models-sub-ball {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.models-sub-ball.is-online {
+  background: #22c55e;
+}
+
+.models-sub-ball.is-offline {
+  background: rgba(186, 198, 214, 0.42);
+}
+
+.models-subgroup-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.015em;
+  color: var(--text-secondary);
+}
+
+.models-subgroup-count {
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.models-subgroup-quota {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 6px 14px;
+  padding: 7px 10px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  border: 1px solid var(--border);
+}
+
+.model-card-quota-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
 .models-section-head {
   font-size: 11px;
   font-weight: 650;

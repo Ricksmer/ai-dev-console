@@ -1,7 +1,7 @@
-import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js?v=67';
-import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=67';
-import { saveFileBlob } from './fileStore.js?v=67';
-import { initGaeoBuddy } from './gaeoBuddy.js?v=67';
+import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js?v=68';
+import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=68';
+import { saveFileBlob } from './fileStore.js?v=68';
+import { initGaeoBuddy } from './gaeoBuddy.js?v=68';
 import {
   extractToolCalls,
   stripToolProtocol,
@@ -9,7 +9,7 @@ import {
   describeToolActivity,
   executeGaeoTool,
   tryDetectDirectWorkspaceIntent
-} from './gaeoTools.js?v=67';
+} from './gaeoTools.js?v=68';
 import {
   GAEO_GATEWAY_URL,
   unlockViaGatewayPassword,
@@ -18,7 +18,7 @@ import {
   hasAppPasscode,
   setAppPasscode,
   lockSessionNow
-} from './authGate.js?v=67';
+} from './authGate.js?v=68';
 import {
   openAnimatedModal,
   closeAnimatedModal,
@@ -28,7 +28,7 @@ import {
   initSegmentedControl,
   syncAnimatedCollapse,
   initThemeSystem
-} from './uiMotion.js?v=67';
+} from './uiMotion.js?v=68';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
@@ -219,13 +219,25 @@ const MODEL_GUIDE_CATALOG = [
     sub: 'Cloudflare Edge · Always on, password unlocked, zero keys',
     badge: '24/7 Edge',
     accent: 'sec-cloud',
-    items: [
-      { id: 'cf/gemma-4-26b', kind: 'universal', name: 'Gemma 4 26B', tier: 'Cloud · Always On', tierCls: 'tier-unlimited', desc: 'Google Gemma 4 26B running 24/7 through your private GAEO gateway. Great all-around speed and quality in Ask, Plan, and Agent.' },
-      { id: 'cf/qwen-3.8-27b', kind: 'universal', name: 'Qwen 3.8 27B', tier: 'Cloud · Fast Reasoning', tierCls: 'tier-unlimited', desc: 'Sub-second Qwen 3.8 27B reasoning & coding engine on your private Cloudflare gateway with full Low–XHigh thinking depth.' },
-      { id: 'cf/gpt-oss-120b', kind: 'universal', name: 'GPT-OSS 120B', tier: 'Cloud · 120B Power', tierCls: 'tier-power', desc: 'Heavyweight 120B reasoning model with native reasoning effort control for complex architecture, debugging, and autonomous tool use.' },
-      { id: 'cf/qwen-2.5-coder-32b', kind: 'universal', name: 'Qwen 2.5 Coder 32B', tier: 'Cloud · Coder', tierCls: 'tier-unlimited', desc: '32B code-specialized model tuned for multi-file edits, PR diffs, and clean refactoring.' },
-      { id: 'cf/llama-3.3-70b', kind: 'universal', name: 'Llama 3.3 70B Fast', tier: 'Cloud · Ultra Fast', tierCls: 'tier-unlimited', desc: 'FP8-accelerated 70B model on Cloudflare edge for rapid Q&A, code reviews, and autonomous workspace tasks.' },
-      { id: 'cf/llama-4-scout', kind: 'universal', name: 'Llama 4 Scout 17B', tier: 'Cloud · Versatile', tierCls: 'tier-unlimited', desc: 'Meta Llama 4 Scout MoE model for crisp planning, summaries, and repo workflows.' }
+    subgroups: [
+      {
+        id: 'cf-general',
+        title: 'General & Fast Models',
+        items: [
+          { id: 'cf/gemma-4-26b', kind: 'universal', name: 'Gemma 4 26B', tier: 'Cloud · Always On', tierCls: 'tier-unlimited', desc: 'Google Gemma 4 26B running 24/7 through your private GAEO gateway. Great all-around speed and quality in Ask, Plan, and Agent.' },
+          { id: 'cf/llama-3.3-70b', kind: 'universal', name: 'Llama 3.3 70B Fast', tier: 'Cloud · Ultra Fast', tierCls: 'tier-unlimited', desc: 'FP8-accelerated 70B model on Cloudflare edge for rapid Q&A, code reviews, and autonomous workspace tasks.' },
+          { id: 'cf/llama-4-scout', kind: 'universal', name: 'Llama 4 Scout 17B', tier: 'Cloud · Versatile', tierCls: 'tier-unlimited', desc: 'Meta Llama 4 Scout MoE model for crisp planning, summaries, and repo workflows.' }
+        ]
+      },
+      {
+        id: 'cf-reasoning',
+        title: 'Reasoning & Coding Models',
+        items: [
+          { id: 'cf/qwen-3.8-27b', kind: 'universal', name: 'Qwen 3.8 27B', tier: 'Cloud · Fast Reasoning', tierCls: 'tier-unlimited', desc: 'Sub-second Qwen 3.8 27B reasoning & coding engine on your private Cloudflare gateway with full Low–XHigh thinking depth.' },
+          { id: 'cf/qwen-2.5-coder-32b', kind: 'universal', name: 'Qwen 2.5 Coder 32B', tier: 'Cloud · Coder', tierCls: 'tier-unlimited', desc: '32B code-specialized model tuned for multi-file edits, PR diffs, and clean refactoring.' },
+          { id: 'cf/gpt-oss-120b', kind: 'universal', name: 'GPT-OSS 120B', tier: 'Cloud · 120B Power', tierCls: 'tier-power', desc: 'Heavyweight 120B reasoning model with native reasoning effort control for complex architecture, debugging, and autonomous tool use.' }
+        ]
+      }
     ]
   },
   {
@@ -234,12 +246,24 @@ const MODEL_GUIDE_CATALOG = [
     sub: 'Ephemeral Linux runners · Full repo builds & automated PRs',
     badge: '24/7 Runners',
     accent: 'sec-ci',
-    items: [
-      { id: 'opencode/nemotron-3.5-super-vl-free', kind: 'universal', name: 'Nemotron 3.5 Super (CI)', tier: '24/7 Cloud CI', tierCls: 'tier-unlimited', desc: 'Runs inside GitHub Actions Linux containers for full repo checkout, build tests, and automated Pull Requests with zero PC needed.' },
-      { id: 'opencode/flint-40b-free', kind: 'universal', name: 'Flint 40B (CI)', tier: '24/7 Cloud CI', tierCls: 'tier-unlimited', desc: 'Dense 40B engineering model for heavy backend logic and multi-file refactors in CI.' },
-      { id: 'opencode/mimo-v2.6-flash-free', kind: 'universal', name: 'MiMo V2.6 Flash (CI)', tier: '24/7 Cloud CI', tierCls: 'tier-unlimited', desc: 'Fast, sharp cloud coder ideal for rapid iterations, bug fixes, and automated tests.' },
-      { id: 'google/gemini-4-neon', kind: 'universal', name: 'Gemini 4 Neon (CI)', tier: 'Repo Secret', tierCls: 'tier-power', desc: 'Runs Gemini 4 Neon inside GitHub Actions using GEMINI_API_KEY in repo secrets.' },
-      { id: 'anthropic/claude-sonnet-4-6', kind: 'universal', name: 'Claude Sonnet 4.6 (CI)', tier: 'Repo Secret', tierCls: 'tier-power', desc: 'Runs Claude Sonnet inside GitHub Actions using ANTHROPIC_API_KEY secret.' }
+    subgroups: [
+      {
+        id: 'ci-included',
+        title: 'Included CI Runners',
+        items: [
+          { id: 'opencode/nemotron-3.5-super-vl-free', kind: 'universal', name: 'Nemotron 3.5 Super (CI)', tier: '24/7 Cloud CI', tierCls: 'tier-unlimited', desc: 'Runs inside GitHub Actions Linux containers for full repo checkout, build tests, and automated Pull Requests with zero PC needed.' },
+          { id: 'opencode/flint-40b-free', kind: 'universal', name: 'Flint 40B (CI)', tier: '24/7 Cloud CI', tierCls: 'tier-unlimited', desc: 'Dense 40B engineering model for heavy backend logic and multi-file refactors in CI.' },
+          { id: 'opencode/mimo-v2.6-flash-free', kind: 'universal', name: 'MiMo V2.6 Flash (CI)', tier: '24/7 Cloud CI', tierCls: 'tier-unlimited', desc: 'Fast, sharp cloud coder ideal for rapid iterations, bug fixes, and automated tests.' }
+        ]
+      },
+      {
+        id: 'ci-secrets',
+        title: 'Repo Secret Models',
+        items: [
+          { id: 'google/gemini-4-neon', kind: 'universal', name: 'Gemini 4 Neon (CI)', tier: 'Repo Secret', tierCls: 'tier-power', desc: 'Runs Gemini 4 Neon inside GitHub Actions using GEMINI_API_KEY in repo secrets.' },
+          { id: 'anthropic/claude-sonnet-4-6', kind: 'universal', name: 'Claude Sonnet 4.6 (CI)', tier: 'Repo Secret', tierCls: 'tier-power', desc: 'Runs Claude Sonnet inside GitHub Actions using ANTHROPIC_API_KEY secret.' }
+        ]
+      }
     ]
   },
   {
@@ -248,29 +272,57 @@ const MODEL_GUIDE_CATALOG = [
     sub: 'Google & Groq servers · Optional BYOK API key',
     badge: 'API Key',
     accent: 'sec-api',
-    items: [
-      { id: 'gemini-4-neon', kind: 'universal', name: 'Gemini 4 Neon (API)', tier: 'Cloud API Key', tierCls: 'tier-power', desc: 'Direct Gemini API call using your AIza key with thinkingLevel control — runs 24/7 from the cloud.' },
-      { id: 'gemini-4-carbon', kind: 'universal', name: 'Gemini 4 Carbon (API)', tier: 'Cloud API Key', tierCls: 'tier-power', desc: 'Direct Gemini API balanced model with configurable thinking effort.' },
-      { id: 'gemini-4-hydrogen', kind: 'universal', name: 'Gemini 4 Hydrogen (API)', tier: 'Cloud API Key', tierCls: 'tier-power', desc: 'Fast Gemini 4 daily driver via direct API key (1M context + vision).' },
-      { id: 'gemini-3.5-flash-lite', kind: 'universal', name: 'Gemini 3.5 Flash-Lite', tier: 'Cloud API · Fast', tierCls: 'tier-unlimited', desc: 'Fastest 1M-context Gemini model for instant replies with minimal quota burn.' },
-      { id: 'groq', kind: 'universal', name: 'Groq · Llama 3.3 70B', tier: 'Cloud API · Fast', tierCls: 'tier-unlimited', desc: 'Sub-second 70B open model on Groq LPUs.' },
-      { id: 'groq-qwen', kind: 'universal', name: 'Groq · Qwen 3 32B', tier: 'Cloud API · Coder', tierCls: 'tier-unlimited', desc: 'Alibaba Qwen 3 32B running on Groq for crisp coding and structured plans.' },
-      { id: 'groq-gemma', kind: 'universal', name: 'Groq · Llama 4 Scout', tier: 'Cloud API · Vision', tierCls: 'tier-unlimited', desc: 'Fast multimodal vision model on Groq for analyzing screenshots and images.' }
+    subgroups: [
+      {
+        id: 'api-gemini',
+        title: 'Google Gemini API',
+        providerKey: 'gemini',
+        items: [
+          { id: 'gemini-4-neon', kind: 'universal', name: 'Gemini 4 Neon (API)', tier: 'Cloud API Key', tierCls: 'tier-power', desc: 'Direct Gemini API call using your AIza key with thinkingLevel control — runs 24/7 from the cloud.' },
+          { id: 'gemini-4-carbon', kind: 'universal', name: 'Gemini 4 Carbon (API)', tier: 'Cloud API Key', tierCls: 'tier-power', desc: 'Direct Gemini API balanced model with configurable thinking effort.' },
+          { id: 'gemini-4-hydrogen', kind: 'universal', name: 'Gemini 4 Hydrogen (API)', tier: 'Cloud API Key', tierCls: 'tier-power', desc: 'Fast Gemini 4 daily driver via direct API key (1M context + vision).' },
+          { id: 'gemini-3.5-flash-lite', kind: 'universal', name: 'Gemini 3.5 Flash-Lite', tier: 'Cloud API · Fast', tierCls: 'tier-unlimited', desc: 'Fastest 1M-context Gemini model for instant replies with minimal quota burn.' }
+        ]
+      },
+      {
+        id: 'api-groq',
+        title: 'Groq LPU API',
+        providerKey: 'groq',
+        items: [
+          { id: 'groq', kind: 'universal', name: 'Groq · Llama 3.3 70B', tier: 'Cloud API · Fast', tierCls: 'tier-unlimited', desc: 'Sub-second 70B open model on Groq LPUs.' },
+          { id: 'groq-qwen', kind: 'universal', name: 'Groq · Qwen 3 32B', tier: 'Cloud API · Coder', tierCls: 'tier-unlimited', desc: 'Alibaba Qwen 3 32B running on Groq for crisp coding and structured plans.' },
+          { id: 'groq-gemma', kind: 'universal', name: 'Groq · Llama 4 Scout', tier: 'Cloud API · Vision', tierCls: 'tier-unlimited', desc: 'Fast multimodal vision model on Groq for analyzing screenshots and images.' }
+        ]
+      }
     ]
   },
   {
     id: 'vm-bridge',
     title: 'Cloud VM Bridge',
-    sub: 'Antigravity CLI · Optional always-on cloud VM',
-    badge: 'Optional VM',
+    sub: 'Antigravity CLI · 24/7 Google Cloud VM with live plan quota',
+    badge: 'Cloud VM',
     accent: 'sec-vm',
-    items: [
-      { id: 'agy/gemini-4-neon', kind: 'universal', name: 'Gemini 4 Neon (VM)', tier: 'Cloud VM · Low–XHigh', tierCls: 'tier-power', desc: 'Connects to an optional always-on cloud VM hosting your signed-in Antigravity CLI with full thinking controls.' },
-      { id: 'agy/gemini-4-carbon', kind: 'universal', name: 'Gemini 4 Carbon (VM)', tier: 'Cloud VM · Balanced', tierCls: 'tier-power', desc: 'Balanced Gemini 4 reasoning via optional always-on Cloud VM bridge.' },
-      { id: 'agy/gemini-4-hydrogen', kind: 'universal', name: 'Gemini 4 Hydrogen (VM)', tier: 'Cloud VM · Low–XHigh', tierCls: 'tier-power', desc: 'Fast Gemini 4 daily driver via optional always-on Cloud VM bridge.' },
-      { id: 'agy/gemini-pro-orchestrator-neon', kind: 'universal', name: 'Orchestrator (Neon)', tier: 'Cloud VM · Multi-Step', tierCls: 'tier-power', desc: 'Native Orchestrator powered by Neon via optional Cloud VM bridge.' },
-      { id: 'agy/claude-opus-5-5', kind: 'universal', name: 'Claude Opus 5.5 (VM)', tier: 'Cloud VM · Claude', tierCls: 'tier-power', desc: 'Uses your Antigravity Claude/GPT quota bucket via optional Cloud VM bridge.' },
-      { id: 'agy/claude-sonnet-5-5', kind: 'universal', name: 'Claude Sonnet 5.5 (VM)', tier: 'Cloud VM · Claude', tierCls: 'tier-power', desc: 'Fast Claude coding model via optional Cloud VM bridge.' }
+    subgroups: [
+      {
+        id: 'vm-gemini',
+        title: 'Gemini Models',
+        liveGroupMatch: 'gemini',
+        items: [
+          { id: 'agy/gemini-4-neon', kind: 'universal', name: 'Gemini 4 Neon (VM)', tier: 'Cloud VM · Low–XHigh', tierCls: 'tier-power', desc: 'Flagship Gemini 4 Neon via your 24/7 Antigravity Cloud VM with full thinking controls.' },
+          { id: 'agy/gemini-4-carbon', kind: 'universal', name: 'Gemini 4 Carbon (VM)', tier: 'Cloud VM · Balanced', tierCls: 'tier-power', desc: 'Balanced Gemini 4 Carbon reasoning via your 24/7 Antigravity Cloud VM.' },
+          { id: 'agy/gemini-4-hydrogen', kind: 'universal', name: 'Gemini 4 Hydrogen (VM)', tier: 'Cloud VM · Low–XHigh', tierCls: 'tier-power', desc: 'Fast Gemini 4 Hydrogen daily driver via your 24/7 Antigravity Cloud VM.' },
+          { id: 'agy/gemini-pro-orchestrator-neon', kind: 'universal', name: 'Orchestrator (Neon)', tier: 'Cloud VM · Multi-Step', tierCls: 'tier-power', desc: 'Native Orchestrator powered by Neon via your 24/7 Antigravity Cloud VM.' }
+        ]
+      },
+      {
+        id: 'vm-claude',
+        title: 'Claude and GPT Models',
+        liveGroupMatch: 'claude',
+        items: [
+          { id: 'agy/claude-opus-5-5', kind: 'universal', name: 'Claude Opus 5.5 (VM)', tier: 'Cloud VM · Claude', tierCls: 'tier-power', desc: 'Uses your Antigravity Claude/GPT quota bucket via your 24/7 Cloud VM.' },
+          { id: 'agy/claude-sonnet-5-5', kind: 'universal', name: 'Claude Sonnet 5.5 (VM)', tier: 'Cloud VM · Claude', tierCls: 'tier-power', desc: 'Fast Claude Sonnet coding model via your 24/7 Cloud VM.' }
+        ]
+      }
     ]
   }
 ];
@@ -3086,6 +3138,16 @@ function todayQuotaKey() {
   return new Date().toISOString().slice(0, 10);
 }
 
+function currentIsoWeekKey() {
+  const d = new Date();
+  const utc = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  const dayNum = utc.getUTCDay() || 7;
+  utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil((((utc - yearStart) / 86400000) + 1) / 7);
+  return `${utc.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+}
+
 function loadQuotaStore() {
   const store = loadJson('devconsole_quota_v1', { day: todayQuotaKey(), models: {} });
   if (store.day !== todayQuotaKey()) {
@@ -3096,6 +3158,19 @@ function loadQuotaStore() {
 
 function saveQuotaStore(store) {
   saveJson('devconsole_quota_v1', store);
+}
+
+function loadWeeklyQuotaStore() {
+  const wk = currentIsoWeekKey();
+  const store = loadJson('devconsole_quota_weekly_v1', { week: wk, models: {} });
+  if (store.week !== wk) {
+    return { week: wk, models: {} };
+  }
+  return store;
+}
+
+function saveWeeklyQuotaStore(store) {
+  saveJson('devconsole_quota_weekly_v1', store);
 }
 
 function normalizeQuotaModelId(id) {
@@ -3122,6 +3197,17 @@ function recordTokenUsage(modelId, tokensUsed, exactRemaining = null, exactLimit
   }
   store.models[key] = prev;
   saveQuotaStore(store);
+
+  const wStore = loadWeeklyQuotaStore();
+  const wLimit = (prev.limit || MODEL_DAILY_TOKEN_BUDGET[key]) * 7;
+  const wPrev = wStore.models[key] || { used: 0, limit: wLimit };
+  wPrev.limit = wLimit;
+  if (typeof tokensUsed === 'number' && tokensUsed > 0) {
+    wPrev.used = (wPrev.used || 0) + tokensUsed;
+  }
+  wStore.models[key] = wPrev;
+  saveWeeklyQuotaStore(wStore);
+
   updateQuotaBarUi();
 }
 
@@ -3134,7 +3220,15 @@ function getLocalSessionQuota(modelId) {
   const used = rec?.used || 0;
   const remaining = Math.max(0, limit - used);
   const pct = Math.max(0, Math.min(100, Math.round((remaining / limit) * 100)));
-  return { used, limit, remaining, pct };
+
+  const wStore = loadWeeklyQuotaStore();
+  const wRec = wStore.models[key];
+  const weeklyLimit = wRec?.limit || (limit * 7);
+  const weeklyUsed = Math.max(used, wRec?.used || 0);
+  const weeklyRemaining = Math.max(0, weeklyLimit - weeklyUsed);
+  const weeklyPct = Math.max(0, Math.min(100, Math.round((weeklyRemaining / weeklyLimit) * 100)));
+
+  return { used, limit, remaining, pct, weeklyUsed, weeklyLimit, weeklyRemaining, weeklyPct };
 }
 
 function formatResetCountdown(isoStr) {
@@ -3421,47 +3515,113 @@ async function fetchWithTimeoutText(url, ms = 5500, signal = undefined) {
   }
 }
 
+async function gatewayWebSearch(query, limit = 6, signal = undefined) {
+  if (!String(state.gwSession || '').trim() && state.vaultPass) {
+    await ensureGatewaySessionAuto();
+  }
+  const gwSession = String(state.gwSession || '').trim();
+  if (!gwSession) {
+    throw new Error('Unlock GAEO with your password to enable live Cloudflare web search.');
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 11000);
+  const onAbort = () => ctrl.abort();
+  signal?.addEventListener('abort', onAbort, { once: true });
+  try {
+    const res = await fetch(`${GAEO_GATEWAY_URL}/v1/web/search`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${gwSession}`
+      },
+      body: JSON.stringify({ query: String(query || '').trim().slice(0, 240), limit }),
+      signal: ctrl.signal
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.ok === false) {
+      throw new Error(data?.error || `Web search failed (${res.status})`);
+    }
+    return data;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', onAbort);
+  }
+}
+
+async function gatewayWebScrape(targetUrl, maxChars = 9000, signal = undefined) {
+  if (!String(state.gwSession || '').trim() && state.vaultPass) {
+    await ensureGatewaySessionAuto();
+  }
+  const gwSession = String(state.gwSession || '').trim();
+  if (!gwSession) {
+    const md = await fetchWithTimeoutText(`https://r.jina.ai/${targetUrl}`, 7000, signal);
+    if (!md) throw new Error('Unlock GAEO with your password for full server-side web scraping.');
+    return { ok: true, url: targetUrl, title: targetUrl, description: '', content: md.slice(0, maxChars), links: [], method: 'reader-fallback' };
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 12000);
+  const onAbort = () => ctrl.abort();
+  signal?.addEventListener('abort', onAbort, { once: true });
+  try {
+    const res = await fetch(`${GAEO_GATEWAY_URL}/v1/web/scrape`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${gwSession}`
+      },
+      body: JSON.stringify({ url: String(targetUrl || '').trim(), max_chars: maxChars }),
+      signal: ctrl.signal
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.ok === false) {
+      throw new Error(data?.error || `Web scrape failed (${res.status})`);
+    }
+    return data;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', onAbort);
+  }
+}
+
 async function fetchWebContextForPrompt(promptText, provider, signal = undefined) {
   if (!state.webSearchEnabled || !navigator.onLine) return '';
   const text = String(promptText || '');
   const urls = [...new Set(text.match(/https?:\/\/[^\s)<>"]+/gi) || [])].slice(0, 2);
   const chunks = [];
 
-  // 1. Live URL Scraping (works for both Gemini & Groq via Jina Reader)
+  // 1. Live URL Scraping via private Cloudflare Gateway (/v1/web/scrape) with reader fallback
   if (urls.length) {
-    setCloudStatus(`Reading ${urls.length === 1 ? 'web page' : `${urls.length} web pages`}...`);
+    setCloudStatus(`Scraping ${urls.length === 1 ? 'web page' : `${urls.length} web pages`}...`);
     const scraped = await Promise.all(urls.map(async (u) => {
       const cleanUrl = u.replace(/[.,;!?]+$/, '');
-      const md = await fetchWithTimeoutText(`https://r.jina.ai/${cleanUrl}`, 6000, signal);
-      if (!md || md.length < 40) return '';
-      return `=== Live Scraped Page: ${cleanUrl} ===\n${md.slice(0, 4200)}`;
+      try {
+        const res = await gatewayWebScrape(cleanUrl, 5500, signal);
+        if (!res?.content) return '';
+        return `=== Live Scraped Page: ${res.title || cleanUrl} (${res.url || cleanUrl}) ===\n${res.description ? `Description: ${res.description}\n` : ''}${res.content.slice(0, 5000)}`;
+      } catch {
+        const md = await fetchWithTimeoutText(`https://r.jina.ai/${cleanUrl}`, 6000, signal);
+        if (!md || md.length < 40) return '';
+        return `=== Live Scraped Page: ${cleanUrl} ===\n${md.slice(0, 4200)}`;
+      }
     }));
     for (const s of scraped) if (s) chunks.push(s);
   }
 
-  // 2. Live Web Search for Groq (Gemini uses native Google Search Grounding directly!)
-  const wantsSearch = provider !== 'gemini' && (
-    /^\/?(web|search)\b/i.test(text) ||
-    /\b(latest|today|current|news|price|weather|release|version|2025|2026|search the web|look up|scrape|website|docs for)\b/i.test(text)
+  // 2. Live General Web Search via private Cloudflare Gateway (/v1/web/search)
+  const wantsSearch = (
+    /^\/?(web|search|google)\b/i.test(text) ||
+    /\b(search google|google for|search the web|web search|look up|latest|today|current|news|price|weather|release|version|2025|2026|scrape|website|docs for|who is|what happened)\b/i.test(text)
   );
-  if (wantsSearch && !chunks.length) {
+  if (wantsSearch && !chunks.length && String(state.gwSession || '').trim()) {
     setCloudStatus('Searching the live web...');
-    const q = text.replace(/^\/?(web|search)\s*:?\s*/i, '').trim().slice(0, 180);
-    const searchText = await fetchWithTimeoutText(`https://s.jina.ai/${encodeURIComponent(q)}`, 6000, signal);
-    if (searchText && searchText.length > 60) {
-      chunks.push(`=== Live Web Search Results for "${q}" ===\n${searchText.slice(0, 4200)}`);
-    } else {
-      const ddgRaw = await fetchWithTimeoutText(`https://api.duckduckgo.com/?q=${encodeURIComponent(q)}&format=json&no_html=1`, 4000, signal);
-      try {
-        const ddg = JSON.parse(ddgRaw);
-        const bits = [];
-        if (ddg.AbstractText) bits.push(`${ddg.Heading || q}: ${ddg.AbstractText} (${ddg.AbstractURL || ''})`);
-        for (const t of (ddg.RelatedTopics || []).slice(0, 4)) {
-          if (t?.Text) bits.push(`- ${t.Text}`);
-        }
-        if (bits.length) chunks.push(`=== Live Web Summary for "${q}" ===\n${bits.join('\n')}`);
-      } catch { /* ignore */ }
-    }
+    const q = text.replace(/^\/?(web|search|google)\s*:?\s*/i, '').trim().slice(0, 200);
+    try {
+      const searchRes = await gatewayWebSearch(q, 6, signal);
+      if (Array.isArray(searchRes?.results) && searchRes.results.length) {
+        const lines = searchRes.results.map((r, i) => `${i + 1}. [${r.title}](${r.url})${r.snippet ? ` — ${r.snippet}` : ''}`);
+        chunks.push(`=== Live Web Search Results for "${q}" (${searchRes.engine}) ===\n${lines.join('\n')}`);
+      }
+    } catch { /* tool loop can still retry via web_search */ }
   }
 
   return chunks.join('\n\n');
@@ -3812,6 +3972,12 @@ function makeToolExecutionContext(allowWrite) {
     ghFetch,
     state,
     allowWrite,
+    webSearch: state.webSearchEnabled && navigator.onLine
+      ? (q, limit) => gatewayWebSearch(q, limit)
+      : null,
+    scrapeUrl: state.webSearchEnabled && navigator.onLine
+      ? (u, maxChars) => gatewayWebScrape(u, maxChars)
+      : null,
     addRepoToWorkspace,
     removeRepoFromWorkspace,
     switchWorkspaceContact: switchDirectContact,
@@ -4002,8 +4168,8 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = [], directOpts 
     ]);
     const artifactsLimit = useCloudGateway ? 5500 : 14000;
     const artifactsBlock = compileActiveArtifacts(artifactsLimit);
-    const toolsEnabled = Boolean(state.token && navigator.onLine);
-    const allowWriteTools = toolsEnabled && !isPlan;
+    const toolsEnabled = Boolean(navigator.onLine && (state.token || (state.webSearchEnabled && state.gwSession)));
+    const allowWriteTools = Boolean(state.token && navigator.onLine) && !isPlan;
 
     const modeInstruction = isPlan
       ? `You are in PLAN mode (read-only). ${STRICT_HONESTY_RULE} You can use read tools to inspect real files on any accessible repo before proposing a plan. Produce a crisp, actionable implementation plan with: 1) Goal, 2) Exact files to create or update, 3) Step-by-step tasks, 4) Edge cases & how to test.`
@@ -5652,13 +5818,142 @@ function renderModelsGuide() {
   els.modelsCatalogBody.innerHTML = liveBannerHtml + effortControlHtml + visibleSections.map((section) => {
     const secStatus = getModelSectionStatus(section.id);
     const statusDotTitle = secStatus.online ? `${section.title}: Connected` : `${section.title}: Not connected`;
+    const subgroups = Array.isArray(section.subgroups) && section.subgroups.length
+      ? section.subgroups
+      : [{ id: section.id, title: '', items: section.items || [] }];
+    const totalCount = subgroups.reduce((acc, sg) => acc + (sg.items?.length || 0), 0);
+
+    const renderQuotaRow = (label, pct, title, isOff = false) => {
+      if (isOff) {
+        return `
+          <div class="model-card-quota-mini is-disconnected" title="${escapeHtml(title || label)}">
+            <span class="mini-quota-label">${escapeHtml(label)}</span>
+            <div class="mini-quota-track" aria-hidden="true">
+              <div class="mini-quota-fill is-off" style="width: 0%;"></div>
+            </div>
+            <span class="mini-quota-pct is-off">—</span>
+          </div>
+        `;
+      }
+      const cls = pct <= 15 ? 'low' : (pct <= 35 ? 'warn' : '');
+      return `
+        <div class="model-card-quota-mini" title="${escapeHtml(title || `${label}: ${pct}%`)}">
+          <span class="mini-quota-label">${escapeHtml(label)}</span>
+          <div class="mini-quota-track" aria-hidden="true">
+            <div class="mini-quota-fill ${cls}" style="width: ${pct}%;"></div>
+          </div>
+          <span class="mini-quota-pct ${cls}">${pct}%</span>
+        </div>
+      `;
+    };
+
+    const subgroupsHtml = subgroups.map((sg) => {
+      const sgLive = sg.liveGroupMatch && secStatus.online
+        ? getLiveUsageForModel(sg.liveGroupMatch === 'claude' ? 'agy/claude-opus-5-5' : 'agy/gemini-4-neon')
+        : null;
+      const sgKeyConnected = sg.providerKey
+        ? getDirectKeyKind() === sg.providerKey
+        : secStatus.online;
+
+      let sgQuotaSummaryHtml = '';
+      if (sgLive && (sgLive.fiveHour || sgLive.weekly)) {
+        const b5 = sgLive.fiveHour;
+        const bw = sgLive.weekly;
+        const p5 = b5?.remaining_pct;
+        const pw = bw?.remaining_pct;
+        const r5 = formatResetCountdown(b5?.reset_time);
+        const rw = formatResetCountdown(bw?.reset_time);
+        sgQuotaSummaryHtml = `
+          <div class="models-subgroup-quota">
+            ${pw != null ? renderQuotaRow(`Weekly${rw ? ` · ${rw}` : ''}`, pw, `Shared ${sg.title} weekly limit: ${pw}% left${rw ? ` (resets in ${rw})` : ''}`) : ''}
+            ${p5 != null ? renderQuotaRow(`5h${r5 ? ` · ${r5}` : ''}`, p5, `Shared ${sg.title} 5-hour limit: ${p5}% left${r5 ? ` (resets in ${r5})` : ''}`) : ''}
+          </div>
+        `;
+      }
+
+      const sgDotHtml = sg.providerKey || sg.liveGroupMatch
+        ? `<span class="models-sub-ball ${sgKeyConnected ? 'is-online' : 'is-offline'}" title="${sgKeyConnected ? 'Active' : 'Not connected'}"></span>`
+        : '';
+
+      return `
+        <div class="models-subgroup" data-model-subgroup="${escapeHtml(sg.id || '')}">
+          ${sg.title ? `
+            <div class="models-subgroup-head">
+              <div class="models-subgroup-title-row">
+                ${sgDotHtml}
+                <span class="models-subgroup-title">${escapeHtml(sg.title)}</span>
+                <span class="models-subgroup-count">${sg.items.length}</span>
+              </div>
+              ${sgQuotaSummaryHtml}
+            </div>
+          ` : ''}
+          <div class="models-grid">
+            ${sg.items.map((m) => {
+      const isActive = activeComposerModelId() === m.id;
+      const connected = isModelConnected(m.id);
+      const modeTag = 'Ask · Plan · Agent · Low–XHigh';
+      const isAgyCard = isAntigravityBridgeProvider(m.id);
+      const liveU = isAgyCard && connected ? getLiveUsageForModel(m.id) : null;
+      let quotaHtml = '';
+      if (connected) {
+        if (liveU && (liveU.fiveHour?.remaining_pct != null || liveU.weekly?.remaining_pct != null)) {
+          const p5 = liveU.fiveHour?.remaining_pct;
+          const pw = liveU.weekly?.remaining_pct;
+          const r5 = formatResetCountdown(liveU.fiveHour?.reset_time);
+          const rw = formatResetCountdown(liveU.weekly?.reset_time);
+          quotaHtml = `
+            <div class="model-card-quota-stack">
+              ${pw != null ? renderQuotaRow(`Wk${rw ? ` · ${rw}` : ''}`, pw, `Weekly limit: ${pw}% left${rw ? ` · Resets in ${rw}` : ''}`) : ''}
+              ${p5 != null ? renderQuotaRow(`5h${r5 ? ` · ${r5}` : ''}`, p5, `5-hour limit: ${p5}% left${r5 ? ` · Resets in ${r5}` : ''}`) : ''}
+            </div>
+          `;
+        } else {
+          const localU = getLocalSessionQuota(m.id);
+          quotaHtml = `
+            <div class="model-card-quota-stack">
+              ${renderQuotaRow(`Day · ${formatCompactTokens(localU.remaining)}`, localU.pct, `Daily est.: ${localU.remaining.toLocaleString()} / ${localU.limit.toLocaleString()} tokens left`)}
+              ${renderQuotaRow(`Wk · ${formatCompactTokens(localU.weeklyRemaining)}`, localU.weeklyPct, `Weekly est.: ${localU.weeklyRemaining.toLocaleString()} / ${localU.weeklyLimit.toLocaleString()} tokens left`)}
+            </div>
+          `;
+        }
+      } else {
+        const needHint = isGroqProvider(m.id)
+          ? 'Groq key needed'
+          : (isGeminiProvider(m.id)
+            ? 'Gemini key needed'
+            : secStatus.offLabel);
+        quotaHtml = `<div class="model-card-quota-stack">${renderQuotaRow(needHint, 0, needHint, true)}</div>`;
+      }
+      const cardBtnHtml = connected
+        ? `<button type="button" class="${isActive ? 'secondary-btn' : 'primary-btn'} compact pick-guide-model-btn" data-m-kind="${m.kind}" data-m-id="${escapeHtml(m.id)}">${isActive ? 'Selected' : 'Use'}</button>`
+        : `<button type="button" class="secondary-btn compact connect-guide-model-btn" data-connect-sec="${escapeHtml(section.id)}" data-connect-model="${escapeHtml(m.id)}">${section.id === 'direct-api' ? 'Add Key' : (section.id === 'cloud-ai' ? 'Unlock' : 'Connect')}</button>`;
+      return `
+              <div class="model-guide-card ${isActive ? 'active-model' : ''} ${connected ? '' : 'is-offline-card'}">
+                <div class="model-card-top">
+                  <span class="model-card-name">${escapeHtml(m.name)}</span>
+                  <span class="model-tier-pill ${m.tierCls}">${escapeHtml(m.tier)}</span>
+                </div>
+                <div class="model-card-desc">${escapeHtml(m.desc)}</div>
+                ${quotaHtml}
+                <div class="model-card-foot">
+                  <span class="model-card-mode">${modeTag}</span>
+                  ${cardBtnHtml}
+                </div>
+              </div>
+            `;
+    }).join('')}
+          </div>
+        </div>
+      `;
+    }).join('');
+
     return `
     <section class="models-section-group ${escapeHtml(section.accent || '')} ${secStatus.online ? 'is-online' : 'is-inactive'}" data-model-section="${escapeHtml(section.id || '')}" data-section-online="${secStatus.online ? 'true' : 'false'}">
       <div class="models-section-header">
         <div class="models-section-title-wrap">
           <div class="models-section-title-row">
             <h3 class="models-section-title">${escapeHtml(section.title || section.group)}</h3>
-            <span class="models-section-count">${section.items.length}</span>
+            <span class="models-section-count">${totalCount}</span>
           </div>
           ${section.sub ? `<div class="models-section-sub">${escapeHtml(section.sub)}</div>` : ''}
         </div>
@@ -5668,69 +5963,7 @@ function renderModelsGuide() {
           <span class="models-status-ball ${secStatus.online ? 'is-online' : 'is-offline'}" title="${escapeHtml(statusDotTitle)}" aria-label="${escapeHtml(statusDotTitle)}"></span>
         </div>
       </div>
-      <div class="models-grid">
-        ${section.items.map((m) => {
-      const isActive = activeComposerModelId() === m.id;
-      const connected = isModelConnected(m.id);
-      const modeTag = 'Ask · Plan · Agent · Low–XHigh';
-      const isAgyCard = isAntigravityBridgeProvider(m.id);
-      const liveU = isAgyCard && connected ? getLiveUsageForModel(m.id) : null;
-      let quotaHtml = '';
-      if (connected) {
-        const localU = getLocalSessionQuota(m.id);
-        let pct = localU.pct;
-        let leftLabel = `${formatCompactTokens(localU.remaining)} left`;
-        let quotaTitle = `${localU.remaining.toLocaleString()} of ${localU.limit.toLocaleString()} daily est. tokens remaining`;
-        if (liveU?.fiveHour?.remaining_pct != null) {
-          pct = liveU.fiveHour.remaining_pct;
-          leftLabel = liveU.weekly?.remaining_pct != null ? `5h · Wk ${liveU.weekly.remaining_pct}%` : '5h left';
-          quotaTitle = `Live 5-hour quota: ${pct}% remaining`;
-        }
-        const barCls = pct <= 15 ? 'low' : (pct <= 35 ? 'warn' : '');
-        quotaHtml = `
-        <div class="model-card-quota-mini" title="${escapeHtml(quotaTitle)}">
-          <span class="mini-quota-label">${escapeHtml(leftLabel)}</span>
-          <div class="mini-quota-track" aria-hidden="true">
-            <div class="mini-quota-fill ${barCls}" style="width: ${pct}%;"></div>
-          </div>
-          <span class="mini-quota-pct ${barCls}">${pct}%</span>
-        </div>
-      `;
-      } else {
-        const needHint = isGroqProvider(m.id)
-          ? 'Groq key needed'
-          : (isGeminiProvider(m.id)
-            ? 'Gemini key needed'
-            : secStatus.offLabel);
-        quotaHtml = `
-        <div class="model-card-quota-mini is-disconnected" title="${escapeHtml(needHint)}">
-          <span class="mini-quota-label">${escapeHtml(needHint)}</span>
-          <div class="mini-quota-track" aria-hidden="true">
-            <div class="mini-quota-fill is-off" style="width: 0%;"></div>
-          </div>
-          <span class="mini-quota-pct is-off">—</span>
-        </div>
-      `;
-      }
-      const cardBtnHtml = connected
-        ? `<button type="button" class="${isActive ? 'secondary-btn' : 'primary-btn'} compact pick-guide-model-btn" data-m-kind="${m.kind}" data-m-id="${escapeHtml(m.id)}">${isActive ? 'Selected' : 'Use'}</button>`
-        : `<button type="button" class="secondary-btn compact connect-guide-model-btn" data-connect-sec="${escapeHtml(section.id)}" data-connect-model="${escapeHtml(m.id)}">${section.id === 'direct-api' ? 'Add Key' : (section.id === 'cloud-ai' ? 'Unlock' : 'Connect')}</button>`;
-      return `
-            <div class="model-guide-card ${isActive ? 'active-model' : ''} ${connected ? '' : 'is-offline-card'}">
-              <div class="model-card-top">
-                <span class="model-card-name">${escapeHtml(m.name)}</span>
-                <span class="model-tier-pill ${m.tierCls}">${escapeHtml(m.tier)}</span>
-              </div>
-              <div class="model-card-desc">${escapeHtml(m.desc)}</div>
-              ${quotaHtml}
-              <div class="model-card-foot">
-                <span class="model-card-mode">${modeTag}</span>
-                ${cardBtnHtml}
-              </div>
-            </div>
-          `;
-    }).join('')}
-      </div>
+      <div class="models-subgroups-wrap">${subgroupsHtml}</div>
     </section>
   `;
   }).join('');

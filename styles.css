@@ -1034,9 +1034,31 @@ a,
 }
 
 .full-width {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
   width: 100%;
   border-radius: 14px;
   min-height: 44px;
+  padding: 0 18px;
+  line-height: 1;
+}
+
+#newChatBtn {
+  gap: 8px;
+}
+
+#newChatBtn svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+#newChatBtn span {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+  transform: translateY(-0.5px);
 }
 
 .secondary-btn {

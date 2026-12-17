@@ -1,7 +1,7 @@
-import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js?v=63';
-import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=63';
-import { saveFileBlob } from './fileStore.js?v=63';
-import { initGaeoBuddy } from './gaeoBuddy.js?v=63';
+import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js?v=64';
+import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=64';
+import { saveFileBlob } from './fileStore.js?v=64';
+import { initGaeoBuddy } from './gaeoBuddy.js?v=64';
 import {
   extractToolCalls,
   stripToolProtocol,
@@ -9,7 +9,7 @@ import {
   describeToolActivity,
   executeGaeoTool,
   tryDetectDirectWorkspaceIntent
-} from './gaeoTools.js?v=63';
+} from './gaeoTools.js?v=64';
 import {
   GAEO_GATEWAY_URL,
   unlockViaGatewayPassword,
@@ -18,7 +18,7 @@ import {
   hasAppPasscode,
   setAppPasscode,
   lockSessionNow
-} from './authGate.js?v=63';
+} from './authGate.js?v=64';
 import {
   openAnimatedModal,
   closeAnimatedModal,
@@ -28,7 +28,7 @@ import {
   initSegmentedControl,
   syncAnimatedCollapse,
   initThemeSystem
-} from './uiMotion.js?v=63';
+} from './uiMotion.js?v=64';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
@@ -892,6 +892,67 @@ function closePreviewModal() {
   });
 }
 
+const SAFE_WEB_PROTOCOLS = new Set(['https:', 'http:']);
+const SAFE_APP_PROTOCOLS = new Set([
+  'mailto:', 'tel:', 'sms:', 'facetime:', 'facetime-audio:',
+  'calshow:', 'mobilenotes:', 'x-apple-reminderkit:', 'shortcuts:', 'music:', 'maps:',
+  'spotify:', 'youtube:', 'vnd.youtube:', 'instagram:', 'whatsapp:', 'fb-messenger:', 'messenger:',
+  'discord:', 'notion:', 'slack:', 'figma:', 'github:', 'vscode:', 'cursor:',
+  'comgooglemaps:', 'googlegmail:', 'googledrive:', 'googledocs:', 'googlesheets:', 'googlechrome:',
+  'tiktok:', 'tg:', 'reddit:', 'twitter:', 'x:', 'twitch:', 'zoomus:', 'obsidian:', 'linear:'
+]);
+
+const BARE_SLASH_APP_SCHEMES = [...SAFE_APP_PROTOCOLS]
+  .filter((p) => !['mailto:', 'tel:', 'sms:', 'facetime:', 'facetime-audio:', 'calshow:'].includes(p))
+  .map((p) => p.replace(/[.+*?^${}()|[\]\\]/g, '\\$&'))
+  .join('|');
+
+const BARE_LINK_SCHEME_RE = new RegExp(
+  `(^|[\\s(])((?:https?:\\/\\/[^\\s<>]+|(?:${BARE_SLASH_APP_SCHEMES})\\/\\/[^\\s<>]*|(?:mailto:|tel:|sms:|facetime:|facetime-audio:)[^\\s<>]+))`,
+  'gi'
+);
+
+function sanitizeRedirectUrl(rawUrl) {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed || /[\u0000-\u001f\u007f]/.test(trimmed)) return null;
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  const proto = parsed.protocol.toLowerCase();
+  if (SAFE_WEB_PROTOCOLS.has(proto)) {
+    return { href: trimmed, kind: 'web' };
+  }
+  if (SAFE_APP_PROTOCOLS.has(proto)) {
+    return { href: trimmed, kind: 'app' };
+  }
+  return null;
+}
+
+function buildInlineLinkHtml(labelHtml, urlInfo) {
+  const safeHref = escapeHtml(urlInfo.href);
+  if (urlInfo.kind === 'web') {
+    return `<a class="msg-inline-link is-web" href="${safeHref}" target="_blank" rel="noopener noreferrer" data-redirect-kind="web">${labelHtml}</a>`;
+  }
+  return `<a class="msg-inline-link is-app" href="${safeHref}" data-redirect-kind="app">${labelHtml}</a>`;
+}
+
+function buildInlineRedirectPrompt() {
+  const liveEntries = Object.entries({ ...DEFAULT_PREVIEW_URLS, ...(state.previewUrls || {}) })
+    .filter(([, u]) => /^https?:\/\//i.test(String(u || '')))
+    .map(([r, u]) => `${projectDisplayName(r)}: ${u}`)
+    .join(' | ');
+  return [
+    'INLINE LINKS & APP REDIRECTS:',
+    '- Whenever you direct Ricksmer to open a website, live app, GitHub repo/PR, or native iPhone/desktop app, format the name directly inside your sentence as an inline Markdown link `[Name](url)` — never leave it unlinked or dump raw bare URLs.',
+    '- For web apps with iOS Universal Links, prefer `https://` URLs (e.g. `[YouTube](https://youtube.com)`, `[Spotify](https://open.spotify.com)`, `[GitHub](https://github.com/Ricksmer)`, `[Google Maps](https://maps.google.com)`, `[Discord](https://discord.com/app)`, `[Notion](https://notion.so)`).',
+    '- For direct native iPhone/local apps, use their app URL scheme (e.g. `[Spotify](spotify://)`, `[Apple Notes](mobilenotes://)`, `[Calendar](calshow:)`, `[Reminders](x-apple-reminderkit://)`, `[WhatsApp](whatsapp://)`, `[Instagram](instagram://)`, `[VS Code](vscode://)`, `[Shortcut](shortcuts://run-shortcut?name=...)`, `[Email](mailto:...)`, `[Call](tel:...)`, `[SMS](sms:...)`).',
+    liveEntries ? `- Known live project URLs: ${liveEntries}` : ''
+  ].filter(Boolean).join('\n');
+}
+
 function renderMarkdown(raw) {
   const codeBlocks = [];
   let text = String(raw ?? '').replace(/\r\n/g, '\n');
@@ -906,13 +967,57 @@ function renderMarkdown(raw) {
   const html = [];
   let inList = false;
 
+  const formatSimpleInline = (str) => {
+    let out = escapeHtml(str);
+    out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    out = out.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+    return out;
+  };
+
   const inlineFormat = (line) => {
-    let s = escapeHtml(line);
-    s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
-    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-    s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
-    s = s.replace(/(^|\s)(https?:\/\/[^\s<]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+    const inlineCodes = [];
+    const inlineLinks = [];
+
+    // 1. Protect inline code spans so URLs/underscores inside backticks aren't touched
+    let s = String(line ?? '').replace(/`([^`]+)`/g, (_, code) => {
+      const idx = inlineCodes.length;
+      inlineCodes.push(`<code>${escapeHtml(code)}</code>`);
+      return `\u0000CODE_${idx}\u0000`;
+    });
+
+    // 2. Parse Markdown links [label](url) with balanced single-level parens & safe protocol allowlist
+    s = s.replace(/\[([^\]]+)\]\(((?:[^\s()]+|\([^\s()]*\))+)\)/g, (full, label, href) => {
+      const info = sanitizeRedirectUrl(href);
+      if (!info) return label;
+      const idx = inlineLinks.length;
+      const labelHtml = formatSimpleInline(label);
+      inlineLinks.push(buildInlineLinkHtml(labelHtml, info));
+      return `\u0000LINK_${idx}\u0000`;
+    });
+
+    // 3. Auto-link bare web URLs & explicit native app schemes, preserving trailing punctuation
+    s = s.replace(BARE_LINK_SCHEME_RE, (full, prefix, rawHref) => {
+      let cleanHref = rawHref;
+      let trailing = '';
+      while (cleanHref.length > 1 && /[.,;!?)\]}'"]$/.test(cleanHref)) {
+        const ch = cleanHref[cleanHref.length - 1];
+        if (ch === ')' && (cleanHref.match(/\(/g) || []).length >= (cleanHref.match(/\)/g) || []).length) break;
+        trailing = ch + trailing;
+        cleanHref = cleanHref.slice(0, -1);
+      }
+      const info = sanitizeRedirectUrl(cleanHref);
+      if (!info) return full;
+      const idx = inlineLinks.length;
+      inlineLinks.push(buildInlineLinkHtml(escapeHtml(info.href), info));
+      return `${prefix}\u0000LINK_${idx}\u0000${trailing}`;
+    });
+
+    // 4. Escape remaining text & apply bold/italic
+    s = formatSimpleInline(s);
+
+    // 5. Restore protected links and inline code spans
+    s = s.replace(/\u0000LINK_(\d+)\u0000/g, (_, i) => inlineLinks[Number(i)] || '');
+    s = s.replace(/\u0000CODE_(\d+)\u0000/g, (_, i) => inlineCodes[Number(i)] || '');
     return s;
   };
 
@@ -3862,6 +3967,7 @@ async function sendDirectPrompt(trimmed, modeKind, attachments = [], directOpts 
     const systemPrompt = [
       contact.persona,
       modeInstruction,
+      buildInlineRedirectPrompt(),
       toolsPrompt,
       projectsBrief,
       artifactsBlock ? `Uploaded Context Artifacts:\n${artifactsBlock}` : '',
@@ -5357,8 +5463,8 @@ function renderModelsGuide() {
           <button type="button" id="modelsOpenBridgeBtn" class="pill-btn small">${state.gwSession ? 'Active' : 'Unlock'}</button>
         </div>
         <div class="models-live-sub">${state.gwSession
-          ? 'Connected to your private Cloudflare Edge Gateway — all 6 Cloud AI models &amp; GitHub Actions CI run 24/7 with zero PC needed.'
-          : 'Enter your GAEO password in Settings → AI to activate 24/7 Cloud AI with zero PC needed.'}</div>
+      ? 'Connected to your private Cloudflare Edge Gateway — all 6 Cloud AI models &amp; GitHub Actions CI run 24/7 with zero PC needed.'
+      : 'Enter your GAEO password in Settings → AI to activate 24/7 Cloud AI with zero PC needed.'}</div>
       </div>
     `;
 

@@ -24,7 +24,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="icon.svg" />
-  <link rel="stylesheet" href="styles.css?v=63" />
+  <link rel="stylesheet" href="styles.css?v=64" />
 </head>
 
 <body class="auth-locked">
@@ -160,7 +160,7 @@
       </button>
 
       <div class="sidebar-workspace-nav" aria-label="Workspace pages">
-        <a href="./artifacts.html?v=63" class="sidebar-nav-tile" title="Open Artifacts Graph &amp; Files">
+        <a href="./artifacts.html?v=64" class="sidebar-nav-tile" title="Open Artifacts Graph &amp; Files">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
@@ -250,7 +250,7 @@
         </div>
         <div class="topbar-actions-wrap">
           <!-- Round Circular System Guide PDF Button (Icon-Only) -->
-          <a id="openDocsPdfBtn" href="./docs/GAEO-System-Guide.pdf?v=63" target="_blank" rel="noopener"
+          <a id="openDocsPdfBtn" href="./docs/GAEO-System-Guide.pdf?v=64" target="_blank" rel="noopener"
             class="icon-btn docs-pdf-circle-btn" title="GAEO System Guide (PDF)"
             aria-label="Open GAEO System Guide PDF">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
@@ -263,7 +263,7 @@
           </a>
 
           <!-- Page Navigation (Always Direct — Never Mixed Into Chat/App Menu) -->
-          <a id="openArtifactsBtn" href="./artifacts.html?v=63" class="pill-btn topbar-icon-pill topbar-page-link"
+          <a id="openArtifactsBtn" href="./artifacts.html?v=64" class="pill-btn topbar-icon-pill topbar-page-link"
             title="Open Artifacts Graph &amp; Folders" aria-label="Open Artifacts">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -973,15 +973,16 @@
               <label class="field-label" for="aiVaultPassQuickInput">GAEO Cloud Gateway · Always On</label>
               <span id="keychainStatusChip" class="settings-chip">24/7 Cloud</span>
             </div>
-            <input id="aiVaultPassQuickInput" type="password" class="text-input mono" placeholder="GAEO master password (unlocks all cloud AIs)"
-              autocomplete="off" />
+            <input id="aiVaultPassQuickInput" type="password" class="text-input mono"
+              placeholder="GAEO master password (unlocks all cloud AIs)" autocomplete="off" />
             <div class="settings-inline-row" style="margin-top:8px;">
               <button id="unlockKeychainBtn" type="button" class="secondary-btn compact" style="flex:1;">Unlock &amp;
                 Fill</button>
               <button id="saveKeychainBtn" type="button" class="secondary-btn compact" style="flex:1;">Save to
                 Vault</button>
             </div>
-            <div class="settings-owner-sub">100% serverless on Cloudflare Edge — works 24/7 from your phone with zero PC running and zero API keys to type.</div>
+            <div class="settings-owner-sub">100% serverless on Cloudflare Edge — works 24/7 from your phone with zero PC
+              running and zero API keys to type.</div>
           </div>
 
           <div class="settings-group">
@@ -1038,7 +1039,8 @@
               <button type="button" class="effort-opt-btn" data-effort-choice="xhigh"
                 aria-pressed="false">XHigh</button>
             </div>
-            <div class="settings-owner-sub">Applies to every model in Ask, Plan, and Agent — Low for speed, High &amp; Extra High for deep architectural reasoning.</div>
+            <div class="settings-owner-sub">Applies to every model in Ask, Plan, and Agent — Low for speed, High &amp;
+              Extra High for deep architectural reasoning.</div>
           </div>
 
           <details class="advanced-ai-details">
@@ -1064,14 +1066,16 @@
                   <label class="field-label" for="agBridgeUrlInput">Always-On Cloud VM Bridge (Optional)</label>
                   <span id="bridgeStatusChip" class="settings-chip">Optional</span>
                 </div>
-                <input id="agBridgeUrlInput" type="url" class="text-input mono" placeholder="https://xxxx.trycloudflare.com (Cloud VM URL)"
-                  autocomplete="off" />
+                <input id="agBridgeUrlInput" type="url" class="text-input mono"
+                  placeholder="https://xxxx.trycloudflare.com (Cloud VM URL)" autocomplete="off" />
                 <input id="agBridgeTokenInput" type="password" class="text-input mono" placeholder="Bridge Token"
                   autocomplete="off" style="margin-top:6px;" />
                 <div class="settings-inline-row" style="margin-top:8px;">
-                  <button id="testBridgeBtn" type="button" class="secondary-btn compact" style="flex:1;">Test &amp; Sync Quota</button>
+                  <button id="testBridgeBtn" type="button" class="secondary-btn compact" style="flex:1;">Test &amp; Sync
+                    Quota</button>
                 </div>
-                <div id="bridgeLiveSummary" class="settings-owner-sub">Not required for GAEO Cloud AI. Only needed if you host an always-on cloud VM for Antigravity CLI models.</div>
+                <div id="bridgeLiveSummary" class="settings-owner-sub">Not required for GAEO Cloud AI. Only needed if
+                  you host an always-on cloud VM for Antigravity CLI models.</div>
               </div>
 
               <div class="settings-group">
@@ -1080,9 +1084,12 @@
                   <span id="resetTimerCountdownChip" class="settings-chip">Off</span>
                 </div>
                 <div class="settings-inline-row">
-                  <input id="resetHoursInput" type="number" min="0" max="5" class="text-input mono" placeholder="4h" aria-label="Hours until reset" style="max-width:74px;" />
-                  <input id="resetMinsInput" type="number" min="0" max="59" class="text-input mono" placeholder="45m" aria-label="Minutes until reset" style="max-width:74px;" />
-                  <button id="saveResetTimerBtn" type="button" class="secondary-btn compact" style="flex:1;">Start 5h Alert</button>
+                  <input id="resetHoursInput" type="number" min="0" max="5" class="text-input mono" placeholder="4h"
+                    aria-label="Hours until reset" style="max-width:74px;" />
+                  <input id="resetMinsInput" type="number" min="0" max="59" class="text-input mono" placeholder="45m"
+                    aria-label="Minutes until reset" style="max-width:74px;" />
+                  <button id="saveResetTimerBtn" type="button" class="secondary-btn compact" style="flex:1;">Start 5h
+                    Alert</button>
                   <button id="stopResetTimerBtn" type="button" class="secondary-btn compact hidden">Stop</button>
                 </div>
                 <div id="resetTimerHint" class="settings-owner-sub">Optional repeating 5-hour quota reminder.</div>
@@ -1351,7 +1358,7 @@
 
   <div id="gaeoToast" class="gaeo-toast hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="app.js?v=63"></script>
+  <script type="module" src="app.js?v=64"></script>
   <script>
     setTimeout(function () {
       if (document.body.classList.contains('auth-locked') && !document.getElementById('ownerAuthGate')) {

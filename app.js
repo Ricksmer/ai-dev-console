@@ -1,7 +1,7 @@
-import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js?v=66';
-import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=66';
-import { saveFileBlob } from './fileStore.js?v=66';
-import { initGaeoBuddy } from './gaeoBuddy.js?v=66';
+import { encryptVaultPayload, decryptVaultPayload } from './vaultCrypto.js?v=67';
+import { isAllowedArtifactFile, buildArtifactFromFile } from './mediaHelper.js?v=67';
+import { saveFileBlob } from './fileStore.js?v=67';
+import { initGaeoBuddy } from './gaeoBuddy.js?v=67';
 import {
   extractToolCalls,
   stripToolProtocol,
@@ -9,7 +9,7 @@ import {
   describeToolActivity,
   executeGaeoTool,
   tryDetectDirectWorkspaceIntent
-} from './gaeoTools.js?v=66';
+} from './gaeoTools.js?v=67';
 import {
   GAEO_GATEWAY_URL,
   unlockViaGatewayPassword,
@@ -18,7 +18,7 @@ import {
   hasAppPasscode,
   setAppPasscode,
   lockSessionNow
-} from './authGate.js?v=66';
+} from './authGate.js?v=67';
 import {
   openAnimatedModal,
   closeAnimatedModal,
@@ -28,7 +28,7 @@ import {
   initSegmentedControl,
   syncAnimatedCollapse,
   initThemeSystem
-} from './uiMotion.js?v=66';
+} from './uiMotion.js?v=67';
 
 const STORAGE_KEYS = {
   token: 'devconsole_gh_token',
@@ -722,10 +722,14 @@ async function ensureGatewaySessionAuto() {
       if (gwRes.ok) {
         state.gwSession = localStorage.getItem(STORAGE_KEYS.gwSession) || state.gwSession;
         state.token = localStorage.getItem(STORAGE_KEYS.token) || state.token;
+        state.agBridgeUrl = localStorage.getItem(STORAGE_KEYS.agBridgeUrl) || state.agBridgeUrl;
         state.agBridgeToken = localStorage.getItem(STORAGE_KEYS.agBridgeToken) || state.agBridgeToken;
         state.previewUrls = loadJson(STORAGE_KEYS.previewUrls, DEFAULT_PREVIEW_URLS);
         updatePreviewButton();
         updateBridgeStatusUi();
+        if (state.agBridgeUrl && state.agBridgeToken) {
+          syncAntigravityBridge({ force: false, quiet: true });
+        }
         return Boolean(String(state.gwSession || '').trim());
       }
       return false;
@@ -4598,9 +4602,11 @@ async function saveSettings() {
     if (gwRes.ok) {
       state.gwSession = localStorage.getItem(STORAGE_KEYS.gwSession) || state.gwSession;
       state.token = localStorage.getItem(STORAGE_KEYS.token) || state.token;
+      state.agBridgeUrl = localStorage.getItem(STORAGE_KEYS.agBridgeUrl) || state.agBridgeUrl;
       state.agBridgeToken = localStorage.getItem(STORAGE_KEYS.agBridgeToken) || state.agBridgeToken;
       state.previewUrls = loadJson(STORAGE_KEYS.previewUrls, DEFAULT_PREVIEW_URLS);
       if (els.tokenInput && state.token) els.tokenInput.value = state.token;
+      if (els.agBridgeUrlInput && state.agBridgeUrl) els.agBridgeUrlInput.value = state.agBridgeUrl;
       if (els.agBridgeTokenInput && state.agBridgeToken) els.agBridgeTokenInput.value = state.agBridgeToken;
       if (!isCloudGatewayModel(state.model) && !isCiRunnerModel(state.model) && !hasDirectLlmConfigured(state.model)) {
         selectUnifiedModel('cf/gemma-4-26b');
@@ -4696,9 +4702,11 @@ els.unlockKeychainBtn?.addEventListener('click', async () => {
   if (gwRes.ok) {
     state.gwSession = localStorage.getItem(STORAGE_KEYS.gwSession) || state.gwSession;
     state.token = localStorage.getItem(STORAGE_KEYS.token) || state.token;
+    state.agBridgeUrl = localStorage.getItem(STORAGE_KEYS.agBridgeUrl) || state.agBridgeUrl;
     state.agBridgeToken = localStorage.getItem(STORAGE_KEYS.agBridgeToken) || state.agBridgeToken;
     state.previewUrls = loadJson(STORAGE_KEYS.previewUrls, DEFAULT_PREVIEW_URLS);
     if (els.tokenInput) els.tokenInput.value = state.token;
+    if (els.agBridgeUrlInput) els.agBridgeUrlInput.value = state.agBridgeUrl;
     if (els.agBridgeTokenInput) els.agBridgeTokenInput.value = state.agBridgeToken;
     const mergedPreviews = { ...DEFAULT_PREVIEW_URLS, ...(state.previewUrls || {}) };
     if (els.previewUrlsInput) {
@@ -4722,6 +4730,9 @@ els.unlockKeychainBtn?.addEventListener('click', async () => {
     els.settingsStatus.className = 'settings-status ok';
     updateModeUi();
     updateBridgeStatusUi();
+    if (state.agBridgeUrl && state.agBridgeToken) {
+      syncAntigravityBridge({ force: true, quiet: true });
+    }
     if (gwRes.ok && els.promptInput?.value?.trim()) {
       setTimeout(() => {
         closeSettings();
@@ -5659,24 +5670,24 @@ function renderModelsGuide() {
       </div>
       <div class="models-grid">
         ${section.items.map((m) => {
-    const isActive = activeComposerModelId() === m.id;
-    const connected = isModelConnected(m.id);
-    const modeTag = 'Ask · Plan · Agent · Low–XHigh';
-    const isAgyCard = isAntigravityBridgeProvider(m.id);
-    const liveU = isAgyCard && connected ? getLiveUsageForModel(m.id) : null;
-    let quotaHtml = '';
-    if (connected) {
-      const localU = getLocalSessionQuota(m.id);
-      let pct = localU.pct;
-      let leftLabel = `${formatCompactTokens(localU.remaining)} left`;
-      let quotaTitle = `${localU.remaining.toLocaleString()} of ${localU.limit.toLocaleString()} daily est. tokens remaining`;
-      if (liveU?.fiveHour?.remaining_pct != null) {
-        pct = liveU.fiveHour.remaining_pct;
-        leftLabel = liveU.weekly?.remaining_pct != null ? `5h · Wk ${liveU.weekly.remaining_pct}%` : '5h left';
-        quotaTitle = `Live 5-hour quota: ${pct}% remaining`;
-      }
-      const barCls = pct <= 15 ? 'low' : (pct <= 35 ? 'warn' : '');
-      quotaHtml = `
+      const isActive = activeComposerModelId() === m.id;
+      const connected = isModelConnected(m.id);
+      const modeTag = 'Ask · Plan · Agent · Low–XHigh';
+      const isAgyCard = isAntigravityBridgeProvider(m.id);
+      const liveU = isAgyCard && connected ? getLiveUsageForModel(m.id) : null;
+      let quotaHtml = '';
+      if (connected) {
+        const localU = getLocalSessionQuota(m.id);
+        let pct = localU.pct;
+        let leftLabel = `${formatCompactTokens(localU.remaining)} left`;
+        let quotaTitle = `${localU.remaining.toLocaleString()} of ${localU.limit.toLocaleString()} daily est. tokens remaining`;
+        if (liveU?.fiveHour?.remaining_pct != null) {
+          pct = liveU.fiveHour.remaining_pct;
+          leftLabel = liveU.weekly?.remaining_pct != null ? `5h · Wk ${liveU.weekly.remaining_pct}%` : '5h left';
+          quotaTitle = `Live 5-hour quota: ${pct}% remaining`;
+        }
+        const barCls = pct <= 15 ? 'low' : (pct <= 35 ? 'warn' : '');
+        quotaHtml = `
         <div class="model-card-quota-mini" title="${escapeHtml(quotaTitle)}">
           <span class="mini-quota-label">${escapeHtml(leftLabel)}</span>
           <div class="mini-quota-track" aria-hidden="true">
@@ -5685,13 +5696,13 @@ function renderModelsGuide() {
           <span class="mini-quota-pct ${barCls}">${pct}%</span>
         </div>
       `;
-    } else {
-      const needHint = isGroqProvider(m.id)
-        ? 'Groq key needed'
-        : (isGeminiProvider(m.id)
-          ? 'Gemini key needed'
-          : secStatus.offLabel);
-      quotaHtml = `
+      } else {
+        const needHint = isGroqProvider(m.id)
+          ? 'Groq key needed'
+          : (isGeminiProvider(m.id)
+            ? 'Gemini key needed'
+            : secStatus.offLabel);
+        quotaHtml = `
         <div class="model-card-quota-mini is-disconnected" title="${escapeHtml(needHint)}">
           <span class="mini-quota-label">${escapeHtml(needHint)}</span>
           <div class="mini-quota-track" aria-hidden="true">
@@ -5700,11 +5711,11 @@ function renderModelsGuide() {
           <span class="mini-quota-pct is-off">—</span>
         </div>
       `;
-    }
-    const cardBtnHtml = connected
-      ? `<button type="button" class="${isActive ? 'secondary-btn' : 'primary-btn'} compact pick-guide-model-btn" data-m-kind="${m.kind}" data-m-id="${escapeHtml(m.id)}">${isActive ? 'Selected' : 'Use'}</button>`
-      : `<button type="button" class="secondary-btn compact connect-guide-model-btn" data-connect-sec="${escapeHtml(section.id)}" data-connect-model="${escapeHtml(m.id)}">${section.id === 'direct-api' ? 'Add Key' : (section.id === 'cloud-ai' ? 'Unlock' : 'Connect')}</button>`;
-    return `
+      }
+      const cardBtnHtml = connected
+        ? `<button type="button" class="${isActive ? 'secondary-btn' : 'primary-btn'} compact pick-guide-model-btn" data-m-kind="${m.kind}" data-m-id="${escapeHtml(m.id)}">${isActive ? 'Selected' : 'Use'}</button>`
+        : `<button type="button" class="secondary-btn compact connect-guide-model-btn" data-connect-sec="${escapeHtml(section.id)}" data-connect-model="${escapeHtml(m.id)}">${section.id === 'direct-api' ? 'Add Key' : (section.id === 'cloud-ai' ? 'Unlock' : 'Connect')}</button>`;
+      return `
             <div class="model-guide-card ${isActive ? 'active-model' : ''} ${connected ? '' : 'is-offline-card'}">
               <div class="model-card-top">
                 <span class="model-card-name">${escapeHtml(m.name)}</span>
@@ -5718,7 +5729,7 @@ function renderModelsGuide() {
               </div>
             </div>
           `;
-  }).join('')}
+    }).join('')}
       </div>
     </section>
   `;

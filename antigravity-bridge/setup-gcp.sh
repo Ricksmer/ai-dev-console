@@ -95,7 +95,8 @@ WantedBy=multi-user.target
 EOF
 
 sudo systemctl daemon-reload
-sudo systemctl enable --now gaeo-antigravity.service
+sudo systemctl enable gaeo-antigravity.service
+sudo systemctl restart gaeo-antigravity.service
 sudo systemctl enable --now gaeo-bridge-tunnel.service
 
 sleep 4
@@ -120,7 +121,7 @@ echo ""
 echo " Private Bridge Token:"
 echo "   $BRIDGE_TOKEN"
 echo ""
-echo " FINAL ONE-TIME STEP â€” Sign into Antigravity on this VM:"
+echo " FINAL ONE-TIME STEP Ã¢â‚¬â€ Sign into Antigravity on this VM:"
 echo "   export PATH=\"\$HOME/.local/bin:\$PATH\""
 echo "   agy"
 echo "   (Complete the Google login URL in your browser, then press Ctrl+D twice)"
